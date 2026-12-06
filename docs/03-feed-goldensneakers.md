@@ -100,6 +100,8 @@ fonte di verità al posto dell'euristica.
 - Eseguito da cron ogni `FEED_SYNC_INTERVAL` (default 2h) + trigger manuale da /admin.
 - **Idempotente e transazionale**: scaricare e validare TUTTO il payload prima di
   toccare il DB; in caso di errore HTTP/parsing, abortire senza modifiche.
+  Le singole righe invalide si scartano con avviso nelle note del sync (stato
+  `ok`), finché sono poche (max 5 o il 2% delle righe): oltre, il sync abortisce.
 - Upsert per `sku` + replace dello stock taglie; i prodotti spariti dal feed vanno
   marcati `is_active = 0`, non cancellati (le richieste d'ordine passate li referenziano).
   Il sync lavora solo sui prodotti con `source = 'feed'`: i prodotti propri

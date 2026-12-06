@@ -27,8 +27,8 @@ Schema indicativo: rifinire in fase di implementazione mantenendo nomi e semanti
 
 ## `product_sizes`
 - `id` PK, `product_id` FK (ON DELETE CASCADE)
-- `size_eu` VARCHAR(10) — stringa, mai numerico (`36 2/3`)
-- `size_us` VARCHAR(10), `barcode` VARCHAR(32)
+- `size_eu` VARCHAR(32) — stringa, mai numerico (`36 2/3`; da 10 a 32 con la migrazione 0017)
+- `size_us` VARCHAR(32), `barcode` VARCHAR(32)
 - `quantity` INT
 - `offer_price` DECIMAL(10,2) — **riservato**
 - `price` DECIMAL(10,2) — prezzo netto di listino (VAT esclusa), precalcolato a sync

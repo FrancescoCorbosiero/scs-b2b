@@ -110,15 +110,24 @@ final class FeedSyncService
 
             // SKU del feed già usati da un prodotto proprio: non si toccano
             // (l'admin decide se eliminare il prodotto proprio)
-            $message = null;
+            $notes = [];
+            $invalid = $this->adapter->skippedRows();
+            if ($invalid !== []) {
+                $notes[] = sprintf(
+                    'Righe del feed invalide scartate (%d): %s',
+                    count($invalid),
+                    implode(' | ', array_slice($invalid, 0, 5)) . (count($invalid) > 5 ? ' | …' : ''),
+                );
+            }
             if ($applied['skipped'] !== []) {
-                $message = sprintf(
+                $notes[] = sprintf(
                     'SKU del feed ignorati perché già usati da prodotti propri (%d): %s',
                     count($applied['skipped']),
                     implode(', ', array_slice($applied['skipped'], 0, 20)) . (count($applied['skipped']) > 20 ? '…' : ''),
                 );
-                $this->logger->warning($message);
+                $this->logger->warning(end($notes));
             }
+            $message = $notes === [] ? null : implode("\n", $notes);
 
             $this->syncLogs->finish($logId, 'ok', $counters, $message);
             $this->logger->info('Sync feed completato', $counters);

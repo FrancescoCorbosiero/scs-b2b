@@ -16,8 +16,12 @@ use Psr\Log\LoggerInterface;
  *    timeout FEED_HTTP_TIMEOUT, un retry con backoff, User-Agent identificativo.
  *    Gestisce sia payload lista sia paginazione DRF ({results, next}).
  *
- * Ogni riga viene validata; una riga invalida fa fallire TUTTO il fetch:
- * meglio nessun aggiornamento che un catalogo corrotto.
+ * Ogni riga viene validata. Le righe invalide si SCARTANO (con avviso,
+ * vedi skippedRows()) finché restano poche: una singola riga sporca del
+ * fornitore non deve bloccare il sync di tutto il catalogo (è successo più
+ * volte, es. taglie oltre la lunghezza attesa). Oltre MAX_INVALID_RATIO il
+ * fetch fallisce TUTTO: tante righe invalide indicano un cambio di formato,
+ * e meglio nessun aggiornamento che un catalogo corrotto.
  */
 final class GoldenSneakersAdapter
 {
@@ -26,6 +30,15 @@ final class GoldenSneakersAdapter
     // si accetta il dominio e QUALSIASI suo sottodominio — mai domini terzi
     public const IMAGE_DOMAIN = 'goldensneakers.net';
     private const MAX_PAGES = 200;
+    // lunghezza massima delle taglie (product_sizes.size_eu/size_us, migr. 0017)
+    public const SIZE_MAX_LENGTH = 32;
+    // quota massima di righe invalide tollerate prima di abortire il fetch
+    private const MAX_INVALID_RATIO = 0.02;
+    // righe invalide sempre tollerate anche su feed piccoli
+    private const MIN_INVALID_TOLERATED = 5;
+
+    /** @var list<string> errori delle righe scartate nell'ultimo fetch() */
+    private array $skipped = [];
 
     public function __construct(
         private readonly Config $config,
@@ -45,15 +58,47 @@ final class GoldenSneakersAdapter
         $source = $this->config->str('FEED_SOURCE', 'fixture');
         $rawRows = $source === 'live' ? $this->fetchLive() : $this->fetchFixture();
 
+        $this->skipped = [];
         $rows = [];
         foreach ($rawRows as $index => $raw) {
-            if (!is_array($raw)) {
-                throw new FeedException("Riga {$index} del feed non è un oggetto");
+            try {
+                if (!is_array($raw)) {
+                    throw new FeedException("Riga {$index} del feed non è un oggetto");
+                }
+                $rows[] = $this->normalizeRow($raw, (int) $index);
+            } catch (FeedException $e) {
+                $this->skipped[] = $e->getMessage();
             }
-            $rows[] = $this->normalizeRow($raw, (int) $index);
+        }
+
+        if ($this->skipped !== []) {
+            $tolerated = max(self::MIN_INVALID_TOLERATED, (int) floor(count($rawRows) * self::MAX_INVALID_RATIO));
+            if (count($this->skipped) > $tolerated || $rows === []) {
+                throw new FeedException(sprintf(
+                    'Troppe righe invalide nel feed (%d su %d), sync abortito. Prima: %s',
+                    count($this->skipped),
+                    count($rawRows),
+                    $this->skipped[0],
+                ));
+            }
+            $this->logger->warning('Righe del feed invalide scartate', [
+                'skipped' => count($this->skipped),
+                'rows' => count($rawRows),
+                'errors' => array_slice($this->skipped, 0, 20),
+            ]);
         }
 
         return $rows;
+    }
+
+    /**
+     * Errori delle righe scartate nell'ultimo fetch() (vuoto se nessuna).
+     *
+     * @return list<string>
+     */
+    public function skippedRows(): array
+    {
+        return $this->skipped;
     }
 
     /** @return list<mixed> */
@@ -186,7 +231,7 @@ final class GoldenSneakersAdapter
         $sku = $this->requireString($raw, 'sku', $index, 64);
         $name = $this->requireString($raw, 'product_name', $index, 255);
         // taglie SEMPRE stringhe: esistono valori frazionari tipo "36 2/3"
-        $sizeEu = $this->requireString($raw, 'size_eu', $index, 10);
+        $sizeEu = $this->requireString($raw, 'size_eu', $index, self::SIZE_MAX_LENGTH);
 
         $offer = $raw['offer_price'] ?? null;
         if (!is_int($offer) && !is_float($offer) && !(is_string($offer) && is_numeric($offer))) {
@@ -221,7 +266,7 @@ final class GoldenSneakersAdapter
             'brand' => $this->optionalString($raw, 'brand_name', 128),
             'size_mapper' => $this->optionalString($raw, 'size_mapper_name', 128),
             'size_eu' => $sizeEu,
-            'size_us' => $this->optionalString($raw, 'size_us', 10),
+            'size_us' => $this->optionalString($raw, 'size_us', self::SIZE_MAX_LENGTH),
             'barcode' => $this->optionalString($raw, 'barcode', 32),
             'offer_price' => number_format($offerFloat, 2, '.', ''),
             'quantity' => $quantity,
@@ -324,7 +369,12 @@ final class GoldenSneakersAdapter
         }
         $value = trim($value);
         if (mb_strlen($value) > $maxLength) {
-            throw new FeedException("Riga {$index}: campo {$key} oltre {$maxLength} caratteri");
+            // sku e valore (troncato) nel messaggio: senza, dal log sync non
+            // si capisce quale riga il fornitore ha mandato sporca
+            $sku = $raw['sku'] ?? null;
+            $skuInfo = is_string($sku) || is_int($sku) ? ' (sku ' . mb_substr(trim((string) $sku), 0, 64) . ')' : '';
+            $preview = mb_substr($value, 0, 40) . (mb_strlen($value) > 40 ? '…' : '');
+            throw new FeedException("Riga {$index}{$skuInfo}: campo {$key} oltre {$maxLength} caratteri (\"{$preview}\")");
         }
 
         return $value;
