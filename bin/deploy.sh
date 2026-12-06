@@ -39,12 +39,18 @@ docker network inspect caddy >/dev/null 2>&1 \
     || fail "network esterna 'caddy' assente: Caddy Docker Proxy è avviato?"
 
 if [ "$PULL" -eq 1 ]; then
-    step "Aggiornamento codice (git pull --ff-only)"
+    step "Aggiornamento codice (git pull --rebase)"
     if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
         fail "modifiche locali non committate sul VPS: risolvile prima del deploy"
     fi
     before="$(git rev-parse HEAD)"
-    git pull --ff-only
+    # --rebase e non --ff-only: sul VPS possono esserci commit locali mai
+    # pushati (es. logo e foto reali): si rimettono sopra il codice nuovo.
+    # In caso di conflitto si annulla tutto e il deploy si ferma.
+    if ! git pull --rebase; then
+        git rebase --abort 2>/dev/null || true
+        fail "git pull --rebase fallito (conflitto con commit locali del VPS?): nulla è cambiato"
+    fi
     if [ "$(git rev-parse HEAD)" != "$before" ]; then
         # il pull può aver cambiato QUESTO script mentre bash lo sta leggendo:
         # si riparte dalla versione nuova, senza ripetere il pull
@@ -76,6 +82,30 @@ dc exec -T php php bin/migrate.php --wait=60
 step "Ricarica PHP-FPM (svuota OPcache)"
 # USR2 = reload graceful: le richieste in corso finiscono, niente downtime
 dc exec -T php kill -USR2 1
+
+step "Ricarica nginx (config aggiornata)"
+# rilegge docker/nginx/*.conf; se la config è invalida si ferma qui e
+# nginx continua a girare con quella vecchia
+dc exec -T web nginx -t
+dc exec -T web nginx -s reload
+
+step "Controllo che il sito risponda"
+ok=0
+for _ in 1 2 3 4 5 6; do
+    code="$(dc exec -T web wget -S -O /dev/null http://127.0.0.1/ 2>&1 | awk '/HTTP\//{c=$2} END{print c}')" || true
+    if [ "${code:-}" = "200" ]; then ok=1; break; fi
+    sleep 5
+done
+if [ "$ok" -eq 1 ]; then
+    echo "Sito OK (HTTP 200 da nginx → php-fpm)"
+else
+    echo "Risposta: HTTP ${code:-nessuna}. Provo a riavviare php e web..." >&2
+    dc up -d --force-recreate php web
+    sleep 5
+    code="$(dc exec -T web wget -S -O /dev/null http://127.0.0.1/ 2>&1 | awk '/HTTP\//{c=$2} END{print c}')" || true
+    [ "${code:-}" = "200" ] || fail "il sito risponde ancora HTTP ${code:-nessuna}: docker compose logs php web"
+    echo "Sito OK dopo il riavvio"
+fi
 
 if [ "$SYNC" -eq 1 ]; then
     step "Sync del feed"

@@ -69,10 +69,12 @@ bin/deploy.sh
 bin/deploy.sh
 ```
 
-Fa in ordine, fermandosi al primo errore: `git pull --ff-only`, build asset
+Fa in ordine, fermandosi al primo errore: `git pull --rebase` (eventuali
+commit locali del VPS, es. logo/foto, restano sopra il codice nuovo), build asset
 (`npm ci && npm run build`), `docker compose up -d --build`, permessi di
 `var/` e `logs/`, `composer install --no-dev`, migrazioni, reload di PHP-FPM
-(OPcache) e sync del feed (un sync fallito non fa fallire il deploy: l'esito
+(OPcache), reload di nginx con controllo che il sito risponda 200 (se no
+ricrea php e web) e sync del feed (un sync fallito non fa fallire il deploy: l'esito
 resta in `/admin/sync`). Opzioni: `--no-pull`, `--no-sync`.
 
 Il DNS di `b2b.shoesclothingstore.com` deve puntare al VPS: Caddy emette il
