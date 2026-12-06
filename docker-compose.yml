@@ -4,11 +4,8 @@
 #
 # Prima del primo avvio:
 #   1. cp .env.example .env && compilare
-#   2. npm ci && npm run build          (asset in public/assets)
-#   3. docker compose up -d
-#   4. docker compose exec php composer install --no-dev --optimize-autoloader
-#   5. docker compose exec php php bin/migrate.php --wait=60
-#   6. docker compose exec php php bin/sync-feed.php
+#   2. bin/deploy.sh   (asset, container, composer, migrazioni, sync)
+# Ogni aggiornamento successivo: bin/deploy.sh
 
 services:
   web:

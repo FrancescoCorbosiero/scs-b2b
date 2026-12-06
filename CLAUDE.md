@@ -89,6 +89,7 @@ composer install                  # dipendenze PHP
 npm run build                     # compila Tailwind/Alpine in public/assets
 php bin/sync-feed.php             # sync manuale del feed (idempotente)
 php bin/migrate.php               # applica schema/migrazioni
+bin/deploy.sh                     # deploy/aggiornamento in produzione (un solo comando)
 ```
 
 ## Processo di lavoro

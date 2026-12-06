@@ -59,16 +59,21 @@ servizio `web` sta sulla network `caddy`, config via label.
 ```bash
 git clone <repo> && cd scs-b2b
 cp .env.example .env               # compilare TUTTO (hash, DB, SMTP, token feed)
-npm ci && npm run build            # asset compilati prima del deploy
-
-mkdir -p var logs && sudo chown -R 82:82 var logs   # scrivibili da www-data (uid 82 su alpine)
-
 docker network inspect caddy >/dev/null   # la network esterna deve esistere
-docker compose up -d --build
-docker compose exec php composer install --no-dev --optimize-autoloader
-docker compose exec php php bin/migrate.php --wait=60
-docker compose exec php php bin/sync-feed.php
+bin/deploy.sh
 ```
+
+**Ogni aggiornamento successivo è un solo comando**, dalla root del repo sul VPS:
+
+```bash
+bin/deploy.sh
+```
+
+Fa in ordine, fermandosi al primo errore: `git pull --ff-only`, build asset
+(`npm ci && npm run build`), `docker compose up -d --build`, permessi di
+`var/` e `logs/`, `composer install --no-dev`, migrazioni, reload di PHP-FPM
+(OPcache) e sync del feed (un sync fallito non fa fallire il deploy: l'esito
+resta in `/admin/sync`). Opzioni: `--no-pull`, `--no-sync`.
 
 Il DNS di `b2b.shoesclothingstore.com` deve puntare al VPS: Caddy emette il
 certificato al primo accesso.
