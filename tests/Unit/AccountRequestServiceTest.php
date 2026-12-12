@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit;
 
 use App\Repository\AccountRequestRepository;
+use App\Repository\NewsletterRepository;
 use App\Repository\LoginAttemptRepository;
 use App\Repository\UserRepository;
 use App\Repository\UserTokenRepository;
@@ -86,6 +87,7 @@ final class AccountRequestServiceTest extends TestCase
             $session,
             $lang,
             new NullLogger(),
+            new NewsletterRepository($this->pdo),
         );
     }
 
@@ -194,6 +196,28 @@ final class AccountRequestServiceTest extends TestCase
         self::assertSame('20121', $user['address_zip']);
         self::assertSame('IT', $user['country_code']);
         self::assertNull($user['password_hash'], 'La password la imposta il cliente dall\'invito');
+    }
+
+    /** Newsletter (docs/11): casella non spuntata = nessuna iscrizione. */
+    public function testNewsletterIsOffUnlessTheBoxWasTicked(): void
+    {
+        $result = $this->service->approve((int) $this->submit()['request_id']);
+        self::assertTrue($result['ok']);
+        $user = $this->users->findByEmail('mario@sneakershop.it');
+        self::assertSame(0, (int) $user['newsletter_opt_in']);
+        self::assertNull($user['newsletter_opt_in_at']);
+    }
+
+    /** Consenso dato al form: passa all'account con la data della richiesta. */
+    public function testNewsletterConsentCarriesOverOnApproval(): void
+    {
+        $requestId = (int) $this->submit(['newsletter' => '1'])['request_id'];
+        $createdAt = (string) $this->requests->find($requestId)['created_at'];
+
+        self::assertTrue($this->service->approve($requestId)['ok']);
+        $user = $this->users->findByEmail('mario@sneakershop.it');
+        self::assertSame(1, (int) $user['newsletter_opt_in']);
+        self::assertSame($createdAt, $user['newsletter_opt_in_at']);
     }
 
     /**

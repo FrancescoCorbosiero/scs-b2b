@@ -83,6 +83,12 @@ step "Ricarica PHP-FPM (svuota OPcache)"
 # USR2 = reload graceful: le richieste in corso finiscono, niente downtime
 dc exec -T php kill -USR2 1
 
+step "Riavvio cron (rilegge docker/cron/sync-loop.sh)"
+# lo script del loop è montato ma la shell lo ha già letto: senza riavvio
+# il cron continuerebbe col loop vecchio (es. senza l'invio newsletter).
+# Un blocco newsletter interrotto qui finisce tra i "non partiti" (Riprova).
+dc restart cron
+
 step "Ricarica nginx (config aggiornata)"
 # rilegge docker/nginx/*.conf; se la config è invalida si ferma qui e
 # nginx continua a girare con quella vecchia

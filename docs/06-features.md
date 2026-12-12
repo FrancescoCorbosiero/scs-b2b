@@ -129,6 +129,10 @@ incluso — e invia l'invito per impostare la password (`UserService`), oppure
 **Rifiuta** archivia senza creare nulla. Entrambe le azioni sono one-shot: una
 richiesta già gestita non si riapre.
 
+Il form ha anche la casella **newsletter** (facoltativa, NON spuntata): il
+consenso passa all'account all'approvazione, con la data della richiesta
+(docs/11).
+
 ## /login
 Login con **account personale** (email + password) e, finché
 `GUEST_LOGIN_ENABLED=1`, modalità ospite con la password condivisa
@@ -142,6 +146,7 @@ password su `/account/imposta-password`).
   (email modificabile solo dall'admin) → precompila il checkout; al login le
   preferenze paese/lingua del profilo diventano quelle della sessione.
 - **Cambio password** (con verifica dell'attuale).
+- **Newsletter**: casella per iscriversi/disiscriversi (docs/11).
 - **/account/ordini**: richieste con stato e totali; **ricevuta pro-forma PDF**
   scaricabile per gli ordini confermati (ownership verificata per user_id o
   email; mai offer_price).
@@ -385,6 +390,11 @@ Minimale, server-rendered (sempre in italiano):
     dettaglio ricorda di inviarla di nuovo. **Annullata**: non si modifica né
     si invia, il PDF è marcato "Documento annullato" e il numero resta
     occupato (mai cancellata).
+- **/admin/newsletter — Newsletter** (docs/11): editor semplice (oggetto,
+  testo con formattazione minima, fino a 6 prodotti in evidenza senza prezzo,
+  bottone, inglese facoltativo), anteprima, email di prova, invio agli
+  iscritti a blocchi dal cron con avanzamento, ferma/riprova, duplica; invito
+  una tantum ai clienti che non hanno ancora scelto.
 - **/admin/margini — gestione margini** (docs/04): regole per brand o
   nome-contiene (percentuale o importo fisso, priorità, attiva/disattiva,
   conteggio prodotti corrispondenti), margine di default, aliquote VAT per

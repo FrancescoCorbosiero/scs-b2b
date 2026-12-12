@@ -47,6 +47,7 @@
                 <a href="/admin" class="px-3 py-1.5 rounded-md hover:bg-neutral-700 {{ current_path == '/admin' ? 'bg-neutral-700' }}">{{ t('admin.dashboard') }}</a>
                 <a href="/admin/richieste" class="px-3 py-1.5 rounded-md hover:bg-neutral-700 {{ current_path starts with '/admin/richieste' ? 'bg-neutral-700' }}">{{ t('admin.orders') }}</a>
                 <a href="/admin/proforma" class="px-3 py-1.5 rounded-md hover:bg-neutral-700 {{ current_path starts with '/admin/proforma' ? 'bg-neutral-700' }}">{{ t('proforma.title') }}</a>
+                <a href="/admin/newsletter" class="px-3 py-1.5 rounded-md hover:bg-neutral-700 {{ current_path starts with '/admin/newsletter' ? 'bg-neutral-700' }}">{{ t('newsletter.title') }}</a>
                 <a href="/admin/richieste-profilo" class="px-3 py-1.5 rounded-md hover:bg-neutral-700 {{ current_path starts with '/admin/richieste-profilo' ? 'bg-neutral-700' }}">
                     {{ t('signup.admin_title') }}
                     {% if account_requests_pending is defined and account_requests_pending > 0 %}

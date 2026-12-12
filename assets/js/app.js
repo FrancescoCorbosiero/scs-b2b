@@ -161,6 +161,101 @@
                 }
             };
         });
+
+        // ── Newsletter (/admin/newsletter): editor del testo ──────────────
+        // Bottoni sopra la textarea che scrivono le stesse "regole" che il
+        // server converte in HTML (**grassetto**, "# titolo", "- elenco", {nome}).
+        window.Alpine.data('newsletterText', function () {
+            return {
+                surround: function (marker) {
+                    var ta = this.$refs.text;
+                    var start = ta.selectionStart, end = ta.selectionEnd;
+                    var selected = ta.value.slice(start, end) || 'testo';
+                    ta.setRangeText(marker + selected + marker, start, end, 'select');
+                    ta.focus();
+                },
+                linePrefix: function (prefix) {
+                    var ta = this.$refs.text;
+                    var start = ta.value.lastIndexOf('\n', ta.selectionStart - 1) + 1;
+                    ta.setRangeText(prefix, start, start, 'end');
+                    ta.focus();
+                },
+                insert: function (text) {
+                    var ta = this.$refs.text;
+                    ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, 'end');
+                    ta.focus();
+                }
+            };
+        });
+
+        // Prodotti in evidenza: ricerca per nome/SKU/brand e schede da
+        // aggiungere/togliere. Il valore inviato è il campo nascosto con gli SKU.
+        window.Alpine.data('newsletterProducts', function () {
+            return {
+                q: '',
+                results: [],
+                selected: [],
+                max: 6,
+                loading: false,
+                searched: false,
+                timer: null,
+                init: function () {
+                    try {
+                        this.selected = JSON.parse(this.$el.getAttribute('data-initial') || '[]');
+                    } catch (e) {
+                        this.selected = [];
+                    }
+                    this.max = parseInt(this.$el.getAttribute('data-max'), 10) || 6;
+                },
+                get skus() {
+                    return this.selected.map(function (p) { return p.sku; }).join('\n');
+                },
+                has: function (sku) {
+                    return this.selected.some(function (p) { return p.sku === sku; });
+                },
+                search: function () {
+                    var self = this;
+                    clearTimeout(this.timer);
+                    var q = this.q.trim();
+                    if (q.length < 2) {
+                        this.results = [];
+                        this.searched = false;
+                        return;
+                    }
+                    this.timer = setTimeout(function () {
+                        self.loading = true;
+                        fetch('/admin/newsletter/prodotti?q=' + encodeURIComponent(q), {
+                            headers: { 'Accept': 'application/json' },
+                            credentials: 'same-origin'
+                        })
+                            .then(function (res) { return res.json(); })
+                            .then(function (data) {
+                                self.results = (data && data.products) || [];
+                                self.searched = true;
+                            })
+                            .catch(function () { self.results = []; })
+                            .then(function () { self.loading = false; });
+                    }, 250);
+                },
+                add: function (product) {
+                    if (this.has(product.sku) || this.selected.length >= this.max) return;
+                    this.selected.push(product);
+                },
+                remove: function (index) {
+                    this.selected.splice(index, 1);
+                }
+            };
+        });
+
+        // Pagina che si aggiorna da sola (avanzamento invio newsletter)
+        window.Alpine.data('autoReload', function () {
+            return {
+                init: function () {
+                    var seconds = parseInt(this.$el.getAttribute('data-seconds'), 10) || 15;
+                    setTimeout(function () { window.location.reload(); }, seconds * 1000);
+                }
+            };
+        });
     });
 
     function updateCartBadge(count) {

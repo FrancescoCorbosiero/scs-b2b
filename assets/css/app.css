@@ -336,3 +336,15 @@ select optgroup {
         transition-duration: .01ms !important;
     }
 }
+
+/* avanzamento invio newsletter (/admin/newsletter): <progress> col colore del testo */
+.scs-newsletter-progress {
+    appearance: none;
+    border: 0;
+    border-radius: 9999px;
+    overflow: hidden;
+    background-color: #f5f5f5;
+}
+.scs-newsletter-progress::-webkit-progress-bar { background-color: #f5f5f5; }
+.scs-newsletter-progress::-webkit-progress-value { background-color: currentColor; border-radius: 9999px; }
+.scs-newsletter-progress::-moz-progress-bar { background-color: currentColor; border-radius: 9999px; }

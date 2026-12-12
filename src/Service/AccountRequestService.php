@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service;
 
 use App\Repository\AccountRequestRepository;
+use App\Repository\NewsletterRepository;
 use App\Repository\UserRepository;
 use App\Support\Lang;
 use App\Support\Session;
@@ -35,6 +36,7 @@ final class AccountRequestService
         private readonly Session $session,
         private readonly Lang $lang,
         private readonly LoggerInterface $logger,
+        private readonly NewsletterRepository $newsletter,
     ) {
     }
 
@@ -123,6 +125,8 @@ final class AccountRequestService
             'notes' => $notes !== '' ? $notes : null,
             'ip_address' => $ip,
             'user_agent' => $userAgent !== '' ? mb_substr($userAgent, 0, 255) : null,
+            // consenso esplicito: la casella parte NON spuntata (docs/11)
+            'newsletter_opt_in' => ($input['newsletter'] ?? '') === '1',
         ]);
         $this->logger->info('Richiesta profilo ricevuta', ['request_id' => $requestId]);
 
@@ -177,6 +181,10 @@ final class AccountRequestService
         }
 
         $this->requests->markApproved($requestId, $result['user_id']);
+        // consenso alla newsletter dato col form: vale dalla data della richiesta
+        if ((bool) ($request['newsletter_opt_in'] ?? false)) {
+            $this->newsletter->setOptIn($result['user_id'], true, (string) $request['created_at']);
+        }
         $this->logger->info('Richiesta profilo approvata', ['request_id' => $requestId, 'user_id' => $result['user_id']]);
 
         return ['ok' => true, 'error' => null, 'email_sent' => $result['email_sent']];

@@ -25,6 +25,7 @@
                         <th class="px-4 py-2.5 font-medium">{{ t('login.email') }}</th>
                         <th class="px-4 py-2.5 font-medium">{{ t('users.col_status') }}</th>
                         <th class="px-4 py-2.5 font-medium">{{ t('users.col_last_login') }}</th>
+                        <th class="px-4 py-2.5 font-medium">{{ t('newsletter.title') }}</th>
                         <th class="px-4 py-2.5 font-medium text-right">{{ t('admin.orders') }}</th>
                         <th class="px-4 py-2.5"></th>
                     </tr>
@@ -48,6 +49,10 @@
                                 {% endif %}
                             </td>
                             <td class="px-4 py-2.5 whitespace-nowrap text-xs text-neutral-500">{{ u.last_login_at ?: '—' }}</td>
+                            {# consenso newsletter: solo lettura, lo cambia il cliente (docs/11) #}
+                            <td class="px-4 py-2.5 whitespace-nowrap text-xs">
+                                {% if u.newsletter_opt_in %}<span class="text-emerald-700 font-semibold">✓ {{ t('users.newsletter_yes') }}</span>{% else %}<span class="text-neutral-400">—</span>{% endif %}
+                            </td>
                             <td class="px-4 py-2.5 text-right">{{ u.orders_count }}</td>
                             <td class="px-4 py-2.5">
                                 <div class="flex items-center justify-end gap-3 whitespace-nowrap text-xs font-semibold">
@@ -69,7 +74,7 @@
                             </td>
                         </tr>
                     {% else %}
-                        <tr><td colspan="6" class="px-4 py-8 text-center text-neutral-400">{{ t('users.none') }}</td></tr>
+                        <tr><td colspan="7" class="px-4 py-8 text-center text-neutral-400">{{ t('users.none') }}</td></tr>
                     {% endfor %}
                 </tbody>
             </table>

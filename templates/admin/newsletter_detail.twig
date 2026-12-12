@@ -1,0 +1,172 @@
+{% extends 'layout.twig' %}
+
+{# Dettaglio newsletter (docs/11): anteprima, prova, invio a tutti e
+   avanzamento. In fondo "Dettagli tecnici" per lo sviluppatore. #}
+
+{% set draft = campaign.status == 'draft' %}
+{% set sending = campaign.status == 'sending' %}
+
+{% block title %}{{ is_invite ? t('newsletter.invite_campaign') : campaign.subject_it }} — {{ t('newsletter.title') }} — {{ t('admin.title') }}{% endblock %}
+
+{% block content %}
+    <a href="/admin/newsletter" class="text-sm underline text-neutral-500 hover:text-neutral-900">← {{ t('newsletter.back') }}</a>
+    <div class="flex flex-wrap items-center gap-3 mt-2 mb-1">
+        <h1 class="text-2xl font-bold">{{ is_invite ? t('newsletter.invite_campaign') : campaign.subject_it }}</h1>
+        {% include 'admin/_newsletter_status.twig' with {status: campaign.status} only %}
+    </div>
+    <p class="text-sm text-neutral-500 mb-6">
+        {{ t('newsletter.updated_on', {date: campaign.updated_at|date('d/m/Y H:i')}) }}
+        {% if not is_invite %} · {{ has_english ? t('newsletter.has_english') : t('newsletter.only_italian') }}{% endif %}
+    </p>
+
+    <div class="grid gap-6 lg:grid-cols-3">
+        <div class="space-y-6 lg:col-span-2">
+            {% if draft %}
+                {# ── Passi per l'invio ── #}
+                <section class="rounded-xl border border-neutral-200 bg-white p-5">
+                    <h2 class="font-bold">1. {{ t('newsletter.check_title') }}</h2>
+                    <p class="mt-1 text-sm text-neutral-500">{{ t('newsletter.check_text') }}</p>
+                    <div class="mt-3 flex flex-wrap gap-2 text-sm">
+                        <a href="/admin/newsletter/{{ campaign.id }}/anteprima" target="_blank" rel="noopener"
+                           class="rounded-lg border border-neutral-300 px-4 py-2 font-semibold hover:border-neutral-900">{{ t('newsletter.preview_it') }} ↗</a>
+                        {% if has_english or is_invite %}
+                            <a href="/admin/newsletter/{{ campaign.id }}/anteprima?lingua=en" target="_blank" rel="noopener"
+                               class="rounded-lg border border-neutral-300 px-4 py-2 font-semibold hover:border-neutral-900">{{ t('newsletter.preview_en') }} ↗</a>
+                        {% endif %}
+                        {% if not is_invite %}
+                            <a href="/admin/newsletter/{{ campaign.id }}/modifica" class="rounded-lg border border-neutral-300 px-4 py-2 font-semibold hover:border-neutral-900">{{ t('newsletter.action_edit') }}</a>
+                        {% endif %}
+                    </div>
+                </section>
+
+                <section class="rounded-xl border border-neutral-200 bg-white p-5">
+                    <h2 class="font-bold">2. {{ t('newsletter.test_title') }}</h2>
+                    <p class="mt-1 text-sm text-neutral-500">{{ t('newsletter.test_text') }}</p>
+                    <form method="post" action="/admin/newsletter/{{ campaign.id }}/prova" class="mt-3 flex flex-wrap gap-2 text-sm">
+                        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                        <input type="email" name="email" value="{{ test_email }}" required aria-label="{{ t('newsletter.test_email') }}"
+                               class="min-w-0 grow rounded-lg border-neutral-300 text-sm focus:border-amber-500 focus:ring-amber-500">
+                        {% if has_english or is_invite %}
+                            <select name="locale" aria-label="{{ t('nav.language_label') }}" class="rounded-lg border-neutral-300 text-sm">
+                                <option value="it">IT</option>
+                                <option value="en">EN</option>
+                            </select>
+                        {% endif %}
+                        <button type="submit" class="rounded-lg border border-neutral-300 bg-white px-4 py-2 font-semibold hover:border-neutral-900">{{ t('newsletter.test_send') }}</button>
+                    </form>
+                </section>
+
+                <section class="rounded-xl border-2 border-amber-300 bg-amber-50 p-5">
+                    <h2 class="font-bold">3. {{ t('newsletter.send_title') }}</h2>
+                    {% if will_receive > 0 %}
+                        <p class="mt-1 text-sm text-amber-900">{{ t(is_invite ? 'newsletter.send_text_invite' : 'newsletter.send_text', {count: will_receive}) }}</p>
+                        <form method="post" action="/admin/newsletter/{{ campaign.id }}/invia" class="mt-3"
+                              data-confirm="{{ t('newsletter.send_confirm', {count: will_receive})|e('html_attr') }}">
+                            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                            <button type="submit" class="rounded-lg bg-amber-400 px-5 py-2.5 font-bold text-neutral-900 hover:bg-amber-300">{{ t('newsletter.send_button', {count: will_receive}) }}</button>
+                        </form>
+                    {% else %}
+                        <p class="mt-1 text-sm text-amber-900">{{ t('newsletter.no_subscribers') }}</p>
+                    {% endif %}
+                </section>
+            {% else %}
+                {# ── Avanzamento ── #}
+                <section class="rounded-xl border border-neutral-200 bg-white p-5" {% if sending %}x-data="autoReload" data-seconds="15"{% endif %}>
+                    <h2 class="font-bold">{{ sending ? t('newsletter.progress_sending') : t('newsletter.progress_title') }}</h2>
+                    {# <progress> e non una barra con style="width": la CSP non ammette stili inline #}
+                    <progress value="{{ done }}" max="{{ max(campaign.recipients_total, 1) }}"
+                              class="scs-newsletter-progress mt-3 h-3 w-full {{ sending ? 'text-sky-500' : 'text-emerald-500' }}">{{ done }} / {{ campaign.recipients_total }}</progress>
+                    <dl class="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                        <div><dt class="text-neutral-500">{{ t('newsletter.stat_total') }}</dt><dd class="text-xl font-bold">{{ campaign.recipients_total }}</dd></div>
+                        <div><dt class="text-neutral-500">{{ t('newsletter.stat_sent') }}</dt><dd class="text-xl font-bold text-emerald-700">{{ stats.sent }}</dd></div>
+                        <div><dt class="text-neutral-500">{{ t('newsletter.stat_waiting') }}</dt><dd class="text-xl font-bold">{{ stats.pending + stats.sending }}</dd></div>
+                        <div><dt class="text-neutral-500">{{ t('newsletter.stat_failed') }}</dt><dd class="text-xl font-bold {{ stats.failed ? 'text-red-600' }}">{{ stats.failed }}</dd></div>
+                    </dl>
+                    {% if sending %}
+                        <p class="mt-3 text-xs text-neutral-500">{{ t('newsletter.progress_hint', {per_minute: per_minute}) }}</p>
+                    {% elseif campaign.finished_at %}
+                        <p class="mt-3 text-sm text-neutral-600">{{ t('newsletter.finished_on', {date: campaign.finished_at|date('d/m/Y H:i')}) }}</p>
+                    {% endif %}
+
+                    <div class="mt-4 flex flex-wrap gap-2 text-sm">
+                        {% if stats.failed > 0 %}
+                            <form method="post" action="/admin/newsletter/{{ campaign.id }}/riprova">
+                                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                                <button type="submit" class="rounded-lg bg-neutral-900 px-4 py-2 font-semibold text-white hover:bg-neutral-700">{{ t('newsletter.action_retry', {count: stats.failed}) }}</button>
+                            </form>
+                        {% endif %}
+                        <a href="/admin/newsletter/{{ campaign.id }}/anteprima" target="_blank" rel="noopener"
+                           class="rounded-lg border border-neutral-300 px-4 py-2 font-semibold hover:border-neutral-900">{{ t('newsletter.preview_it') }} ↗</a>
+                        {% if sending %}
+                            <form method="post" action="/admin/newsletter/{{ campaign.id }}/ferma" class="sm:ml-auto"
+                                  data-confirm="{{ t('newsletter.stop_confirm')|e('html_attr') }}">
+                                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                                <button type="submit" class="rounded-lg px-3 py-2 font-semibold text-red-700 underline hover:bg-red-50">{{ t('newsletter.action_stop') }}</button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </section>
+            {% endif %}
+
+            {# ── Dettagli tecnici (per lo sviluppatore) ── #}
+            {% if not draft %}
+                <details class="rounded-xl border border-neutral-200 bg-white p-5 text-sm">
+                    <summary class="cursor-pointer font-semibold text-neutral-600">{{ t('newsletter.tech_title') }}</summary>
+                    <dl class="mt-3 grid gap-x-6 gap-y-1 text-xs text-neutral-600 sm:grid-cols-2">
+                        <div>ID: <span class="font-mono">{{ campaign.id }}</span> · kind: <span class="font-mono">{{ campaign.kind }}</span></div>
+                        <div>queued_at: <span class="font-mono">{{ campaign.queued_at ?: '—' }}</span></div>
+                        <div>pending / sending: <span class="font-mono">{{ stats.pending }} / {{ stats.sending }}</span></div>
+                        <div>skipped: <span class="font-mono">{{ stats.skipped }}</span></div>
+                        <div class="sm:col-span-2">{{ t('newsletter.tech_cron', {per_minute: per_minute}) }}</div>
+                    </dl>
+                    {% if problems %}
+                        <div class="mt-4 overflow-x-auto">
+                            <table class="w-full text-xs">
+                                <thead><tr class="text-left text-neutral-500"><th class="py-1 pr-3">Email</th><th class="py-1 pr-3">Stato</th><th class="py-1">Motivo</th></tr></thead>
+                                <tbody class="divide-y divide-neutral-100">
+                                    {% for p in problems %}
+                                        <tr><td class="py-1 pr-3 font-mono">{{ p.email }}</td><td class="py-1 pr-3">{{ p.status }}</td><td class="py-1 text-neutral-600">{{ p.error }}</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <p class="mt-3 text-xs text-neutral-500">{{ t('newsletter.tech_no_problems') }}</p>
+                    {% endif %}
+                </details>
+            {% endif %}
+        </div>
+
+        {# ── Riepilogo contenuto ── #}
+        <aside class="space-y-4 text-sm">
+            {% if not is_invite %}
+                <div class="rounded-xl border border-neutral-200 bg-white p-5">
+                    <h2 class="font-bold mb-2">{{ t('newsletter.summary_title') }}</h2>
+                    <p class="text-neutral-500">{{ t('newsletter.subject') }}</p>
+                    <p class="font-semibold mb-3">{{ campaign.subject_it }}</p>
+                    {% if products %}
+                        <p class="text-neutral-500 mb-1">{{ t('newsletter.step_products') }}</p>
+                        <ul class="mb-3 space-y-1">{% for p in products %}<li>{{ p.name }} <span class="text-neutral-400">· {{ p.sku }}</span></li>{% endfor %}</ul>
+                    {% endif %}
+                    {% if campaign.button_url %}
+                        <p class="text-neutral-500">{{ t('newsletter.step_button') }}</p>
+                        <p class="font-semibold">{{ campaign.button_label_it }} <span class="font-normal text-neutral-400">→ {{ campaign.button_url }}</span></p>
+                    {% endif %}
+                </div>
+                <form method="post" action="/admin/newsletter/{{ campaign.id }}/duplica">
+                    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                    <button type="submit" class="w-full rounded-lg border border-neutral-300 bg-white px-4 py-2 font-semibold hover:border-neutral-900">{{ t('newsletter.action_duplicate') }}</button>
+                </form>
+            {% else %}
+                <div class="rounded-xl border border-neutral-200 bg-white p-5 text-neutral-600">{{ t('newsletter.invite_explain') }}</div>
+            {% endif %}
+            {% if draft %}
+                <form method="post" action="/admin/newsletter/{{ campaign.id }}/elimina"
+                      data-confirm="{{ t('newsletter.delete_confirm')|e('html_attr') }}">
+                    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                    <button type="submit" class="w-full rounded-lg px-4 py-2 font-semibold text-red-700 underline hover:bg-red-50">{{ t('newsletter.action_delete') }}</button>
+                </form>
+            {% endif %}
+        </aside>
+    </div>
+{% endblock %}

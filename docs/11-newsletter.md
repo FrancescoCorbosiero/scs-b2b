@@ -1,0 +1,129 @@
+# 11 — Newsletter
+
+Newsletter gestita direttamente dalla piattaforma, da `/admin/newsletter`.
+Obiettivo: **semplice per chi non è tecnico** (si scrive come una normale
+email, anteprima, prova, invio), con una sezione "Dettagli tecnici" per lo
+sviluppatore.
+
+## Decisioni del titolare (12/2026)
+
+- **Consenso esplicito (opt-in)**: casella facoltativa e NON spuntata di
+  default al form `/richiedi-accesso` e nell'area personale `/account`.
+  L'admin non può iscrivere nessuno.
+- **Nessun prezzo** nelle email: un'email esce dal login e può essere
+  inoltrata (Regole d'oro 1 e 2). I prodotti in evidenza portano a
+  `/vetrina?q=SKU`, che con l'accesso fatto rimanda al catalogo coi prezzi.
+- **Solo clienti registrati** (tabella `users`, account attivi): niente
+  liste importate, niente richieste di profilo non approvate.
+
+## Consenso
+
+Colonne su `users` (migrazione `0018_newsletter.sql`):
+
+| Colonna | Significato |
+|---|---|
+| `newsletter_opt_in` | 1 = iscritto |
+| `newsletter_opt_in_at` | quando ha dato il consenso (per le richieste di profilo: la data della richiesta) |
+| `newsletter_opt_out_at` | quando si è disiscritto (chi si è disiscritto non riceve l'invito) |
+| `newsletter_invited_at` | quando ha ricevuto l'invito una tantum |
+| `newsletter_token` | segreto casuale (32 hex) dei link nelle email, generato al primo invio |
+
+Dove si cambia:
+
+- **Form richiedi accesso**: `account_requests.newsletter_opt_in`, copiato
+  sull'account all'approvazione.
+- **`/account`**: box "Newsletter" → `POST /account/newsletter`.
+- **Link nelle email** (senza login): `/newsletter/disiscrivi/{token}` e
+  `/newsletter/iscriviti/{token}`. Il GET mostra solo una conferma e l'azione
+  la fa il POST, così gli antivirus che aprono i link non cambiano nulla. Il POST di
+  disiscrizione è anche quello "con un clic" dei client di posta
+  (`List-Unsubscribe` + `List-Unsubscribe-Post`, RFC 8058, richiesto da
+  Gmail/Yahoo per gli invii massivi). Per questo i due percorsi sono esclusi
+  dal CSRF: li autentica il token. Pagine `noindex` e `Disallow: /newsletter`.
+
+### Invito una tantum
+
+Per i clienti registrati prima della newsletter: dal box in `/admin/newsletter`
+parte un'email a testo fisso ("Vuoi ricevere le nostre novità?") con il bottone
+**Sì** che porta a `/newsletter/iscriviti/{token}`. La ricevono solo gli account
+attivi non iscritti, mai disiscritti e mai invitati, e la ricevono una volta sola
+(`newsletter_invited_at`). È una campagna con `kind = 'invite'`.
+
+> ⚠ Da verificare con chi cura la privacy policy: anche un'email che chiede
+> il consenso può contare come comunicazione promozionale. Per clienti
+> esistenti a cui si propongono prodotti analoghi di norma è ammessa (con
+> possibilità di opporsi), ma è una decisione del titolare.
+
+## Editor (`/admin/newsletter/nuova`)
+
+1. **Messaggio**: oggetto + testo. Il testo è testo semplice, convertito in
+   HTML sicuro da `NewsletterService::formatBody()` (tutto il resto è escapato,
+   niente HTML scritto a mano):
+   - riga vuota → nuovo paragrafo; a capo singolo → `<br>`
+   - `**parola**` → grassetto; `# Titolo` (blocco di una riga) → titoletto
+   - blocco di righe che iniziano con `- ` → elenco puntato
+   - `https://…` → link cliccabile; `{nome}` (o `{name}`) → nome del cliente
+   Sopra la textarea ci sono i bottoni Grassetto / Titoletto / Elenco / Nome cliente.
+2. **Prodotti in evidenza** (facoltativo, max 6): ricerca per nome/brand/SKU
+   (`GET /admin/newsletter/prodotti?q=`, solo `sku, name, brand, image_url,
+   total_quantity`); nell'email diventano schede con foto, brand, nome e link.
+   Gli SKU non più attivi al momento dell'invio spariscono dall'email.
+3. **Bottone** (facoltativo): scritta + link (percorso del sito come
+   `/catalogo` oppure `https://…`; `javascript:` e `//host` rifiutati).
+4. **Inglese** (facoltativo): oggetto + testo (+ scritta bottone). Vuoto =
+   i clienti EN ricevono il testo italiano; testata e piè di pagina restano
+   comunque nella lingua del cliente.
+
+Una campagna si modifica solo da **bozza**. Dopo l'invio si può solo **duplicare**.
+
+## Invio
+
+`/admin/newsletter/{id}`, in tre passi: **Anteprima** (nuova scheda, HTML
+esatto dell'email con un nome d'esempio e una CSP propria: stili inline, nessuno
+script), **Prova** (email a un indirizzo, default il primo di `ADMIN_EMAIL`,
+oggetto con prefisso `[PROVA]`), **Invia a N clienti**.
+
+"Invia" fotografa i destinatari in `newsletter_sends` (una riga per cliente,
+stato `pending`) e porta la campagna in `sending`. Il container **cron**
+(`docker/cron/sync-loop.sh`) lancia ogni `NEWSLETTER_TICK` secondi (60)
+`bin/send-newsletter.php`, che spedisce al massimo `NEWSLETTER_PER_MINUTE`
+email (60) e poi:
+
+- ricontrolla il consenso al momento dell'invio: chi si è disiscritto o è stato
+  disattivato nel frattempo → `skipped`;
+- per ogni riga: `pending → sending → sent | failed` (presa in carico atomica);
+- campagna senza più righe in coda → `sent`.
+
+Le righe rimaste `sending` dopo un crash o un riavvio del cron diventano
+`failed` ("forse non è partita") invece di essere rispedite da sole: decide
+l'admin con **Riprova** (rimette in coda solo le `failed`). **Ferma l'invio**
+porta la campagna in `cancelled` e le `pending` in `skipped`.
+
+La pagina si aggiorna da sola durante l'invio. In "Dettagli tecnici": ID,
+contatori della coda e l'elenco dei destinatari falliti/saltati col motivo.
+Log del cron: `logs/cron-newsletter.log`, che scrive solo quando c'è qualcosa da inviare.
+
+`bin/deploy.sh` riavvia il container cron perché rilegga lo script del loop.
+
+## Tabelle
+
+- `newsletter_campaigns`: `kind` (newsletter | invite), `status` (draft |
+  sending | sent | cancelled), oggetti/testi IT ed EN, `product_skus` (uno per
+  riga), bottone, `recipients_total`, `queued_at`, `finished_at`.
+- `newsletter_sends`: `campaign_id`, `user_id`, `email`, `locale`, `status`
+  (pending | sending | sent | failed | skipped), `error`, `sent_at`; unico
+  (`campaign_id`, `user_id`).
+
+## Configurazione
+
+| Variabile | Default | |
+|---|---|---|
+| `NEWSLETTER_PER_MINUTE` | 60 | email massime per blocco; sotto il limite SES (sandbox 1/s) |
+| `NEWSLETTER_TICK` | 60 | secondi tra i blocchi (container cron) |
+| `MAIL_TRANSPORT` | — | `file` = email salvate in `var/mail` (solo sviluppo, ignorato in produzione) |
+
+## Non in scope (v1)
+
+Programmazione a data/ora, segmenti (paese, lingua), statistiche di apertura e
+clic, immagini caricate a mano, editor visuale a blocchi, importazione di
+contatti esterni.

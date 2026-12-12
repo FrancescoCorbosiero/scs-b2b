@@ -6,6 +6,7 @@ use App\Controller\AccountController;
 use App\Controller\AdminAccountRequestController;
 use App\Controller\AdminController;
 use App\Controller\AdminCustomProductController;
+use App\Controller\AdminNewsletterController;
 use App\Controller\AdminProformaController;
 use App\Controller\AdminUserController;
 use App\Controller\CartController;
@@ -14,6 +15,7 @@ use App\Controller\CatalogController;
 use App\Controller\ContactController;
 use App\Controller\DropshipController;
 use App\Controller\LoginController;
+use App\Controller\NewsletterController;
 use App\Controller\OrderController;
 use App\Controller\PageController;
 use App\Controller\PreferenceController;
@@ -33,6 +35,12 @@ return static function (App $app): void {
     $app->get('/come-ordinare', [PageController::class, 'howToOrder']);
     $app->get('/richiedi-accesso', [PageController::class, 'signupForm']);
     $app->post('/richiedi-accesso', [PageController::class, 'signupSubmit']);
+
+    // link delle email della newsletter (token nell'URL, niente login — docs/11)
+    $app->get('/newsletter/disiscrivi/{token}', [NewsletterController::class, 'unsubscribeForm']);
+    $app->post('/newsletter/disiscrivi/{token}', [NewsletterController::class, 'unsubscribe']);
+    $app->get('/newsletter/iscriviti/{token}', [NewsletterController::class, 'subscribeForm']);
+    $app->post('/newsletter/iscriviti/{token}', [NewsletterController::class, 'subscribe']);
 
     // ── Pubbliche (solo login) ───────────────────────────────────────
     $app->get('/login', [LoginController::class, 'form']);
@@ -78,6 +86,7 @@ return static function (App $app): void {
         $group->get('/account', [AccountController::class, 'profile']);
         $group->post('/account/profilo', [AccountController::class, 'profileSave']);
         $group->post('/account/password', [AccountController::class, 'passwordSave']);
+        $group->post('/account/newsletter', [AccountController::class, 'newsletterSave']);
         $group->get('/account/ordini', [AccountController::class, 'orders']);
         $group->get('/account/ordini/{id:[0-9]+}/ricevuta.pdf', [AccountController::class, 'receiptPdf']);
     })->add(CatalogAuthMiddleware::class);
@@ -162,5 +171,22 @@ return static function (App $app): void {
         $group->get('/proforma/{id:[0-9]+}/pdf', [AdminProformaController::class, 'pdf']);
         $group->post('/proforma/{id:[0-9]+}/invia', [AdminProformaController::class, 'send']);
         $group->post('/proforma/{id:[0-9]+}/annulla', [AdminProformaController::class, 'cancel']);
+
+        // newsletter agli iscritti (docs/11): bozza → anteprima/prova → invio a blocchi dal cron
+        $group->get('/newsletter', [AdminNewsletterController::class, 'index']);
+        $group->get('/newsletter/nuova', [AdminNewsletterController::class, 'createForm']);
+        $group->post('/newsletter', [AdminNewsletterController::class, 'create']);
+        $group->get('/newsletter/prodotti', [AdminNewsletterController::class, 'products']);
+        $group->post('/newsletter/invito', [AdminNewsletterController::class, 'invite']);
+        $group->get('/newsletter/{id:[0-9]+}', [AdminNewsletterController::class, 'show']);
+        $group->get('/newsletter/{id:[0-9]+}/modifica', [AdminNewsletterController::class, 'editForm']);
+        $group->post('/newsletter/{id:[0-9]+}/modifica', [AdminNewsletterController::class, 'update']);
+        $group->get('/newsletter/{id:[0-9]+}/anteprima', [AdminNewsletterController::class, 'preview']);
+        $group->post('/newsletter/{id:[0-9]+}/prova', [AdminNewsletterController::class, 'test']);
+        $group->post('/newsletter/{id:[0-9]+}/invia', [AdminNewsletterController::class, 'send']);
+        $group->post('/newsletter/{id:[0-9]+}/ferma', [AdminNewsletterController::class, 'stop']);
+        $group->post('/newsletter/{id:[0-9]+}/riprova', [AdminNewsletterController::class, 'retry']);
+        $group->post('/newsletter/{id:[0-9]+}/duplica', [AdminNewsletterController::class, 'duplicate']);
+        $group->post('/newsletter/{id:[0-9]+}/elimina', [AdminNewsletterController::class, 'delete']);
     })->add(AdminAuthMiddleware::class);
 };

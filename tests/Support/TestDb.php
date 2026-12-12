@@ -67,7 +67,12 @@ final class TestDb
             is_active INTEGER NOT NULL DEFAULT 1,
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL,
-            last_login_at TEXT NULL
+            last_login_at TEXT NULL,
+            newsletter_opt_in INTEGER NOT NULL DEFAULT 0,
+            newsletter_opt_in_at TEXT NULL,
+            newsletter_opt_out_at TEXT NULL,
+            newsletter_invited_at TEXT NULL,
+            newsletter_token TEXT NULL UNIQUE
         )');
 
         $pdo->exec('CREATE TABLE user_tokens (
@@ -140,7 +145,8 @@ final class TestDb
             locale TEXT NOT NULL DEFAULT "it",
             notes TEXT NULL,
             ip_address TEXT NOT NULL,
-            user_agent TEXT NULL
+            user_agent TEXT NULL,
+            newsletter_opt_in INTEGER NOT NULL DEFAULT 0
         )');
 
         $pdo->exec('CREATE TABLE sync_logs (
@@ -248,6 +254,38 @@ final class TestDb
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL,
             cancelled_at TEXT NULL
+        )');
+
+        $pdo->exec('CREATE TABLE newsletter_campaigns (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            kind TEXT NOT NULL DEFAULT "newsletter",
+            status TEXT NOT NULL DEFAULT "draft",
+            subject_it TEXT NOT NULL,
+            body_it TEXT NOT NULL,
+            subject_en TEXT NULL,
+            body_en TEXT NULL,
+            product_skus TEXT NULL,
+            button_label_it TEXT NULL,
+            button_label_en TEXT NULL,
+            button_url TEXT NULL,
+            recipients_total INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            queued_at TEXT NULL,
+            finished_at TEXT NULL
+        )');
+
+        $pdo->exec('CREATE TABLE newsletter_sends (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            campaign_id INTEGER NOT NULL REFERENCES newsletter_campaigns (id) ON DELETE CASCADE,
+            user_id INTEGER NULL REFERENCES users (id) ON DELETE SET NULL,
+            email TEXT NOT NULL,
+            locale TEXT NOT NULL DEFAULT "it",
+            status TEXT NOT NULL DEFAULT "pending",
+            error TEXT NULL,
+            created_at TEXT NOT NULL,
+            sent_at TEXT NULL,
+            UNIQUE (campaign_id, user_id)
         )');
 
         self::seedDefaults($pdo);

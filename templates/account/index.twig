@@ -80,6 +80,22 @@
             </button>
         </form>
 
+        <div class="space-y-6">
+        {# ── Newsletter: solo con consenso esplicito (docs/11) ── #}
+        <form method="post" action="/account/newsletter" class="bg-white rounded-xl border border-neutral-200 p-5 space-y-3 text-sm">
+            <h2 class="font-bold">{{ t('account.newsletter_title') }}</h2>
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+            <label class="flex items-start gap-2.5">
+                <input type="checkbox" name="newsletter" value="1" {{ user.newsletter_opt_in ? 'checked' }}
+                       class="mt-0.5 rounded border-neutral-300 text-amber-500 focus:ring-amber-500">
+                <span>{{ t('account.newsletter_label') }}</span>
+            </label>
+            <p class="text-xs text-neutral-500">{{ t('account.newsletter_hint') }}</p>
+            <button type="submit" class="w-full rounded-lg border border-neutral-300 py-2 font-semibold hover:border-neutral-900">
+                {{ t('account.newsletter_save') }}
+            </button>
+        </form>
+
         {# ── Cambio password ── #}
         <form method="post" action="/account/password" class="bg-white rounded-xl border border-neutral-200 p-5 space-y-4 text-sm">
             <h2 class="font-bold">{{ t('account.change_password_title') }}</h2>
@@ -104,5 +120,6 @@
                 {{ t('account.change_password_submit') }}
             </button>
         </form>
+        </div>
     </div>
 {% endblock %}

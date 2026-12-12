@@ -47,6 +47,13 @@ final class ContentSecurityPolicyMiddleware implements MiddlewareInterface
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        return $handler->handle($request)->withHeader('Content-Security-Policy', self::header());
+        $response = $handler->handle($request);
+        // una risposta che dichiara già la sua CSP (es. l'anteprima della
+        // newsletter, HTML d'email con stili inline e nessuno script) la tiene
+        if ($response->hasHeader('Content-Security-Policy')) {
+            return $response;
+        }
+
+        return $response->withHeader('Content-Security-Policy', self::header());
     }
 }

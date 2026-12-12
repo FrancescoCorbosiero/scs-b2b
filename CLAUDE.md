@@ -23,6 +23,9 @@ formato del feed) da `/admin/prodotti-propri`: stanno in una sezione separata
 del catalogo ("Disponibili in sede") e non vengono mai ordinati al fornitore.
 Da `/admin/proforma` l'admin crea anche **pro-forma manuali** (stessa serie PF
 delle ricevute degli ordini), le scarica in PDF e le invia al cliente.
+Da `/admin/newsletter` l'admin scrive e invia una **newsletter** ai soli clienti
+registrati che hanno dato il consenso (casella facoltativa al form di accesso o
+dall'account), senza prezzi e con disiscrizione in ogni email (docs/11).
 Il listino netto esce anche verso i **siti collegati** dall'API catalogo
 `/api/v1/catalogo` (token Bearer, solo prodotti del feed, docs/10): oggi la usa
 il catalogo vetrina di ignaziodalto.alpacode.it, che ci aggiunge il proprio margine.
@@ -44,6 +47,7 @@ Leggi i file in `docs/` in ordine numerico PRIMA di scrivere codice:
 | `docs/08-roadmap.md` | Milestone di sviluppo + domande aperte |
 | `docs/09-order-dropship.md` | Ordini GoldenSneakers con l'API ordini: crea, elenco, dettaglio (simulazione di default) |
 | `docs/10-catalog-api.md` | API catalogo `/api/v1/catalogo` (token Bearer) per i siti collegati, es. ignaziodalto.alpacode.it |
+| `docs/11-newsletter.md` | Newsletter agli iscritti da `/admin/newsletter`: consenso, editor, coda di invio dal cron, disiscrizione |
 
 Fixture reale del feed: `fixtures/goldensneakers-sample.json`.
 Variabili d'ambiente: `.env.example` (documentato riga per riga).
@@ -89,6 +93,7 @@ composer install                  # dipendenze PHP
 npm run build                     # compila Tailwind/Alpine in public/assets
 php bin/sync-feed.php             # sync manuale del feed (idempotente)
 php bin/migrate.php               # applica schema/migrazioni
+php bin/send-newsletter.php       # spedisce un blocco della coda newsletter (di norma lo fa il cron)
 bin/deploy.sh                     # deploy/aggiornamento in produzione (un solo comando)
 ```
 

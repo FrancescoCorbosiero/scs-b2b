@@ -128,7 +128,7 @@ final class PageController
             }
             $this->session->set('signup_old', array_intersect_key($body, array_flip([
                 'company', 'vat_number', 'name', 'email', 'phone',
-                'address_street', 'address_city', 'address_zip', 'country', 'notes',
+                'address_street', 'address_city', 'address_zip', 'country', 'notes', 'newsletter',
             ])));
 
             return Http::redirect($response, '/richiedi-accesso');
