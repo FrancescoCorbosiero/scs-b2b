@@ -50,6 +50,7 @@ final class SyncHealthTest extends TestCase
 
     private function apiClient(?string $okAt, ?string $deniedAt = null): void
     {
+        $this->pdo->prepare('DELETE FROM api_clients WHERE name = ?')->execute([ApiClientRepository::CATALOG]);
         $this->pdo->prepare('INSERT INTO api_clients (name, last_ok_at, last_unauthorized_at, ok_requests) VALUES (?, ?, ?, 1)')
             ->execute([ApiClientRepository::CATALOG, $okAt, $deniedAt]);
     }

@@ -523,7 +523,7 @@ return [
     'health.feed_title' => 'Feed GoldenSneakers',
     'health.feed_last_ok' => 'Ultimo download riuscito: :when (:minutes min fa)',
     'health.feed_never_ok' => 'Nessun download del feed riuscito',
-    'health.feed_failures' => 'Ultimi :count tentativi falliti: il catalogo e i siti collegati mostrano il listino dell\'ultimo sync riuscito.',
+    'health.feed_failures' => 'Download falliti di fila: :count. Il catalogo e i siti collegati mostrano il listino dell\'ultimo sync riuscito.',
     'health.feed_stale' => 'Feed fermo da più di :minutes minuti: controlla l\'errore e lo storico dei sync.',
     'health.feed_interval' => 'Il cron scarica il feed ogni :minutes minuti; un errore manda un\'email all\'admin.',
     'health.api_title' => 'Siti collegati (API catalogo, es. ignaziodalto)',
