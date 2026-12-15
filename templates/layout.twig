@@ -43,22 +43,77 @@
                     <button type="submit" class="px-3 py-1.5 rounded-md bg-neutral-700 hover:bg-neutral-600">{{ t('nav.logout') }}</button>
                 </form>
             </div>
-            <nav class="mt-2 -mx-3 flex flex-wrap items-center gap-1">
-                <a href="/admin" class="px-3 py-1.5 rounded-md hover:bg-neutral-700 {{ current_path == '/admin' ? 'bg-neutral-700' }}">{{ t('admin.dashboard') }}</a>
-                <a href="/admin/richieste" class="px-3 py-1.5 rounded-md hover:bg-neutral-700 {{ current_path starts with '/admin/richieste' ? 'bg-neutral-700' }}">{{ t('admin.orders') }}</a>
-                <a href="/admin/proforma" class="px-3 py-1.5 rounded-md hover:bg-neutral-700 {{ current_path starts with '/admin/proforma' ? 'bg-neutral-700' }}">{{ t('proforma.title') }}</a>
-                <a href="/admin/richieste-profilo" class="px-3 py-1.5 rounded-md hover:bg-neutral-700 {{ current_path starts with '/admin/richieste-profilo' ? 'bg-neutral-700' }}">
-                    {{ t('signup.admin_title') }}
-                    {% if account_requests_pending is defined and account_requests_pending > 0 %}
-                        <span class="ml-1 inline-flex items-center justify-center min-w-[1.35rem] h-5 px-1 rounded-full bg-amber-400 text-neutral-900 text-xs font-bold">{{ account_requests_pending }}</span>
-                    {% endif %}
-                </a>
-                <a href="/admin/clienti" class="px-3 py-1.5 rounded-md hover:bg-neutral-700 {{ current_path == '/admin/clienti' ? 'bg-neutral-700' }}">{{ t('users.title') }}</a>
-                <a href="/admin/ordini-fornitore" class="px-3 py-1.5 rounded-md hover:bg-neutral-700 {{ current_path starts with '/admin/ordini-fornitore' or current_path starts with '/admin/dropship' ? 'bg-neutral-700' }}">{{ t('supplier.title') }}</a>
-                <a href="/admin/margini" class="px-3 py-1.5 rounded-md hover:bg-neutral-700 {{ current_path == '/admin/margini' ? 'bg-neutral-700' }}">{{ t('admin.margins') }}</a>
-                <a href="/admin/sync" class="px-3 py-1.5 rounded-md hover:bg-neutral-700 {{ current_path == '/admin/sync' ? 'bg-neutral-700' }}">{{ t('admin.sync') }}</a>
-                <a href="/admin/prodotti-propri" class="px-3 py-1.5 rounded-md hover:bg-neutral-700 {{ current_path starts with '/admin/prodotti-propri' ? 'bg-neutral-700' }}">{{ t('custom.title') }}</a>
-                <a href="/admin/recommended" class="px-3 py-1.5 rounded-md hover:bg-neutral-700 {{ current_path == '/admin/recommended' ? 'bg-neutral-700' }}">{{ t('admin.recommended') }}</a>
+            {# Voci raggruppate (Vendite / Clienti / Catalogo / Sistema); una voce è
+               attiva sul suo percorso o sui sotto-percorsi ("/x/…", non "/x-y"). #}
+            {% set pending_badge = (account_requests_pending ?? 0) > 0 ? account_requests_pending : 0 %}
+            {% set admin_nav = [
+                {group: null, items: [{href: '/admin', label: t('admin.dashboard'), exact: true}]},
+                {group: 'Vendite', items: [
+                    {href: '/admin/richieste', label: t('admin.orders')},
+                    {href: '/admin/proforma', label: t('proforma.title')},
+                    {href: '/admin/ordini-fornitore', label: t('supplier.title'), also: ['/admin/dropship']},
+                ]},
+                {group: 'Clienti', items: [
+                    {href: '/admin/clienti', label: t('users.title')},
+                    {href: '/admin/richieste-profilo', label: t('signup.admin_title'), badge: pending_badge},
+                ]},
+                {group: 'Catalogo', items: [
+                    {href: '/admin/margini', label: t('admin.margins')},
+                    {href: '/admin/prodotti-propri', label: t('custom.title')},
+                    {href: '/admin/recommended', label: t('admin.recommended')},
+                ]},
+                {group: 'Sistema', items: [
+                    {href: '/admin/sync', label: t('admin.sync')},
+                ]},
+            ] %}
+            {% set active_label = null %}
+            {% set nav_html %}
+                {% for g in admin_nav %}
+                    <div class="lg:contents{{ not loop.first ? ' mt-3 lg:mt-0' }}">
+                        {% if g.group %}
+                            <span class="block px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-neutral-500 lg:hidden">{{ g.group }}</span>
+                            <span class="hidden lg:block mx-0.5 h-4 w-px bg-neutral-700" aria-hidden="true"></span>
+                        {% endif %}
+                        {% for it in g.items %}
+                            {% set on = current_path == it.href
+                                or (not (it.exact ?? false) and current_path starts with it.href ~ '/') %}
+                            {% for pre in it.also ?? [] %}{% set on = on or current_path == pre or current_path starts with pre ~ '/' %}{% endfor %}
+                            <a href="{{ it.href }}" {% if on %}aria-current="page"{% endif %}
+                               class="flex lg:inline-flex items-center px-3 py-2 lg:px-2.5 lg:py-1.5 rounded-md hover:bg-neutral-700 {{ on ? 'bg-neutral-700 text-white font-semibold lg:font-normal' : 'text-neutral-200' }}">
+                                {{ it.label }}
+                                {% if it.badge ?? 0 %}
+                                    <span class="ml-1.5 inline-flex items-center justify-center min-w-[1.35rem] h-5 px-1 rounded-full bg-amber-400 text-neutral-900 text-xs font-bold">{{ it.badge }}</span>
+                                {% endif %}
+                            </a>
+                        {% endfor %}
+                    </div>
+                {% endfor %}
+            {% endset %}
+            {% for g in admin_nav %}{% for it in g.items %}
+                {% if active_label is null and (current_path == it.href or (not (it.exact ?? false) and current_path starts with it.href ~ '/')) %}{% set active_label = it.label %}{% endif %}
+                {% for pre in it.also ?? [] %}{% if active_label is null and (current_path == pre or current_path starts with pre ~ '/') %}{% set active_label = it.label %}{% endif %}{% endfor %}
+            {% endfor %}{% endfor %}
+
+            {# Telefono/tablet: una tendina con la sezione corrente #}
+            <div class="lg:hidden mt-2" x-data="{ navOpen: false }" @keydown.escape.window="navOpen = false">
+                <button type="button" @click="navOpen = !navOpen" :aria-expanded="navOpen.toString()" aria-controls="admin-nav-m"
+                        class="w-full flex items-center justify-between gap-2 rounded-md bg-neutral-800 px-3 py-2 text-left">
+                    <span class="truncate font-semibold">{{ active_label ?? t('admin.dashboard') }}</span>
+                    <span class="flex items-center gap-2 shrink-0">
+                        {% if pending_badge %}
+                            <span class="inline-flex items-center justify-center min-w-[1.35rem] h-5 px-1 rounded-full bg-amber-400 text-neutral-900 text-xs font-bold">{{ pending_badge }}</span>
+                        {% endif %}
+                        <svg class="w-4 h-4 transition-transform" :class="navOpen && 'rotate-180'" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                    </span>
+                </button>
+                <nav id="admin-nav-m" x-show="navOpen" x-cloak x-transition.opacity @click.outside="navOpen = false"
+                     class="mt-2 rounded-lg bg-neutral-800 p-2">
+                    {{ nav_html }}
+                </nav>
+            </div>
+            {# Desktop: una riga, gruppi separati da un filetto #}
+            <nav class="hidden lg:flex mt-2 -mx-2.5 flex-wrap items-center gap-0.5">
+                {{ nav_html }}
             </nav>
         </div>
     </header>
