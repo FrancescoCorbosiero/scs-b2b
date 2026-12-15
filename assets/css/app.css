@@ -156,6 +156,15 @@ select optgroup {
         font-stretch: 125%;
         letter-spacing: -0.02em;
     }
+    /* direzione C: Archivo stretto e pesante per titoli, prezzi e KPI
+       dell'area riservata e dell'admin */
+    .scs-cond {
+        font-family: theme('fontFamily.display');
+        font-stretch: 75%;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+        font-variant-numeric: tabular-nums;
+    }
     .scs-public h1,
     .scs-public h2 {
         font-family: theme('fontFamily.display');
