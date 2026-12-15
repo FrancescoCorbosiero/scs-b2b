@@ -8,7 +8,7 @@
     <div class="max-w-xl space-y-5">
         <form method="get" action="/admin/recommended" class="bg-white rounded-xl border border-neutral-200 p-5 flex gap-3">
             <input type="search" name="sku" value="{{ sku }}" placeholder="{{ t('admin.recommended_search') }}…" required
-                   class="flex-1 rounded-lg border-neutral-300 focus:border-amber-500 focus:ring-amber-500 font-mono">
+                   class="flex-1 min-w-0 rounded-lg border-neutral-300 focus:border-amber-500 focus:ring-amber-500 font-mono">
             <button type="submit" class="rounded-lg bg-neutral-900 text-white px-4 py-2 font-semibold hover:bg-neutral-700">{{ t('admin.recommended_search') }}</button>
         </form>
 

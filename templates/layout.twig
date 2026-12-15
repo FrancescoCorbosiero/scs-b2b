@@ -131,7 +131,7 @@
     </header>
 {% elseif is_catalog_authed and not in_admin %}
     <header class="bg-neutral-900 text-white sticky top-0 z-40 shadow" x-data="{ open: false }">
-        <div class="max-w-7xl mx-auto px-4 py-3 flex items-center gap-4">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex items-center gap-2 sm:gap-4">
             <a href="/catalogo" class="shrink-0">
                 <img src="/logo.png" alt="{{ company_name }}" class="h-8 sm:h-9 w-auto">
             </a>
@@ -166,7 +166,12 @@
                         </select>
                     </label>
                 </form>
-                <form method="post" action="/lingua">
+                {# su telefono la lingua sta nel menu; in barra resta il paese, che decide l'IVA #}
+                <button type="button" class="sm:hidden inline-flex items-center gap-1 rounded-md border border-neutral-600 bg-neutral-800 px-2 py-1.5 text-sm"
+                        @click="open = true" title="{{ t('nav.country_hint') }}" aria-label="{{ t('nav.country_label') }}: {{ country }}">
+                    {% for c in countries %}{% if c.code == country %}{{ c.flag }} {{ c.code }}{% endif %}{% endfor %}
+                </button>
+                <form method="post" action="/lingua" class="hidden sm:block">
                     <input type="hidden" name="_csrf" value="{{ csrf_token }}">
                     <input type="hidden" name="redirect" value="{{ current_uri }}">
                     <label for="locale-select" title="{{ t('nav.language_label') }}"
@@ -209,6 +214,17 @@
                         class="w-full rounded-md bg-neutral-800 border border-neutral-600 text-white text-sm py-1.5 pl-2 pr-7">
                     {% for c in countries %}
                         <option value="{{ c.code }}" {{ country == c.code ? 'selected' }}>{{ c.flag }} {{ c.code }} — {{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+            <form method="post" action="/lingua" class="sm:hidden px-3 py-2">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <input type="hidden" name="redirect" value="{{ current_uri }}">
+                <label for="locale-select-m" class="block text-xs text-neutral-400 mb-1">{{ t('nav.language_label') }}</label>
+                <select id="locale-select-m" name="locale" data-autosubmit
+                        class="w-full rounded-md bg-neutral-800 border border-neutral-600 text-white text-sm py-1.5 pl-2 pr-7">
+                    {% for l in locales %}
+                        <option value="{{ l }}" {{ locale == l ? 'selected' }}>{{ t('lang.flag_' ~ l) }} {{ t('lang.' ~ l) }}</option>
                     {% endfor %}
                 </select>
             </form>

@@ -35,10 +35,10 @@
 
     <p class="text-sm text-neutral-600 mb-5 max-w-3xl">{{ t('dropship.step1_intro') }}</p>
 
-    <form method="post" action="/admin/richieste/{{ order.id }}/dropship/riepilogo" class="grid lg:grid-cols-3 gap-5 items-start">
+    <form method="post" action="/admin/richieste/{{ order.id }}/dropship/riepilogo" class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
         <input type="hidden" name="_csrf" value="{{ csrf_token }}">
 
-        <div class="lg:col-span-2 space-y-5">
+        <div class="lg:col-span-2 space-y-5 min-w-0">
             <div class="bg-white rounded-xl border border-neutral-200 overflow-x-auto">
                 <div class="px-5 pt-4">
                     <h2 class="font-semibold">{{ t('dropship.items_title') }}</h2>

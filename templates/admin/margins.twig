@@ -7,8 +7,8 @@
     <h1 class="text-2xl font-bold mb-2">{{ t('admin.margins') }}</h1>
     <p class="text-sm text-neutral-500 mb-6">{{ t('margins.intro') }}</p>
 
-    <div class="grid lg:grid-cols-3 gap-5 items-start">
-        <div class="lg:col-span-2 space-y-5">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+        <div class="lg:col-span-2 space-y-5 min-w-0">
             {# ── Regole attive ── #}
             <div class="bg-white rounded-xl border border-neutral-200">
                 <div class="flex flex-wrap items-center gap-2 border-b border-neutral-100 px-4 py-2.5">
@@ -175,14 +175,14 @@
                 <p class="text-xs text-neutral-500">{{ t('margins.default_hint') }}</p>
                 <input type="hidden" name="_csrf" value="{{ csrf_token }}">
                 <div class="flex gap-2">
-                    <select name="margin_type" data-default="{{ factory_margin.type }}" class="rounded-lg border-neutral-300">
+                    <select name="margin_type" data-default="{{ factory_margin.type }}" class="min-w-0 flex-1 rounded-lg border-neutral-300">
                         <option value="percent" {{ default_margin_type == 'percent' ? 'selected' }}>{{ t('margins.type_percent') }}</option>
                         <option value="fixed" {{ default_margin_type == 'fixed' ? 'selected' }}>{{ t('margins.type_fixed') }}</option>
                     </select>
                     <input type="number" name="margin_value" value="{{ default_margin_value }}" data-default="{{ factory_margin.value }}"
                            required step="0.01" min="-100" max="10000"
-                           class="w-24 rounded-lg border-neutral-300">
-                    <button type="submit" class="rounded-lg bg-neutral-900 text-white px-4 font-semibold hover:bg-neutral-700">{{ t('margins.save') }}</button>
+                           class="w-20 shrink-0 rounded-lg border-neutral-300">
+                    <button type="submit" class="shrink-0 rounded-lg bg-neutral-900 text-white px-4 font-semibold hover:bg-neutral-700">{{ t('margins.save') }}</button>
                 </div>
             </form>
 
