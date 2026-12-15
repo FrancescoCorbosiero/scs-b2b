@@ -17,7 +17,28 @@
         <button type="submit" class="rounded-lg border border-neutral-300 bg-white px-4 text-sm font-semibold hover:border-neutral-900">{{ t('proforma.search') }}</button>
     </form>
 
-    <div class="bg-white rounded-xl border border-neutral-200 overflow-x-auto">
+    <ul class="sm:hidden space-y-2">
+        {% for r in receipts %}
+            <li>
+                <a href="/admin/proforma/{{ r.id }}" class="block rounded-xl border border-neutral-200 bg-white p-3.5 active:bg-neutral-50 {{ r.status == 'cancelled' ? 'opacity-60' }}">
+                    <div class="flex items-center gap-2">
+                        <span class="font-mono font-semibold">{{ r.receipt_number }}</span>
+                        <span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase border
+                            {{ r.status == 'cancelled' ? 'bg-red-50 border-red-200 text-red-700' : 'bg-emerald-50 border-emerald-200 text-emerald-700' }}">{{ t('proforma.status_' ~ r.status) }}</span>
+                        <span class="ml-auto font-semibold whitespace-nowrap">{{ r.total_gross|eur }}</span>
+                    </div>
+                    <p class="mt-1.5 text-sm truncate"><span class="font-semibold">{{ r.customer_name }}</span>{% if r.company %}<span class="text-neutral-500"> — {{ r.company }}</span>{% endif %}</p>
+                    <p class="mt-0.5 text-xs text-neutral-500">
+                        {{ r.created_at|date('d/m/Y') }} · {{ r.country_code }} · {{ r.total_items }} {{ t('proforma.col_items')|lower }}
+                        · {{ r.email_sent_at ? t('proforma.col_sent') ~ ' ' ~ t('admin.email_sent') ~ ' ' ~ r.email_sent_at|date('d/m/Y') : t('proforma.not_sent') }}
+                    </p>
+                </a>
+            </li>
+        {% else %}
+            <li class="rounded-xl border border-neutral-200 bg-white px-4 py-8 text-center text-neutral-400">{{ t(q ? 'proforma.none_search' : 'proforma.none') }}</li>
+        {% endfor %}
+    </ul>
+    <div class="hidden sm:block bg-white rounded-xl border border-neutral-200 overflow-x-auto">
         <table class="w-full text-sm">
             <thead>
                 <tr class="bg-neutral-50 text-neutral-500 text-left">

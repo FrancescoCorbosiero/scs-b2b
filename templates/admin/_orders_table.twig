@@ -1,4 +1,32 @@
-<div class="bg-white rounded-xl border border-neutral-200 overflow-x-auto">
+{# Telefono: una scheda per richiesta; da sm in su la tabella #}
+<ul class="sm:hidden space-y-2">
+    {% for order in orders %}
+        {% set st = order.status ?? 'pending' %}
+        <li>
+            <a href="/admin/richieste/{{ order.id }}" class="block rounded-xl border border-neutral-200 bg-white p-3.5 active:bg-amber-50/60">
+                <div class="flex items-center gap-2">
+                    <span class="font-semibold">#{{ order.id }}</span>
+                    <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase border whitespace-nowrap
+                        {{ st == 'confirmed' ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                         : st == 'cancelled' ? 'bg-red-50 border-red-200 text-red-700'
+                         : 'bg-amber-50 border-amber-200 text-amber-800' }}">{{ t('order_status.' ~ st) }}</span>
+                    <span class="ml-auto font-semibold whitespace-nowrap">{{ order.total_amount|eur }}</span>
+                </div>
+                <p class="mt-1.5 text-sm truncate">{{ order.customer_name }}{% if order.company %} <span class="text-neutral-400">({{ order.company }})</span>{% endif %}</p>
+                <p class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-neutral-500">
+                    <span class="whitespace-nowrap">{{ order.created_at|date('d/m/Y H:i') }}</span>
+                    <span class="whitespace-nowrap">· {{ order.country_code ?? 'IT' }}</span>
+                    <span class="whitespace-nowrap">· {{ order.total_items }} {{ t('admin.items')|lower }}</span>
+                    {% if not order.email_admin_sent or not order.email_customer_sent %}<span class="whitespace-nowrap text-red-600">· {{ t('admin.emails') }} {{ t('admin.email_failed') }}</span>{% endif %}
+                    <svg class="ml-auto w-4 h-4 shrink-0 text-neutral-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                </p>
+            </a>
+        </li>
+    {% else %}
+        <li class="rounded-xl border border-neutral-200 bg-white px-4 py-8 text-center text-neutral-400">—</li>
+    {% endfor %}
+</ul>
+<div class="hidden sm:block bg-white rounded-xl border border-neutral-200 overflow-x-auto">
     <table class="w-full text-sm">
         <thead>
             <tr class="bg-neutral-50 text-neutral-500 text-left">

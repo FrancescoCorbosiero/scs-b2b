@@ -35,7 +35,29 @@
                 {{ t('supplier.read_failed', {error: remote.error}) }}
             </div>
         {% else %}
-            <div class="bg-white rounded-xl border border-neutral-200 overflow-x-auto">
+            <ul class="sm:hidden space-y-2">
+                {% for o in remote.orders %}
+                    <li class="rounded-xl border border-neutral-200 bg-white p-3.5">
+                        <a href="/admin/ordini-fornitore/{{ o.order_id }}" class="flex items-center gap-2">
+                            <span class="font-semibold">#{{ o.order_id }}</span>
+                            {{ sup.status(o.status) }}
+                            <span class="ml-auto font-semibold whitespace-nowrap">{{ o.total_amount is not null ? o.total_amount|eur : '—' }}</span>
+                        </a>
+                        <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-neutral-500">
+                            <span>{{ o.created_at|when }}</span>
+                            {{ sup.payment(o.payment_status, o.is_paid) }}
+                            {% if o.has_proforma %}<span class="rounded bg-neutral-100 px-1.5 py-0.5 font-semibold text-neutral-700">{{ t('supplier.proforma') }}</span>{% endif %}
+                            {% if o.has_invoice %}<span class="rounded bg-emerald-50 px-1.5 py-0.5 font-semibold text-emerald-700">{{ t('supplier.invoice') }}</span>{% endif %}
+                            {% if o.local and o.local.order_request_id %}
+                                <a href="/admin/richieste/{{ o.local.order_request_id }}" class="underline">{{ t('supplier.col_request') }} #{{ o.local.order_request_id }}</a>
+                            {% endif %}
+                        </div>
+                    </li>
+                {% else %}
+                    <li class="rounded-xl border border-neutral-200 bg-white px-4 py-8 text-center text-neutral-400">{{ t('supplier.none_remote') }}</li>
+                {% endfor %}
+            </ul>
+            <div class="hidden sm:block bg-white rounded-xl border border-neutral-200 overflow-x-auto">
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="bg-neutral-50 text-neutral-500 text-left">
@@ -91,7 +113,27 @@
             <h2 class="font-bold text-lg">{{ t('supplier.local_title') }}</h2>
             <p class="text-xs text-neutral-500">{{ t('supplier.local_hint') }}</p>
         </div>
-        <div class="bg-white rounded-xl border border-neutral-200 overflow-x-auto">
+        <ul class="sm:hidden space-y-2">
+            {% for r in local_orders %}
+                <li class="rounded-xl border p-3.5 {{ r.status == 'UNKNOWN' ? 'border-red-200 bg-red-50/60' : 'border-neutral-200 bg-white' }}">
+                    <a href="/admin/dropship/{{ r.id }}" class="flex items-center gap-2">
+                        <span class="font-semibold">#{{ r.id }}</span>
+                        {{ sup.status(r.status) }}
+                        {% if r.mode == 'simulation' %}<span class="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold uppercase text-sky-800">{{ t('dropship.simulation_badge') }}</span>{% endif %}
+                        <span class="ml-auto font-semibold whitespace-nowrap">{{ r.total_price is not null ? r.total_price|eur : '—' }}</span>
+                    </a>
+                    <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-neutral-500">
+                        <span>{{ r.created_at }}</span>
+                        {% if r.vendor_order_id %}<span class="font-mono">GS {{ r.vendor_order_id }}</span>{% endif %}
+                        {{ sup.payment(r.payment_status, r.is_paid) }}
+                        {% if r.order_request_id %}<a href="/admin/richieste/{{ r.order_request_id }}" class="underline">{{ t('supplier.col_request') }} #{{ r.order_request_id }}</a>{% endif %}
+                    </div>
+                </li>
+            {% else %}
+                <li class="rounded-xl border border-neutral-200 bg-white px-4 py-8 text-center text-neutral-400">{{ t('supplier.none_local') }}</li>
+            {% endfor %}
+        </ul>
+        <div class="hidden sm:block bg-white rounded-xl border border-neutral-200 overflow-x-auto">
             <table class="w-full text-sm">
                 <thead>
                     <tr class="bg-neutral-50 text-neutral-500 text-left">
