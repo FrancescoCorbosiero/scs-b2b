@@ -6,6 +6,8 @@ module.exports = {
         './templates/**/*.twig',
         './assets/js/**/*.js',
     ],
+    // varianti dei componenti composte nelle macro Twig (es. 'ui-badge-' ~ tone)
+    safelist: [{ pattern: /^ui-(btn|badge)-(sm|primary|accent|ok|secondary|danger|ghost|warn|info|neutral|dark)$/ }],
     theme: {
         extend: {
             fontFamily: {

@@ -1,16 +1,14 @@
+{% import 'components/_ui.twig' as ui %}
 {# Telefono: una scheda per richiesta; da sm in su la tabella #}
 <ul class="sm:hidden space-y-2">
     {% for order in orders %}
         {% set st = order.status ?? 'pending' %}
         <li>
-            <a href="/admin/richieste/{{ order.id }}" class="block rounded-xl border border-neutral-200 bg-white p-3.5 active:bg-amber-50/60">
+            <a href="/admin/richieste/{{ order.id }}" class="block ui-card p-3.5 active:bg-amber-50/60">
                 <div class="flex items-center gap-2">
                     <span class="font-semibold">#{{ order.id }}</span>
-                    <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase border whitespace-nowrap
-                        {{ st == 'confirmed' ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                         : st == 'cancelled' ? 'bg-red-50 border-red-200 text-red-700'
-                         : 'bg-amber-50 border-amber-200 text-amber-800' }}">{{ t('order_status.' ~ st) }}</span>
-                    <span class="ml-auto font-semibold whitespace-nowrap">{{ order.total_amount|eur }}</span>
+                    {{ ui.order_status(st) }}
+                    <span class="ml-auto scs-cond text-lg whitespace-nowrap">{{ order.total_amount|eur }}</span>
                 </div>
                 <p class="mt-1.5 text-sm truncate">{{ order.customer_name }}{% if order.company %} <span class="text-neutral-400">({{ order.company }})</span>{% endif %}</p>
                 <p class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-neutral-500">
@@ -23,63 +21,57 @@
             </a>
         </li>
     {% else %}
-        <li class="rounded-xl border border-neutral-200 bg-white px-4 py-8 text-center text-neutral-400">—</li>
+        <li>{{ ui.empty(t('admin.orders_none')) }}</li>
     {% endfor %}
 </ul>
-<div class="hidden sm:block bg-white rounded-xl border border-neutral-200 overflow-x-auto">
-    <table class="w-full text-sm">
+<div class="hidden sm:block ui-card overflow-x-auto">
+    <table class="ui-table">
         <thead>
-            <tr class="bg-neutral-50 text-neutral-500 text-left">
-                <th class="px-4 py-2.5 font-medium">#</th>
-                <th class="px-4 py-2.5 font-medium">{{ t('admin.status') }}</th>
-                <th class="px-4 py-2.5 font-medium">{{ t('admin.date') }}</th>
-                <th class="px-4 py-2.5 font-medium">{{ t('admin.customer') }}</th>
-                <th class="px-4 py-2.5 font-medium">{{ t('admin.country') }}</th>
-                <th class="px-4 py-2.5 font-medium">{{ t('admin.receipt') }}</th>
-                <th class="px-4 py-2.5 font-medium text-right">{{ t('admin.items') }}</th>
-                <th class="px-4 py-2.5 font-medium text-right">{{ t('admin.total_net') }}</th>
-                <th class="px-4 py-2.5 font-medium">{{ t('admin.emails') }}</th>
-                <th class="px-4 py-2.5 font-medium text-right">{{ t('admin.detail') }}</th>
+            <tr>
+                <th>#</th>
+                <th>{{ t('admin.status') }}</th>
+                <th>{{ t('admin.date') }}</th>
+                <th>{{ t('admin.customer') }}</th>
+                <th>{{ t('admin.country') }}</th>
+                <th>{{ t('admin.receipt') }}</th>
+                <th class="text-right">{{ t('admin.items') }}</th>
+                <th class="text-right">{{ t('admin.total_net') }}</th>
+                <th>{{ t('admin.emails') }}</th>
+                <th class="text-right">{{ t('admin.detail') }}</th>
             </tr>
         </thead>
-        <tbody class="divide-y divide-neutral-100">
+        <tbody>
             {% for order in orders %}
                 {# tutta la riga è cliccabile (JS); il link resta per tastiera e no-JS #}
-                <tr class="group hover:bg-amber-50/60 focus-within:bg-amber-50/60 transition-colors"
+                <tr class="group"
                     data-row-link="/admin/richieste/{{ order.id }}">
-                    <td class="px-4 py-2.5">
+                    <td>
                         <a href="/admin/richieste/{{ order.id }}"
                            class="font-semibold underline decoration-neutral-300 group-hover:decoration-neutral-900 focus:outline-none focus:ring-2 focus:ring-amber-500 rounded"
                            aria-label="{{ t('admin.detail_of', {id: order.id})|e('html_attr') }}">#{{ order.id }}</a>
                     </td>
-                    <td class="px-4 py-2.5">
-                        {% set st = order.status ?? 'pending' %}
-                        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase border whitespace-nowrap
-                            {{ st == 'confirmed' ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                             : st == 'cancelled' ? 'bg-red-50 border-red-200 text-red-700'
-                             : 'bg-amber-50 border-amber-200 text-amber-800' }}">
-                            {{ t('order_status.' ~ st) }}
-                        </span>
+                    <td>
+                        {{ ui.order_status(order.status ?? 'pending') }}
                     </td>
-                    <td class="px-4 py-2.5 whitespace-nowrap">{{ order.created_at|when }}</td>
-                    <td class="px-4 py-2.5">
+                    <td class="whitespace-nowrap">{{ order.created_at|when }}</td>
+                    <td>
                         {{ order.customer_name }}{% if order.company %} <span class="text-neutral-400">({{ order.company }})</span>{% endif %}
                     </td>
-                    <td class="px-4 py-2.5 font-semibold text-xs whitespace-nowrap">
+                    <td class="font-semibold text-xs whitespace-nowrap">
                         {{ order.country_code ?? 'IT' }}
                         {% if order.vat_scheme is defined and order.vat_scheme %}
                             <span class="text-neutral-400 font-normal">· {{ t('vat.scheme_short.' ~ order.vat_scheme) }}</span>
                         {% endif %}
                     </td>
-                    <td class="px-4 py-2.5 font-mono text-xs whitespace-nowrap">{{ order.receipt_number ?? '—' }}</td>
-                    <td class="px-4 py-2.5 text-right">{{ order.total_items }}</td>
-                    <td class="px-4 py-2.5 text-right font-semibold whitespace-nowrap">{{ order.total_amount|eur }}</td>
-                    <td class="px-4 py-2.5 text-xs whitespace-nowrap">
+                    <td class="font-mono text-xs whitespace-nowrap">{{ order.receipt_number ?? '—' }}</td>
+                    <td class="text-right">{{ order.total_items }}</td>
+                    <td class="text-right whitespace-nowrap"><span class="scs-cond text-base">{{ order.total_amount|eur }}</span></td>
+                    <td class="text-xs whitespace-nowrap">
                         <span class="{{ order.email_admin_sent ? 'text-emerald-600' : 'text-red-600' }}">{{ t('admin.email_admin') }}: {{ order.email_admin_sent ? t('admin.email_sent') : t('admin.email_failed') }}</span><br>
                         <span class="{{ order.email_customer_sent ? 'text-emerald-600' : 'text-red-600' }}">{{ t('admin.email_customer') }}: {{ order.email_customer_sent ? t('admin.email_sent') : t('admin.email_failed') }}</span>
                     </td>
                     {# affordance: "Apri ›" sempre visibile, evidenziato all'hover #}
-                    <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                    <td class="text-right whitespace-nowrap">
                         <span class="inline-flex items-center gap-1 text-xs font-semibold text-neutral-400 group-hover:text-neutral-900">
                             {{ t('admin.open') }}
                             <svg class="w-4 h-4 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
@@ -87,7 +79,7 @@
                     </td>
                 </tr>
             {% else %}
-                <tr><td colspan="10" class="px-4 py-8 text-center text-neutral-400">—</td></tr>
+                <tr><td colspan="10" class="py-10 text-center text-muted">{{ t('admin.orders_none') }}</td></tr>
             {% endfor %}
         </tbody>
     </table>

@@ -1,43 +1,28 @@
 {% extends 'layout.twig' %}
 {% import 'admin/_supplier_macros.twig' as sup %}
+{% import 'components/_ui.twig' as ui %}
 
 {% block title %}{{ t('admin.order_detail') }} #{{ order.id }} — {{ t('admin.title') }}{% endblock %}
 
 {% block content %}
-    <a href="/admin/richieste" class="text-sm underline text-neutral-500 hover:text-neutral-900">← {{ t('admin.back') }}</a>
     {% set status = order.status ?? 'pending' %}
-    <div class="flex flex-wrap items-center gap-3 mt-2 mb-6">
-        <h1 class="text-2xl font-bold">{{ t('admin.order_detail') }} #{{ order.id }}</h1>
-        <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold uppercase border
-            {{ status == 'confirmed' ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-             : status == 'cancelled' ? 'bg-red-50 border-red-200 text-red-700'
-             : 'bg-amber-50 border-amber-200 text-amber-800' }}">
-            {{ t('order_status.' ~ status) }}
-        </span>
-    </div>
+    {{ ui.page_header(t('admin.order_detail') ~ ' #' ~ order.id, {back: {href: '/admin/richieste', label: t('admin.back')}, badge: ui.order_status(status)}) }}
 
     {# ── Ciclo di vita: conferma a pagamento ricevuto / annulla, in testa ── #}
     {% if status == 'pending' %}
-        <div class="mb-5 rounded-xl border border-amber-200 bg-amber-50/60 p-4 flex flex-col lg:flex-row lg:items-center gap-3 text-sm">
+        <div class="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 flex flex-col lg:flex-row lg:items-center gap-3 text-sm">
             <p class="text-amber-800 text-xs lg:flex-1">{{ t('admin.pending_hint') }}</p>
             <div class="flex flex-wrap items-center gap-2">
                 <form method="post" action="/admin/richieste/{{ order.id }}/conferma"
                       data-confirm="{{ t('admin.confirm_prompt')|e('html_attr') }}">
                     <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-                    <button type="submit" class="rounded-lg bg-emerald-600 text-white font-semibold px-4 py-2 hover:bg-emerald-500">
-                        {{ t('admin.confirm_button') }}
-                    </button>
+                    {{ ui.button(t('admin.confirm_button'), {type: 'submit', variant: 'ok'}) }}
                 </form>
-                <a href="/admin/richieste/{{ order.id }}/modifica"
-                   class="rounded-lg border border-neutral-300 bg-white font-semibold px-4 py-2 hover:border-neutral-900">
-                    {{ t('admin.edit_link') }}
-                </a>
+                {{ ui.button(t('admin.edit_link'), {href: '/admin/richieste/' ~ order.id ~ '/modifica'}) }}
                 <form method="post" action="/admin/richieste/{{ order.id }}/annulla"
                       data-confirm="{{ t('admin.cancel_prompt')|e('html_attr') }}">
                     <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-                    <button type="submit" class="rounded-lg border border-red-200 bg-white text-red-600 font-semibold px-4 py-2 hover:bg-red-50">
-                        {{ t('admin.cancel_button') }}
-                    </button>
+                    {{ ui.button(t('admin.cancel_button'), {type: 'submit', variant: 'danger'}) }}
                 </form>
             </div>
         </div>

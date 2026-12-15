@@ -345,3 +345,47 @@ select optgroup {
         transition-duration: .01ms !important;
     }
 }
+
+/* ──────────────────────────────────────────────────────────────────
+   Componenti base della direzione C (macro in templates/components/_ui.twig)
+   ────────────────────────────────────────────────────────────────── */
+@layer components {
+    .ui-card { @apply rounded-xl border border-line bg-white; }
+
+    .ui-btn {
+        @apply inline-flex items-center justify-center gap-1.5 rounded-lg border px-4 py-2 text-sm font-semibold
+               transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2
+               disabled:cursor-not-allowed disabled:opacity-50;
+    }
+    .ui-btn-sm { @apply px-3 py-1.5 text-xs; }
+    .ui-btn-primary { @apply border-ink bg-ink text-white hover:bg-ink-2 hover:border-ink-2; }
+    .ui-btn-accent { @apply border-accent bg-accent text-ink hover:bg-amber-300 hover:border-amber-300; }
+    .ui-btn-ok { @apply border-ok bg-ok text-white hover:bg-emerald-700 hover:border-emerald-700; }
+    .ui-btn-secondary { @apply border-line bg-white text-ink hover:border-ink; }
+    .ui-btn-danger { @apply border-red-200 bg-white text-danger hover:bg-red-50; }
+    .ui-btn-ghost { @apply border-transparent bg-transparent text-ink-2 hover:bg-neutral-200/60 hover:text-ink; }
+
+    .ui-badge {
+        @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide;
+    }
+    .ui-badge-ok { @apply border-emerald-200 bg-emerald-50 text-ok; }
+    .ui-badge-warn { @apply border-amber-200 bg-amber-50 text-warn; }
+    .ui-badge-danger { @apply border-red-200 bg-red-50 text-danger; }
+    .ui-badge-info { @apply border-sky-200 bg-sky-50 text-info; }
+    .ui-badge-neutral { @apply border-line bg-neutral-50 text-ink-2; }
+    .ui-badge-dark { @apply border-ink bg-ink text-white; }
+
+    .ui-chip {
+        @apply inline-flex items-center gap-1 rounded-full border border-line bg-white px-3.5 py-1.5 text-sm font-semibold text-ink hover:border-ink;
+    }
+    .ui-chip[aria-current="page"], .ui-chip-on { @apply border-ink bg-ink text-white hover:border-ink; }
+
+    .ui-table { @apply w-full text-sm; }
+    .ui-table thead tr { @apply bg-neutral-50 text-left text-muted; }
+    .ui-table th { @apply px-4 py-2.5 text-xs font-semibold uppercase tracking-wide; }
+    .ui-table td { @apply px-4 py-2.5; }
+    .ui-table tbody { @apply divide-y divide-neutral-100; }
+    .ui-table tbody tr[data-row-link] { @apply cursor-pointer transition-colors hover:bg-amber-50/60 focus-within:bg-amber-50/60; }
+
+    .ui-input { @apply rounded-lg border-line text-sm focus:border-accent focus:ring-accent; }
+}

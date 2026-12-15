@@ -1,0 +1,70 @@
+{# Componenti base della direzione C «Vetrina + Banco». Le classi .ui-* sono
+   in assets/css/app.css; qui il markup ripetuto.
+
+   Uso:  {% import 'components/_ui.twig' as ui %}
+         {{ ui.page_header('Titolo', {count: 3, subtitle: '…', back: {href: '/x', label: 'Indietro'}, actions: html}) }}
+         {{ ui.button('Salva', {variant: 'primary', type: 'submit'}) }}
+         {{ ui.badge('Confermata', 'ok') }}
+         {{ ui.order_status(order.status) }}
+         {{ ui.empty('Nessun risultato') }}
+         {{ ui.pagination(page, total_pages, '/admin/richieste?x=1') }} #}
+
+{# Intestazione di pagina: titolo stretto, conteggio, sottotitolo, azioni a
+   destra (HTML già reso, es. da {% set actions %}…{% endset %}). #}
+{% macro page_header(title, o = {}) %}
+    {% if o.back ?? null %}
+        <a href="{{ o.back.href }}" class="inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            {{ o.back.label }}
+        </a>
+    {% endif %}
+    <div class="{{ (o.back ?? null) ? 'mt-1' : '' }} mb-5 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h1 class="scs-cond text-[1.9rem] leading-none text-ink">{{ title }}{% if o.count is defined and o.count is not null %} <span class="font-sans text-lg font-normal text-muted">({{ o.count }})</span>{% endif %}</h1>
+        {% if o.badge ?? null %}{{ o.badge }}{% endif %}
+        {% if o.actions ?? null %}<div class="ml-auto flex flex-wrap items-center gap-2">{{ o.actions }}</div>{% endif %}
+        {% if o.subtitle ?? null %}<p class="w-full max-w-3xl text-sm text-muted">{{ o.subtitle }}</p>{% endif %}
+    </div>
+{% endmacro %}
+
+{# Bottone o link con aspetto di bottone.
+   variant: primary | accent | ok | secondary | danger | ghost; size: sm #}
+{% macro button(label, o = {}) %}
+    {% set cls = 'ui-btn ui-btn-' ~ (o.variant ?? 'secondary') ~ ((o.size ?? '') == 'sm' ? ' ui-btn-sm' : '') ~ ' ' ~ (o.class ?? '') %}
+    {% if o.href ?? null %}
+        <a href="{{ o.href }}" class="{{ cls }}"{% if o.external ?? false %} target="_blank" rel="noopener"{% endif %}>{{ label }}{% if o.external ?? false %} ↗{% endif %}</a>
+    {% else %}
+        <button type="{{ o.type ?? 'button' }}" class="{{ cls }}"{% if o.name ?? null %} name="{{ o.name }}" value="{{ o.value ?? '' }}"{% endif %}>{{ label }}</button>
+    {% endif %}
+{% endmacro %}
+
+{# Pastiglia di stato. tone: ok | warn | danger | info | neutral | dark #}
+{% macro badge(label, tone = 'neutral') %}
+    <span class="ui-badge ui-badge-{{ tone }}">{{ label }}</span>
+{% endmacro %}
+
+{# Stato del ciclo di una richiesta d'ordine #}
+{% macro order_status(status) %}
+    {% set st = status ?: 'pending' %}
+    {{ _self.badge(t('order_status.' ~ st), st == 'confirmed' ? 'ok' : (st == 'cancelled' ? 'danger' : 'warn')) }}
+{% endmacro %}
+
+{# Stato vuoto: messaggio centrato, azione facoltativa #}
+{% macro empty(message, o = {}) %}
+    <div class="ui-card px-6 py-10 text-center">
+        <svg class="mx-auto h-8 w-8 text-neutral-300" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5m6 4.125l2.25 2.25m0 0l2.25 2.25M12 13.875l2.25-2.25M12 13.875l-2.25 2.25M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/></svg>
+        <p class="mt-2 text-sm text-muted">{{ message }}</p>
+        {% if o.action ?? null %}<div class="mt-4">{{ _self.button(o.action.label, {href: o.action.href, variant: 'primary', size: 'sm'}) }}</div>{% endif %}
+    </div>
+{% endmacro %}
+
+{# Paginazione: base_url contiene già "?" e gli altri parametri #}
+{% macro pagination(page, total_pages, base_url) %}
+    {% if total_pages > 1 %}
+        {% set sep = '?' in base_url ? '&' : '?' %}
+        <nav class="mt-5 flex items-center justify-center gap-2 text-sm" aria-label="{{ t('catalog.page_of', {page: page, total: total_pages})|e('html_attr') }}">
+            {% if page > 1 %}{{ _self.button('← ' ~ t('catalog.prev'), {href: base_url ~ sep ~ 'page=' ~ (page - 1), size: 'sm'}) }}{% endif %}
+            <span class="px-2 text-muted">{{ t('catalog.page_of', {page: page, total: total_pages}) }}</span>
+            {% if page < total_pages %}{{ _self.button(t('catalog.next') ~ ' →', {href: base_url ~ sep ~ 'page=' ~ (page + 1), size: 'sm'}) }}{% endif %}
+        </nav>
+    {% endif %}
+{% endmacro %}

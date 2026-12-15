@@ -510,6 +510,7 @@ return [
     'admin.open' => 'Apri',
     'admin.detail_of' => 'Apri il dettaglio della richiesta #:id',
     'admin.emails' => 'Email',
+    'admin.orders_none' => 'Nessuna richiesta d\'ordine.',
     'admin.email_admin' => 'Admin',
     'admin.email_customer' => 'Cliente',
     'admin.email_sent' => 'inviata',
