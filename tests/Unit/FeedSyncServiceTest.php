@@ -13,6 +13,8 @@ use App\Service\FeedSyncService;
 use App\Service\MarginResolver;
 use App\Service\PricingService;
 use App\Support\Config;
+use App\Service\SyncAlertMailer;
+use App\Support\SmtpMailer;
 use App\Tests\Support\TestDb;
 use PDO;
 use PHPUnit\Framework\TestCase;
@@ -55,6 +57,7 @@ final class FeedSyncServiceTest extends TestCase
             new MarginResolver(new MarginRuleRepository($this->pdo), new SettingsRepository($this->pdo)),
             $config,
             new NullLogger(),
+            new SyncAlertMailer(new SyncLogRepository($this->pdo), new SmtpMailer($config), $config, new NullLogger()),
         );
     }
 

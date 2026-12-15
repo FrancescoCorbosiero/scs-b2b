@@ -84,9 +84,14 @@ Schema indicativo: rifinire in fase di implementazione mantenendo nomi e semanti
 - `ip_address`, `user_agent` — antiabuso (rate limit 3/ora per IP)
 
 ## `sync_logs`
-- `id`, `started_at`, `finished_at`, `status` ENUM('ok','error')
+- `id`, `kind` ENUM('feed','reprice') (migrazione 0018), `started_at`, `finished_at`, `status` ENUM('ok','error')
 - `rows_read`, `products_created`, `products_updated`, `products_deactivated` INT
 - `message` TEXT NULL (errori)
+
+## `api_clients` (siti collegati all'API catalogo — docs/10)
+- `name` PK (`catalog`), `last_request_at`, `last_status`, `last_ok_at`,
+  `last_unauthorized_at`, `ok_requests`, `full_responses` (200, il resto 304),
+  `last_user_agent`. Una riga per client aggiornata a ogni chiamata.
 
 ## `login_attempts` (rate limiting)
 - `id`, `ip_address`, `scope` ENUM('catalog','admin'), `attempted_at`, `success` TINYINT

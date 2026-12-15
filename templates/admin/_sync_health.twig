@@ -1,0 +1,68 @@
+{# Stato del sync: feed GoldenSneakers + siti collegati (SyncHealth). Variabile: health #}
+{% set tone = {
+    ok:    { box: 'border-emerald-200 bg-emerald-50/60', dot: 'bg-emerald-500', text: 'text-emerald-700' },
+    warn:  { box: 'border-amber-300 bg-amber-50',        dot: 'bg-amber-500',   text: 'text-amber-700' },
+    error: { box: 'border-red-300 bg-red-50',            dot: 'bg-red-500',     text: 'text-red-700' },
+    off:   { box: 'border-neutral-200 bg-white',         dot: 'bg-neutral-300', text: 'text-neutral-500' },
+} %}
+{% set feed = health.feed %}
+{% set api = health.api %}
+<section class="mb-8 max-w-5xl" aria-labelledby="sync-health-title">
+    <h2 id="sync-health-title" class="font-bold text-lg mb-3 flex items-center gap-2">
+        <span class="inline-block w-2.5 h-2.5 rounded-full {{ tone[health.state].dot }}" aria-hidden="true"></span>
+        {{ t('health.title') }}
+        <span class="text-sm font-semibold {{ tone[health.state].text }}">— {{ t('health.state_' ~ health.state) }}</span>
+    </h2>
+    <div class="grid md:grid-cols-2 gap-4">
+        {# ── Feed fornitore ── #}
+        <a href="/admin/sync" class="block rounded-xl border p-5 hover:shadow-sm transition-shadow {{ tone[feed.state].box }}">
+            <p class="text-sm text-neutral-500 flex items-center gap-2">
+                <span class="inline-block w-2 h-2 rounded-full {{ tone[feed.state].dot }}" aria-hidden="true"></span>
+                {{ t('health.feed_title') }}
+            </p>
+            {% if feed.last_ok_at %}
+                <p class="font-semibold mt-1 {{ tone[feed.state].text }}">
+                    {{ t('health.feed_last_ok', { when: feed.last_ok_at, minutes: feed.age_minutes }) }}
+                </p>
+            {% else %}
+                <p class="font-semibold mt-1 {{ tone[feed.state].text }}">{{ t('health.feed_never_ok') }}</p>
+            {% endif %}
+            {% if feed.failures > 0 %}
+                <p class="text-sm mt-2 {{ tone[feed.state].text }}">{{ t('health.feed_failures', { count: feed.failures }) }}</p>
+                {% if feed.last_error %}
+                    <p class="text-xs mt-1 text-neutral-600 break-words line-clamp-3" title="{{ feed.last_error }}">{{ feed.last_error }}</p>
+                {% endif %}
+            {% endif %}
+            {% if feed.state == 'error' %}
+                <p class="text-xs mt-2 text-red-700">{{ t('health.feed_stale', { minutes: feed.stale_after_minutes }) }}</p>
+            {% endif %}
+            <p class="text-xs mt-2 text-neutral-500">{{ t('health.feed_interval', { minutes: feed.interval_minutes }) }}</p>
+        </a>
+
+        {# ── Siti collegati (API catalogo) ── #}
+        <div class="rounded-xl border p-5 {{ tone[api.state].box }}">
+            <p class="text-sm text-neutral-500 flex items-center gap-2">
+                <span class="inline-block w-2 h-2 rounded-full {{ tone[api.state].dot }}" aria-hidden="true"></span>
+                {{ t('health.api_title') }}
+            </p>
+            {% if api.state == 'off' %}
+                <p class="text-neutral-500 mt-1">{{ t('health.api_off') }}</p>
+            {% else %}
+                {% if api.last_ok_at %}
+                    <p class="font-semibold mt-1 {{ tone[api.state].text }}">
+                        {{ t('health.api_last_ok', { when: api.last_ok_at, minutes: api.age_minutes }) }}
+                    </p>
+                {% endif %}
+                {% if api.reason %}
+                    <p class="text-sm mt-2 {{ tone[api.state].text }}">{{ t('health.api_reason_' ~ api.reason, { minutes: api.stale_minutes, when: api.last_unauthorized_at }) }}</p>
+                {% endif %}
+                {% if api.unchanged_percent is not null %}
+                    <p class="text-xs mt-2 text-neutral-500">{{ t('health.api_requests', { count: api.ok_requests, percent: api.unchanged_percent }) }}</p>
+                {% endif %}
+                {% if api.user_agent %}
+                    <p class="text-xs mt-1 text-neutral-400 truncate" title="{{ api.user_agent }}">{{ api.user_agent }}</p>
+                {% endif %}
+            {% endif %}
+        </div>
+    </div>
+</section>

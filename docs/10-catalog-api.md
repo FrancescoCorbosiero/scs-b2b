@@ -5,7 +5,7 @@ calcolati con le regole margine di docs/04) a siti esterni collegati, server-to-
 
 Primo consumatore: **ignaziodalto.alpacode.it** (repo
 `FrancescoCorbosiero/ignaziodalto`), catalogo vetrina che mostra il nostro
-listino netto **+3,50 €** a taglia. Il margine aggiuntivo lo applica il sito
+listino netto **+3,00 €** a taglia. Il margine aggiuntivo lo applica il sito
 collegato: qui non si tocca nulla.
 
 ## Richiesta
@@ -20,7 +20,7 @@ If-None-Match: "<etag della risposta precedente>"   (facoltativo)
 |---|---|
 | `CATALOG_API_TOKEN` vuoto nel `.env` | `404` — API spenta |
 | Token mancante/errato | `401` + `WWW-Authenticate: Bearer` |
-| `If-None-Match` uguale all'ETag attuale | `304` vuoto (listino invariato) |
+| `If-None-Match` uguale all'ETag attuale (anche nella forma debole `W/"…"`) | `304` vuoto (listino invariato) |
 | OK | `200` JSON |
 
 Nessuna sessione né cookie (`SessionMiddleware` salta `/api/`), header
@@ -66,6 +66,29 @@ Nessuna sessione né cookie (`SessionMiddleware` salta `/api/`), header
 - L'**ETag** è calcolato sui dati: cambia a ogni sync che modifica qualcosa e a
   ogni reprice da `/admin/margini`. Il consumatore può interrogare spesso (es.
   ogni 5–10 minuti): finché non cambia nulla riceve un 304 da pochi byte.
+
+### Confronto debole dell'ETag
+
+nginx comprime il JSON (`gzip on`) e trasforma l'ETag `"abc"` in `W/"abc"`: il
+client lo rimanda così. Fino al 12/2026 il confronto era esatto, non
+combaciava mai e ignaziodalto riscaricava l'intero listino a ogni giro (5 min).
+Ora `W/` si ignora (`CatalogApiController::matches`, confronto debole come da
+RFC 9110). In dashboard la quota di 304 delle letture dice se funziona.
+
+## Monitoraggio (dashboard admin)
+
+- Ogni chiamata aggiorna la riga `api_clients` (`catalog`): ultima lettura
+  riuscita (200/304), ultimo 401, user agent, contatori. Niente log che cresce.
+- `/admin` e `/admin/sync` mostrano lo **Stato del sync** (`SyncHealth`):
+  - feed: ultimo DOWNLOAD riuscito (i reprice da `/admin/margini` non
+    contano: prima un reprice «ok» nascondeva un feed fermo), tentativi
+    falliti di fila e ultimo errore; rosso oltre 2 giri del cron + 15 min;
+  - sito collegato: rosso se non legge da più di `CATALOG_API_STALE_MINUTES`
+    (default 30) o se dopo l'ultima lettura riuscita riceve 401 (token
+    cambiato da una sola parte).
+- Email all'admin (`SYNC_ALERT_EMAIL`, default `ADMIN_EMAIL`, `off` per
+  spegnerle) al primo download del feed fallito e al ripristino, mai a ogni giro.
+- `synced_at` è la fine dell'ultimo download del feed riuscito, non di un reprice.
 
 ## Perché il token
 

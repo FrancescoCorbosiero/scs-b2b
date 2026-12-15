@@ -6,6 +6,7 @@ namespace App\Tests\Unit;
 
 use App\Controller\CatalogApiController;
 use App\Middleware\RobotsMiddleware;
+use App\Repository\ApiClientRepository;
 use App\Repository\ProductRepository;
 use App\Repository\SyncLogRepository;
 use App\Support\Config;
@@ -13,6 +14,7 @@ use App\Tests\Support\TestDb;
 use PDO;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Log\NullLogger;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Response;
 
@@ -50,6 +52,8 @@ final class CatalogApiTest extends TestCase
             new ProductRepository($this->pdo),
             new SyncLogRepository($this->pdo),
             new Config(['CATALOG_API_TOKEN' => $configuredToken]),
+            new ApiClientRepository($this->pdo),
+            new NullLogger(),
         );
         $request = (new ServerRequestFactory())->createServerRequest('GET', '/api/v1/catalogo');
         if ($auth !== null) {
@@ -125,6 +129,48 @@ final class CatalogApiTest extends TestCase
         $changed = $this->call(self::TOKEN, 'Bearer ' . self::TOKEN, $etag);
         self::assertSame(200, $changed->getStatusCode());
         self::assertStringContainsString('"130.00"', (string) $changed->getBody());
+    }
+
+    public function testWeakEtagFromCompressingProxyStillMatches(): void
+    {
+        // nginx gzip trasforma "x" in W/"x": il client ci rimanda la forma debole
+        $etag = $this->call(self::TOKEN, 'Bearer ' . self::TOKEN)->getHeaderLine('ETag');
+        $weak = $this->call(self::TOKEN, 'Bearer ' . self::TOKEN, 'W/' . $etag);
+        self::assertSame(304, $weak->getStatusCode());
+        self::assertSame(304, $this->call(self::TOKEN, 'Bearer ' . self::TOKEN, '"other", W/' . $etag)->getStatusCode());
+        self::assertSame(200, $this->call(self::TOKEN, 'Bearer ' . self::TOKEN, 'W/"other"')->getStatusCode());
+        self::assertFalse(CatalogApiController::matches($etag, ''));
+    }
+
+    public function testEveryCallIsRecordedForTheDashboard(): void
+    {
+        $clients = new ApiClientRepository($this->pdo);
+        self::assertNull($clients->find(ApiClientRepository::CATALOG));
+
+        $etag = $this->call(self::TOKEN, 'Bearer ' . self::TOKEN)->getHeaderLine('ETag');
+        $this->call(self::TOKEN, 'Bearer ' . self::TOKEN, $etag);
+        $row = $clients->find(ApiClientRepository::CATALOG);
+        self::assertNotNull($row);
+        self::assertSame(304, (int) $row['last_status']);
+        self::assertSame(2, (int) $row['ok_requests']);
+        self::assertSame(1, (int) $row['full_responses']);
+        self::assertNull($row['last_unauthorized_at']);
+
+        $this->call(self::TOKEN, 'Bearer wrong');
+        $row = $clients->find(ApiClientRepository::CATALOG);
+        self::assertNotNull($row);
+        self::assertSame(401, (int) $row['last_status']);
+        self::assertNotNull($row['last_unauthorized_at']);
+        self::assertSame(2, (int) $row['ok_requests'], 'un 401 non conta come lettura');
+    }
+
+    public function testSyncedAtIgnoresReprices(): void
+    {
+        $this->pdo->exec("INSERT INTO sync_logs (kind, started_at, finished_at, status, message)
+            VALUES ('reprice', '2026-11-18 09:00:00', '2026-11-18 09:00:05', 'ok', 'Reprice (nessun download feed)')");
+        /** @var array{synced_at: string} $data */
+        $data = json_decode((string) $this->call(self::TOKEN, 'Bearer ' . self::TOKEN)->getBody(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertStringStartsWith('2026-11-17', $data['synced_at']);
     }
 
     public function testOnlyPublicPresentationPagesAreIndexable(): void

@@ -12,13 +12,17 @@ final class SyncLogRepository
     {
     }
 
-    public function start(): int
+    public const KIND_FEED = 'feed';
+    public const KIND_REPRICE = 'reprice';
+
+    /** @param self::KIND_* $kind */
+    public function start(string $kind = self::KIND_FEED): int
     {
         $stmt = $this->pdo->prepare(
-            "INSERT INTO sync_logs (started_at, status, rows_read, products_created, products_updated, products_deactivated)
-             VALUES (?, 'error', 0, 0, 0, 0)"
+            "INSERT INTO sync_logs (kind, started_at, status, rows_read, products_created, products_updated, products_deactivated)
+             VALUES (?, ?, 'error', 0, 0, 0, 0)"
         );
-        $stmt->execute([date('Y-m-d H:i:s')]);
+        $stmt->execute([$kind, date('Y-m-d H:i:s')]);
 
         return (int) $this->pdo->lastInsertId();
     }
@@ -72,5 +76,56 @@ final class SyncLogRepository
         $row = $stmt === false ? false : $stmt->fetch();
 
         return $row === false ? null : $row;
+    }
+
+    /**
+     * Ultimo DOWNLOAD del feed riuscito (esclusi i reprice): da qui l'orario
+     * del listino esposto dall'API catalogo e lo stato in dashboard.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function latestFeedOk(): ?array
+    {
+        $stmt = $this->pdo->query(
+            "SELECT * FROM sync_logs WHERE kind = 'feed' AND status = 'ok' ORDER BY id DESC LIMIT 1"
+        );
+        $row = $stmt === false ? false : $stmt->fetch();
+
+        return $row === false ? null : $row;
+    }
+
+    /**
+     * Ultimo download del feed concluso (riuscito o no), prima di $beforeId se dato.
+     * Un sync ancora in corso (finished_at NULL) non conta.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function latestFeed(?int $beforeId = null): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT * FROM sync_logs WHERE kind = 'feed' AND finished_at IS NOT NULL AND id < ?
+             ORDER BY id DESC LIMIT 1"
+        );
+        $stmt->execute([$beforeId ?? PHP_INT_MAX]);
+        $row = $stmt->fetch();
+
+        return $row === false ? null : $row;
+    }
+
+    /** Download del feed falliti di fila, dal più recente all'indietro. */
+    public function feedFailureStreak(): int
+    {
+        $stmt = $this->pdo->query(
+            "SELECT status FROM sync_logs WHERE kind = 'feed' AND finished_at IS NOT NULL ORDER BY id DESC LIMIT 100"
+        );
+        $streak = 0;
+        foreach ($stmt === false ? [] : $stmt->fetchAll(PDO::FETCH_COLUMN) as $status) {
+            if ($status === 'ok') {
+                break;
+            }
+            $streak++;
+        }
+
+        return $streak;
     }
 }

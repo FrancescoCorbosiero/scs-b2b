@@ -22,8 +22,10 @@ use App\Repository\SyncLogRepository;
 use App\Service\FeedSyncService;
 use App\Service\MarginResolver;
 use App\Service\PricingService;
+use App\Service\SyncAlertMailer;
 use App\Support\Config;
 use App\Support\Db;
+use App\Support\SmtpMailer;
 use Monolog\Handler\StreamHandler;
 use Monolog\Logger;
 
@@ -40,15 +42,17 @@ $logger = new Logger('sync');
 $logger->pushHandler(new StreamHandler($root . '/logs/sync.log'));
 
 $pdo = Db::connectWithRetry($config, 30);
+$syncLogs = new SyncLogRepository($pdo);
 $service = new FeedSyncService(
     $pdo,
     new GoldenSneakersAdapter($config, $logger),
     new ProductRepository($pdo),
-    new SyncLogRepository($pdo),
+    $syncLogs,
     PricingService::fromConfig($config),
     new MarginResolver(new MarginRuleRepository($pdo), new SettingsRepository($pdo)),
     $config,
     $logger,
+    new SyncAlertMailer($syncLogs, new SmtpMailer($config), $config, $logger),
 );
 
 $reprice = in_array('--reprice', $argv, true);
