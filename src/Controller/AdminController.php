@@ -19,6 +19,7 @@ use App\Service\OrderService;
 use App\Service\PricingService;
 use App\Service\ReceiptService;
 use App\Service\ShippingService;
+use App\Service\SyncHealth;
 use App\Service\SizeCategory;
 use App\Support\ClientIp;
 use App\Support\Http;
@@ -48,6 +49,7 @@ final class AdminController
         private readonly ReceiptService $receipts,
         private readonly OrderService $orderService,
         private readonly ShippingService $shipping,
+        private readonly SyncHealth $syncHealth,
     ) {
     }
 
@@ -93,6 +95,7 @@ final class AdminController
             'orders_by_status' => $this->orders->countByStatus(),
             'recent_orders' => $recentOrders['items'],
             'last_sync' => $this->syncLogs->latest(),
+            'sync_health' => $this->syncHealth->report(),
         ]);
     }
 
@@ -260,6 +263,7 @@ final class AdminController
     {
         return $this->view->render($response, 'admin/sync.twig', [
             'logs' => $this->syncLogs->recent(30),
+            'sync_health' => $this->syncHealth->report(),
         ]);
     }
 

@@ -145,6 +145,7 @@ final class TestDb
 
         $pdo->exec('CREATE TABLE sync_logs (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
+            kind TEXT NOT NULL DEFAULT "feed",
             started_at TEXT NOT NULL,
             finished_at TEXT NULL,
             status TEXT NOT NULL,
@@ -153,6 +154,17 @@ final class TestDb
             products_updated INTEGER NOT NULL DEFAULT 0,
             products_deactivated INTEGER NOT NULL DEFAULT 0,
             message TEXT NULL
+        )');
+
+        $pdo->exec('CREATE TABLE api_clients (
+            name TEXT NOT NULL PRIMARY KEY,
+            last_request_at TEXT NULL,
+            last_status INTEGER NULL,
+            last_ok_at TEXT NULL,
+            last_unauthorized_at TEXT NULL,
+            ok_requests INTEGER NOT NULL DEFAULT 0,
+            full_responses INTEGER NOT NULL DEFAULT 0,
+            last_user_agent TEXT NULL
         )');
 
         $pdo->exec('CREATE TABLE login_attempts (

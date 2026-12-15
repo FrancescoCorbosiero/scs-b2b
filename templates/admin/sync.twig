@@ -13,6 +13,8 @@
         </form>
     </div>
 
+    {% include 'admin/_sync_health.twig' with { health: sync_health } %}
+
     <div class="bg-white rounded-xl border border-neutral-200 overflow-x-auto">
         <table class="w-full text-sm">
             <thead>
@@ -36,6 +38,9 @@
                             <span class="inline-block rounded-full px-2.5 py-0.5 text-xs font-bold {{ log.status == 'ok' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700' }}">
                                 {{ log.status|upper }}
                             </span>
+                            {% if log.kind is defined and log.kind == 'reprice' %}
+                                <span class="ml-1 text-xs text-neutral-500">{{ t('admin.sync_kind_reprice') }}</span>
+                            {% endif %}
                         </td>
                         <td class="px-4 py-2.5 text-right">{{ log.rows_read }}</td>
                         <td class="px-4 py-2.5 text-right">{{ log.products_created }}</td>

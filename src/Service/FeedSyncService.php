@@ -41,6 +41,7 @@ final class FeedSyncService
         private readonly MarginResolver $margins,
         private readonly Config $config,
         private readonly LoggerInterface $logger,
+        private readonly SyncAlertMailer $alerts,
     ) {
     }
 
@@ -131,6 +132,7 @@ final class FeedSyncService
 
             $this->syncLogs->finish($logId, 'ok', $counters, $message);
             $this->logger->info('Sync feed completato', $counters);
+            $this->alerts->feedFinished($logId, 'ok', $message);
 
             return $counters + ['status' => 'ok', 'message' => $message];
         } catch (\Throwable $e) {
@@ -139,6 +141,7 @@ final class FeedSyncService
             }
             $this->syncLogs->finish($logId, 'error', $counters, $e->getMessage());
             $this->logger->error('Sync feed fallito', ['error' => $e->getMessage()]);
+            $this->alerts->feedFinished($logId, 'error', $e->getMessage());
 
             return $counters + ['status' => 'error', 'message' => $e->getMessage()];
         }
@@ -277,7 +280,7 @@ final class FeedSyncService
      */
     private function reprice(): array
     {
-        $logId = $this->syncLogs->start();
+        $logId = $this->syncLogs->start(SyncLogRepository::KIND_REPRICE);
         $counters = ['rows_read' => 0, 'products_created' => 0, 'products_updated' => 0, 'products_deactivated' => 0];
 
         try {

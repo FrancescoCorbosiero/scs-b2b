@@ -512,6 +512,27 @@ return [
     'admin.updated' => 'Aggiornati',
     'admin.deactivated' => 'Disattivati',
     'admin.last_sync' => 'Ultimo sync',
+    'admin.sync_kind_reprice' => 'solo prezzi',
+
+    // Stato del sync (dashboard e /admin/sync): feed + siti collegati
+    'health.title' => 'Stato del sync',
+    'health.state_ok' => 'tutto aggiornato',
+    'health.state_warn' => 'da controllare',
+    'health.state_error' => 'listino NON aggiornato',
+    'health.state_off' => 'non configurato',
+    'health.feed_title' => 'Feed GoldenSneakers',
+    'health.feed_last_ok' => 'Ultimo download riuscito: :when (:minutes min fa)',
+    'health.feed_never_ok' => 'Nessun download del feed riuscito',
+    'health.feed_failures' => 'Download falliti di fila: :count. Il catalogo e i siti collegati mostrano il listino dell\'ultimo sync riuscito.',
+    'health.feed_stale' => 'Feed fermo da più di :minutes minuti: controlla l\'errore e lo storico dei sync.',
+    'health.feed_interval' => 'Il cron scarica il feed ogni :minutes minuti; un errore manda un\'email all\'admin.',
+    'health.api_title' => 'Siti collegati (API catalogo, es. ignaziodalto)',
+    'health.api_off' => 'API catalogo spenta (CATALOG_API_TOKEN vuoto).',
+    'health.api_last_ok' => 'Ultima lettura del listino: :when (:minutes min fa)',
+    'health.api_reason_never' => 'Nessun sito collegato ha ancora letto il listino.',
+    'health.api_reason_stale' => 'Nessuna lettura da più di :minutes minuti: il sito collegato è giù o non raggiunge l\'API.',
+    'health.api_reason_unauthorized' => 'Chiamate rifiutate (token errato) alle :when: il token è diverso nei due .env.',
+    'health.api_requests' => ':count letture, :percent% con listino invariato (304).',
     'admin.back' => 'Indietro',
 
     // Gestione margini

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Repository\ApiClientRepository;
 use App\Repository\ProductRepository;
 use App\Repository\SyncLogRepository;
 use App\Support\Config;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
+use Psr\Log\LoggerInterface;
 
 /**
  * API catalogo in sola lettura per i siti collegati (docs/10), es. il
@@ -22,6 +24,10 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  *   configurato l'API è spenta (404), come se non esistesse.
  * - ETag sul contenuto: chi ripete la richiesta con If-None-Match riceve un
  *   304 vuoto finché il listino non cambia (sync o modifica dei margini).
+ *   Confronto debole (RFC 9110): nginx comprime il JSON e trasforma l'ETag in
+ *   W/"…", che il client ci rimanda così; prima non combaciava mai.
+ * - Ogni chiamata si registra (ApiClientRepository): la dashboard admin
+ *   mostra quando il sito collegato ha letto il listino l'ultima volta.
  */
 final class CatalogApiController
 {
@@ -31,6 +37,8 @@ final class CatalogApiController
         private readonly ProductRepository $products,
         private readonly SyncLogRepository $syncLogs,
         private readonly Config $config,
+        private readonly ApiClientRepository $clients,
+        private readonly LoggerInterface $logger,
     ) {
     }
 
@@ -41,12 +49,15 @@ final class CatalogApiController
             return self::error($response, 404, 'not_found');
         }
         if (!hash_equals($token, self::bearer($request))) {
+            $this->recordHit(401, $request);
+
             return self::error($response, 401, 'unauthorized')
                 ->withHeader('WWW-Authenticate', 'Bearer realm="catalog"');
         }
 
         $products = $this->products->feedCatalogForApi();
-        $lastSync = $this->syncLogs->latestOk();
+        // solo i download del feed: un reprice non rende il listino più fresco
+        $lastSync = $this->syncLogs->latestFeedOk();
 
         // ETag sui dati, non sull'orario di generazione: cambia solo col listino
         $etag = '"' . sha1((string) json_encode($products)) . '"';
@@ -55,9 +66,12 @@ final class CatalogApiController
             ->withHeader('Cache-Control', 'private, no-cache')
             ->withHeader('X-Robots-Tag', 'noindex, nofollow');
 
-        if (in_array($etag, array_map('trim', explode(',', $request->getHeaderLine('If-None-Match'))), true)) {
+        if (self::matches($etag, $request->getHeaderLine('If-None-Match'))) {
+            $this->recordHit(304, $request);
+
             return $response->withStatus(304);
         }
+        $this->recordHit(200, $request);
 
         $payload = [
             'version' => self::VERSION,
@@ -74,6 +88,36 @@ final class CatalogApiController
         $response->getBody()->write((string) json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
         return $response->withHeader('Content-Type', 'application/json; charset=utf-8');
+    }
+
+    /** If-None-Match contiene l'ETag attuale? Confronto debole: W/"x" = "x". */
+    public static function matches(string $etag, string $ifNoneMatch): bool
+    {
+        if (trim($ifNoneMatch) === '*') {
+            return true;
+        }
+        $strip = static fn (string $tag): string => (string) preg_replace('#^W/#i', '', trim($tag));
+        foreach (explode(',', $ifNoneMatch) as $candidate) {
+            if ($strip($candidate) === $strip($etag)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Il registro non deve mai rompere l'API: un errore si logga e basta. */
+    private function recordHit(int $status, Request $request): void
+    {
+        try {
+            $this->clients->record(
+                ApiClientRepository::CATALOG,
+                $status,
+                mb_substr($request->getHeaderLine('User-Agent'), 0, 255),
+            );
+        } catch (\Throwable $e) {
+            $this->logger->warning('API catalogo: registro chiamata fallito', ['error' => $e->getMessage()]);
+        }
     }
 
     private static function bearer(Request $request): string
