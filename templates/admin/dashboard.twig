@@ -1,59 +1,97 @@
 {% extends 'layout.twig' %}
+{% import 'components/_ui.twig' as ui %}
 
 {% block title %}{{ t('admin.dashboard') }} — {{ t('admin.title') }}{% endblock %}
 
+{% macro plural(key, n) %}{{ n == 1 ? t(key ~ '_one') : t(key, {n: n}) }}{% endmacro %}
+
 {% block content %}
-    <h1 class="text-2xl font-bold mb-6">{{ t('admin.dashboard') }}</h1>
+    {{ ui.page_header(t('admin.dashboard'), {subtitle: "now"|date('d/m/Y')}) }}
 
-    {% include 'admin/_sync_health.twig' with { health: sync_health } %}
+    {# ── Da fare: solo ciò che chiede un'azione, nell'ordine in cui farla ── #}
+    {% set todo = [] %}
+    {% if summary.pending_count > 0 %}
+        {% set todo = todo|merge([{
+            tone: 'warn', href: '/admin/richieste?stato=pending',
+            title: _self.plural('dash.todo_pending', summary.pending_count),
+            hint: t('dash.todo_pending_hint', {amount: summary.pending_amount|eur, date: summary.oldest_pending_at|when}),
+        }]) %}
+    {% endif %}
+    {% if (account_requests_pending ?? 0) > 0 %}
+        {% set todo = todo|merge([{
+            tone: 'info', href: '/admin/richieste-profilo',
+            title: _self.plural('dash.todo_profiles', account_requests_pending),
+            hint: t('dash.todo_profiles_hint'),
+        }]) %}
+    {% endif %}
+    {% if summary.emails_failed > 0 %}
+        {% set todo = todo|merge([{
+            tone: 'danger', href: '/admin/richieste',
+            title: _self.plural('dash.todo_emails', summary.emails_failed),
+            hint: t('dash.todo_emails_hint'),
+        }]) %}
+    {% endif %}
+    {% if sync_health.state in ['warn', 'error'] %}
+        {% set todo = todo|merge([{
+            tone: sync_health.state == 'error' ? 'danger' : 'warn', href: '/admin/sync',
+            title: t('dash.todo_sync'), hint: t('dash.todo_sync_hint'),
+        }]) %}
+    {% endif %}
+    {% set dot = {warn: 'bg-amber-500', info: 'bg-info', danger: 'bg-danger', ok: 'bg-ok'} %}
 
-    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8 max-w-5xl">
-        {# ogni scheda porta all'elenco/dettaglio corrispondente: tutta la card è cliccabile #}
-        <a href="/admin/richieste" class="group bg-white rounded-xl border border-neutral-200 p-5 block hover:bg-amber-50/50 hover:border-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-500 transition-colors">
-            <p class="text-sm text-neutral-500 flex items-center gap-1">
-                {{ t('admin.orders_total') }}
-                <svg class="w-4 h-4 text-neutral-300 group-hover:text-neutral-900 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-            </p>
-            <p class="text-3xl font-black">{{ orders_total }}</p>
-        </a>
-        <a href="/admin/richieste?stato=pending" class="group bg-white rounded-xl border p-5 block hover:bg-amber-50/50 focus:outline-none focus:ring-2 focus:ring-amber-500 transition-colors
-           {{ (orders_by_status.pending ?? 0) > 0 ? 'border-amber-300' : 'border-neutral-200' }}">
-            <p class="text-sm text-neutral-500 flex items-center gap-1">
-                {{ t('admin.orders_pending') }}
-                <svg class="w-4 h-4 text-neutral-300 group-hover:text-neutral-900 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-            </p>
-            <p class="text-3xl font-black {{ (orders_by_status.pending ?? 0) > 0 ? 'text-amber-600' }}">{{ orders_by_status.pending ?? 0 }}</p>
-        </a>
-        <a href="/admin/richieste-profilo" class="group bg-white rounded-xl border p-5 block hover:bg-amber-50/50 focus:outline-none focus:ring-2 focus:ring-amber-500 transition-colors
-           {{ account_requests_pending > 0 ? 'border-amber-300' : 'border-neutral-200' }}">
-            <p class="text-sm text-neutral-500 flex items-center gap-1">
-                {{ t('signup.admin_title') }}
-                <svg class="w-4 h-4 text-neutral-300 group-hover:text-neutral-900 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-            </p>
-            <p class="text-3xl font-black {{ account_requests_pending > 0 ? 'text-amber-600' }}">{{ account_requests_pending }}</p>
-        </a>
-        <a href="/admin/sync" class="group bg-white rounded-xl border border-neutral-200 p-5 block hover:bg-amber-50/50 hover:border-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-500 transition-colors">
-            <p class="text-sm text-neutral-500 flex items-center gap-1">
-                {{ t('admin.last_sync') }}
-                <svg class="w-4 h-4 text-neutral-300 group-hover:text-neutral-900 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-            </p>
-            {% if last_sync %}
-                <p class="font-semibold {{ last_sync.status == 'ok' ? 'text-emerald-600' : 'text-red-600' }}">
-                    {{ last_sync.status|upper }} — {{ last_sync.started_at|when }}
-                </p>
-                <p class="text-xs text-neutral-500 mt-1">
-                    {{ t('admin.rows_read') }}: {{ last_sync.rows_read }} ·
-                    {{ t('admin.created') }}: {{ last_sync.products_created }} ·
-                    {{ t('admin.updated') }}: {{ last_sync.products_updated }} ·
-                    {{ t('admin.deactivated') }}: {{ last_sync.products_deactivated }}
-                </p>
+    <div class="grid gap-5 lg:grid-cols-5">
+        <section class="ui-card lg:col-span-3" aria-labelledby="todo-title">
+            <h2 id="todo-title" class="flex items-center gap-2 border-b border-neutral-100 px-5 py-3.5 font-semibold">
+                {{ t('dash.todo_title') }}
+                {% if todo|length %}<span class="ui-badge ui-badge-dark">{{ todo|length }}</span>{% endif %}
+            </h2>
+            {% if todo|length %}
+                <ul class="divide-y divide-neutral-100">
+                    {% for item in todo %}
+                        <li>
+                            <a href="{{ item.href }}" class="group flex items-start gap-3 px-5 py-3.5 hover:bg-amber-50/60">
+                                <span class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full {{ dot[item.tone] }}" aria-hidden="true"></span>
+                                <span class="min-w-0">
+                                    <span class="block font-semibold text-ink">{{ item.title }}</span>
+                                    <span class="block text-sm text-muted">{{ item.hint }}</span>
+                                </span>
+                                <svg class="ml-auto mt-1 h-4 w-4 shrink-0 text-neutral-400 transition-transform group-hover:translate-x-0.5 group-hover:text-ink" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                            </a>
+                        </li>
+                    {% endfor %}
+                </ul>
             {% else %}
-                <p class="text-neutral-400">{{ t('admin.sync_never') }}</p>
+                <p class="flex items-center gap-3 px-5 py-5 text-sm text-muted">
+                    <span class="h-2.5 w-2.5 rounded-full bg-ok" aria-hidden="true"></span>{{ t('dash.todo_none') }}
+                </p>
             {% endif %}
-        </a>
+        </section>
+
+        {# ── KPI a importi ── #}
+        <div class="grid grid-cols-2 content-start gap-3 lg:col-span-2">
+            {% set kpis = [
+                {href: '/admin/richieste?stato=pending', label: t('dash.kpi_pending'), value: summary.pending_amount|eur, sub: _self.plural('dash.kpi_count', summary.pending_count), hot: summary.pending_count > 0},
+                {href: '/admin/richieste?stato=confirmed', label: t('dash.kpi_confirmed'), value: summary.confirmed_amount|eur, sub: _self.plural('dash.kpi_count', summary.confirmed_count), hot: false},
+                {href: '/admin/richieste', label: t('dash.kpi_requests'), value: summary.requests_since, sub: t('dash.kpi_since_month'), hot: false},
+                {href: '/admin/richieste-profilo', label: t('dash.kpi_profiles'), value: account_requests_pending ?? 0, sub: t('dash.kpi_to_review'), hot: (account_requests_pending ?? 0) > 0},
+            ] %}
+            {% for k in kpis %}
+                <a href="{{ k.href }}" class="ui-card group block p-4 transition-colors hover:border-ink {{ k.hot ? 'border-amber-300 bg-amber-50/40' }}">
+                    <span class="block text-xs font-semibold uppercase tracking-wide text-muted">{{ k.label }}</span>
+                    <span class="scs-cond mt-1 block text-[1.7rem] leading-tight text-ink">{{ k.value }}</span>
+                    <span class="block text-xs text-muted">{{ k.sub }}</span>
+                </a>
+            {% endfor %}
+        </div>
     </div>
 
-    <h2 class="font-bold text-lg mb-3">{{ t('admin.orders') }}</h2>
+    <div class="mt-8">
+        {% include 'admin/_sync_health.twig' with { health: sync_health } %}
+    </div>
+
+    <div class="mb-3 flex items-baseline justify-between gap-3">
+        <h2 class="text-lg font-semibold">{{ t('dash.recent') }}</h2>
+        <a href="/admin/richieste" class="text-sm font-semibold text-ink-2 hover:text-ink">{{ t('dash.all_orders') }} →</a>
+    </div>
     {% include 'admin/_orders_table.twig' with { orders: recent_orders } %}
-    <a href="/admin/richieste" class="inline-block mt-4 text-sm underline text-neutral-600 hover:text-neutral-900">{{ t('admin.orders') }} →</a>
 {% endblock %}

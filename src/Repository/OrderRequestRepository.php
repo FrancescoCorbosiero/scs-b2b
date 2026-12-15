@@ -209,4 +209,46 @@ final class OrderRequestRepository
     {
         return (int) ($this->pdo->query('SELECT COUNT(*) FROM order_requests')?->fetchColumn() ?: 0);
     }
+
+    /**
+     * Numeri della dashboard «Da fare»: richieste in attesa di bonifico
+     * (quante, importo, la più vecchia), confermato e richieste dal
+     * $since (inizio mese), email non partite sulle richieste non annullate.
+     * Importi = imponibile merce (total_amount), come nell'elenco.
+     *
+     * @return array{pending_count: int, pending_amount: string, oldest_pending_at: string|null,
+     *   confirmed_count: int, confirmed_amount: string, requests_since: int, emails_failed: int}
+     */
+    public function dashboardSummary(string $since): array
+    {
+        $pending = $this->pdo->query(
+            "SELECT COUNT(*) AS n, COALESCE(SUM(total_amount), 0) AS amount, MIN(created_at) AS oldest
+             FROM order_requests WHERE status = 'pending'"
+        )?->fetch() ?: [];
+
+        $confirmed = $this->pdo->prepare(
+            "SELECT COUNT(*) AS n, COALESCE(SUM(total_amount), 0) AS amount
+             FROM order_requests WHERE status = 'confirmed' AND confirmed_at >= ?"
+        );
+        $confirmed->execute([$since]);
+        $confirmedRow = $confirmed->fetch() ?: [];
+
+        $requests = $this->pdo->prepare('SELECT COUNT(*) FROM order_requests WHERE created_at >= ?');
+        $requests->execute([$since]);
+
+        $failed = $this->pdo->query(
+            "SELECT COUNT(*) FROM order_requests
+             WHERE status <> 'cancelled' AND (email_admin_sent = 0 OR email_customer_sent = 0)"
+        )?->fetchColumn();
+
+        return [
+            'pending_count' => (int) ($pending['n'] ?? 0),
+            'pending_amount' => number_format((float) ($pending['amount'] ?? 0), 2, '.', ''),
+            'oldest_pending_at' => isset($pending['oldest']) ? (string) $pending['oldest'] : null,
+            'confirmed_count' => (int) ($confirmedRow['n'] ?? 0),
+            'confirmed_amount' => number_format((float) ($confirmedRow['amount'] ?? 0), 2, '.', ''),
+            'requests_since' => (int) $requests->fetchColumn(),
+            'emails_failed' => (int) ($failed ?: 0),
+        ];
+    }
 }

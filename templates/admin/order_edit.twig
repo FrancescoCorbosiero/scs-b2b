@@ -4,7 +4,7 @@
 
 {% block content %}
     <a href="/admin/richieste/{{ order.id }}" class="text-sm underline text-neutral-500 hover:text-neutral-900">← {{ t('admin.back') }}</a>
-    <h1 class="text-2xl font-bold mt-2 mb-2">{{ t('admin.edit_title') }} #{{ order.id }}</h1>
+    <h1 class="scs-cond text-[1.9rem] leading-none mt-2 mb-2">{{ t('admin.edit_title') }} #{{ order.id }}</h1>
     <p class="text-sm text-neutral-500 mb-6 max-w-3xl">{{ t('admin.edit_intro') }}</p>
 
     <form method="post" action="/admin/richieste/{{ order.id }}/modifica" class="max-w-4xl space-y-4">

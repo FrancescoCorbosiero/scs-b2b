@@ -96,6 +96,7 @@ final class AdminController
             'recent_orders' => $recentOrders['items'],
             'last_sync' => $this->syncLogs->latest(),
             'sync_health' => $this->syncHealth->report(),
+            'summary' => $this->orders->dashboardSummary(date('Y-m-01 00:00:00')),
         ]);
     }
 
