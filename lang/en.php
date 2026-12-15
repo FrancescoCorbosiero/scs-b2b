@@ -238,7 +238,7 @@ return [
     'order.city' => 'City *',
     'order.zip' => 'Postal code *',
     'order.country' => 'Country of residence *',
-    'order.vat_number' => 'VAT number',
+    'order.vat_number' => 'VAT number *',
     'order.vat_number_placeholder' => 'e.g. DE123456789',
     'order.vat_number_hint' => 'Required: the catalogue is for registered resellers. It is used for invoicing — no VAT is added to the amount you transfer.',
     'order.error_vat_required' => 'A VAT number is required: the catalogue is reserved for VAT-registered resellers.',

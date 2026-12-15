@@ -4,20 +4,68 @@
 {% block title %}{{ t('users.title') }} — {{ t('admin.title') }}{% endblock %}
 
 {% block content %}
+<div x-data="{
+        newOpen: false, q: '', rows: [],
+        init() { this.rows = [...this.$root.querySelectorAll('tbody tr[data-s]')].map(el => el.dataset.s) },
+        match(s) { const q = this.q.trim().toLowerCase(); return !q || s.includes(q) },
+        get shown() { return this.rows.filter(s => this.match(s)).length },
+        openNew() { this.newOpen = true; this.$nextTick(() => this.$refs.firstField.focus()) },
+     }" @keydown.escape.window="newOpen = false">
     <div class="flex flex-wrap items-center gap-3 mb-2">
-        <h1 class="text-2xl font-bold">{{ t('users.title') }}</h1>
+        <h1 class="text-2xl font-bold">{{ t('users.title') }} <span class="text-neutral-400 font-normal text-lg">({{ users|length }})</span></h1>
+        <div class="ml-auto flex items-center gap-2">
         {% if users %}
             <a href="/admin/clienti/export.xlsx"
-               class="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-medium transition-all hover:border-neutral-400 hover:shadow-sm">
+               class="inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-medium transition-all hover:border-neutral-400 hover:shadow-sm">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
                 {{ t('users.export') }}
             </a>
         {% endif %}
+            <a href="#nuovo-cliente" @click.prevent="openNew()"
+               class="inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 px-3 py-2 text-sm font-semibold text-white hover:bg-neutral-700">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14"/></svg>
+                {{ t('users.new_button') }}
+            </a>
+        </div>
     </div>
     <p class="text-sm text-neutral-500 mb-6 max-w-3xl">{{ t('users.intro') }}</p>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
-        <div class="lg:col-span-2 min-w-0 bg-white rounded-xl border border-neutral-200 overflow-x-auto">
+    {% if users %}
+        <div class="mb-4 flex flex-wrap items-center gap-3">
+            <input type="search" x-model="q" placeholder="{{ t('users.search_placeholder') }}" aria-label="{{ t('users.search_label') }}"
+                   class="min-w-0 grow sm:grow-0 sm:w-96 rounded-lg border-neutral-300 text-sm">
+            <span class="text-xs text-neutral-500" x-show="q.trim()" x-cloak
+                  x-text="{{ t('users.count', {shown: '__S__', total: '__T__'})|json_encode|e('html_attr') }}.replace('__S__', shown).replace('__T__', rows.length)"></span>
+        </div>
+        <p x-show="q.trim() && shown === 0" x-cloak class="mb-4 rounded-xl border border-neutral-200 bg-white px-4 py-8 text-center text-sm text-neutral-400">{{ t('users.search_none') }}</p>
+    {% endif %}
+
+    {# Telefono: una scheda per cliente #}
+    <ul class="sm:hidden space-y-2">
+        {% for u in users %}
+            {% set s = [u.name, u.company, u.email, u.vat_number, u.country_code]|join(' ')|lower %}
+            <li class="rounded-xl border border-neutral-200 bg-white p-3.5 text-sm {{ u.is_active ? '' : 'opacity-50' }}"
+                x-show="match({{ s|json_encode|e('html_attr') }})">
+                <div class="flex items-start gap-2">
+                    <div class="min-w-0">
+                        <p class="font-semibold truncate">{{ u.name }}{% if u.company %} <span class="font-normal text-neutral-400">({{ u.company }})</span>{% endif %}</p>
+                        <p class="text-xs text-neutral-500 break-all">{{ u.email }}</p>
+                    </div>
+                    <span class="ml-auto shrink-0">{{ _self.status_badge(u) }}</span>
+                </div>
+                <p class="mt-1.5 text-xs text-neutral-500">
+                    {{ u.country_code }} · {{ u.locale|upper }}{% if u.vat_number %} · {{ u.vat_number }}{% endif %}
+                    · {{ u.orders_count }} {{ t('admin.orders')|lower }}
+                    · {{ t('users.col_last_login') }}: {{ u.last_login_at ?: '—' }}
+                </p>
+                <div class="mt-2.5 pt-2.5 border-t border-neutral-100">{{ _self.actions(u, csrf_token) }}</div>
+            </li>
+        {% else %}
+            <li class="rounded-xl border border-neutral-200 bg-white px-4 py-8 text-center text-neutral-400">{{ t('users.none') }}</li>
+        {% endfor %}
+    </ul>
+
+        <div class="hidden sm:block bg-white rounded-xl border border-neutral-200 overflow-x-auto" x-show="!q.trim() || shown > 0">
             <table class="w-full text-sm">
                 <thead>
                     <tr class="bg-neutral-50 text-neutral-500 text-left">
@@ -31,7 +79,8 @@
                 </thead>
                 <tbody class="divide-y divide-neutral-100">
                     {% for u in users %}
-                        <tr class="{{ u.is_active ? '' : 'opacity-50' }}">
+                        {% set s = [u.name, u.company, u.email, u.vat_number, u.country_code]|join(' ')|lower %}
+                        <tr class="{{ u.is_active ? '' : 'opacity-50' }}" data-s="{{ s }}" x-show="match($el.dataset.s)">
                             <td class="px-4 py-2.5">
                                 <strong>{{ u.name }}</strong>
                                 {% if u.company %}<span class="text-neutral-400"> ({{ u.company }})</span>{% endif %}
@@ -39,33 +88,12 @@
                             </td>
                             <td class="px-4 py-2.5 break-all">{{ u.email }}</td>
                             <td class="px-4 py-2.5 whitespace-nowrap">
-                                {% if not u.is_active %}
-                                    <span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase border bg-red-50 border-red-200 text-red-700">{{ t('users.status_disabled') }}</span>
-                                {% elseif u.password_hash %}
-                                    <span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase border bg-emerald-50 border-emerald-200 text-emerald-700">{{ t('users.status_active') }}</span>
-                                {% else %}
-                                    <span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase border bg-amber-50 border-amber-200 text-amber-800">{{ t('users.status_invited') }}</span>
-                                {% endif %}
+                                {{ _self.status_badge(u) }}
                             </td>
                             <td class="px-4 py-2.5 whitespace-nowrap text-xs text-neutral-500">{{ u.last_login_at ?: '—' }}</td>
                             <td class="px-4 py-2.5 text-right">{{ u.orders_count }}</td>
                             <td class="px-4 py-2.5">
-                                <div class="flex items-center justify-end gap-3 whitespace-nowrap text-xs font-semibold">
-                                    <form method="post" action="/admin/clienti/{{ u.id }}/invito">
-                                        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-                                        <button type="submit" class="underline text-neutral-600 hover:text-neutral-900">
-                                            {{ u.password_hash ? t('users.send_reset') : t('users.send_invite') }}
-                                        </button>
-                                    </form>
-                                    <form method="post" action="/admin/clienti/{{ u.id }}/attiva"
-                                          {% if u.is_active %}data-confirm="{{ t('users.deactivate_confirm')|e('html_attr') }}"{% endif %}>
-                                        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-                                        <input type="hidden" name="active" value="{{ u.is_active ? '0' : '1' }}">
-                                        <button type="submit" class="underline {{ u.is_active ? 'text-red-600' : 'text-emerald-600' }}">
-                                            {{ u.is_active ? t('users.deactivate') : t('users.activate') }}
-                                        </button>
-                                    </form>
-                                </div>
+                                <div class="flex justify-end">{{ _self.actions(u, csrf_token) }}</div>
                             </td>
                         </tr>
                     {% else %}
@@ -75,18 +103,27 @@
             </table>
         </div>
 
-        {# ── Nuovo cliente ── #}
-        <form method="post" action="/admin/clienti" class="bg-white rounded-xl border border-neutral-200 p-5 space-y-3 text-sm"
-              data-reset-group>
+    {# ── Nuovo cliente: pannello laterale ── #}
+    <div x-show="newOpen" x-cloak class="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby="new-user-title" id="nuovo-cliente">
+        <div class="absolute inset-0 bg-neutral-900/40" x-show="newOpen" x-transition.opacity @click="newOpen = false"></div>
+        <form method="post" action="/admin/clienti" data-reset-group
+              x-show="newOpen" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="translate-x-full" x-transition:enter-end="translate-x-0"
+              x-transition:leave="transition ease-in duration-150" x-transition:leave-start="translate-x-0" x-transition:leave-end="translate-x-full"
+              class="absolute inset-y-0 right-0 w-full max-w-md overflow-y-auto bg-white shadow-xl p-5 sm:p-6 space-y-3 text-sm">
             <div class="flex flex-wrap items-center gap-2">
-                <h2 class="font-bold">{{ t('users.new_title') }}</h2>
-                <div class="ml-auto">{{ reset.buttons({clear: true, default: true}) }}</div>
+                <h2 id="new-user-title" class="font-bold text-lg">{{ t('users.new_title') }}</h2>
+                <div class="ml-auto flex items-center gap-2">
+                    {{ reset.buttons({clear: true, default: true}) }}
+                    <button type="button" @click="newOpen = false" class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900" aria-label="{{ t('users.close') }}">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+                    </button>
+                </div>
             </div>
             <p class="text-xs text-neutral-500">{{ t('users.new_hint') }}</p>
             <input type="hidden" name="_csrf" value="{{ csrf_token }}">
             <div>
                 <label for="u-name" class="block font-medium mb-1">{{ t('order.name') }}</label>
-                <input type="text" id="u-name" name="name" required maxlength="128" class="w-full rounded-lg border-neutral-300">
+                <input type="text" id="u-name" name="name" x-ref="firstField" required maxlength="128" class="w-full rounded-lg border-neutral-300">
             </div>
             <div>
                 <label for="u-email" class="block font-medium mb-1">{{ t('login.email') }} *</label>
@@ -127,4 +164,34 @@
             </button>
         </form>
     </div>
+</div>
 {% endblock %}
+
+{% macro status_badge(u) %}
+    {% if not u.is_active %}
+        <span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase border bg-red-50 border-red-200 text-red-700">{{ t('users.status_disabled') }}</span>
+    {% elseif u.password_hash %}
+        <span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase border bg-emerald-50 border-emerald-200 text-emerald-700">{{ t('users.status_active') }}</span>
+    {% else %}
+        <span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase border bg-amber-50 border-amber-200 text-amber-800">{{ t('users.status_invited') }}</span>
+    {% endif %}
+{% endmacro %}
+
+{% macro actions(u, csrf_token) %}
+    <div class="flex items-center gap-3 whitespace-nowrap text-xs font-semibold">
+        <form method="post" action="/admin/clienti/{{ u.id }}/invito">
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+            <button type="submit" class="underline text-neutral-600 hover:text-neutral-900">
+                {{ u.password_hash ? t('users.send_reset') : t('users.send_invite') }}
+            </button>
+        </form>
+        <form method="post" action="/admin/clienti/{{ u.id }}/attiva"
+              {% if u.is_active %}data-confirm="{{ t('users.deactivate_confirm')|e('html_attr') }}"{% endif %}>
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+            <input type="hidden" name="active" value="{{ u.is_active ? '0' : '1' }}">
+            <button type="submit" class="underline {{ u.is_active ? 'text-red-600' : 'text-emerald-600' }}">
+                {{ u.is_active ? t('users.deactivate') : t('users.activate') }}
+            </button>
+        </form>
+    </div>
+{% endmacro %}
