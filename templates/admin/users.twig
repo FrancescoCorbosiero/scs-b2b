@@ -56,7 +56,7 @@
                 <p class="mt-1.5 text-xs text-neutral-500">
                     {{ u.country_code }} · {{ u.locale|upper }}{% if u.vat_number %} · {{ u.vat_number }}{% endif %}
                     · {{ u.orders_count }} {{ t('admin.orders')|lower }}
-                    · {{ t('users.col_last_login') }}: {{ u.last_login_at ?: '—' }}
+                    · {{ t('users.col_last_login') }}: {{ u.last_login_at|when }}
                 </p>
                 <div class="mt-2.5 pt-2.5 border-t border-neutral-100">{{ _self.actions(u, csrf_token) }}</div>
             </li>
@@ -90,7 +90,7 @@
                             <td class="px-4 py-2.5 whitespace-nowrap">
                                 {{ _self.status_badge(u) }}
                             </td>
-                            <td class="px-4 py-2.5 whitespace-nowrap text-xs text-neutral-500">{{ u.last_login_at ?: '—' }}</td>
+                            <td class="px-4 py-2.5 whitespace-nowrap text-xs text-neutral-500">{{ u.last_login_at|when }}</td>
                             <td class="px-4 py-2.5 text-right">{{ u.orders_count }}</td>
                             <td class="px-4 py-2.5">
                                 <div class="flex justify-end">{{ _self.actions(u, csrf_token) }}</div>

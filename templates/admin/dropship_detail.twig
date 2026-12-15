@@ -1,4 +1,5 @@
 {% extends 'layout.twig' %}
+{% import 'components/_file_input.twig' as fi %}
 {% import 'admin/_supplier_macros.twig' as sup %}
 
 {% block title %}{{ t('dropship.detail_title') }} #{{ ds.id }} — {{ t('admin.title') }}{% endblock %}
@@ -127,7 +128,7 @@
                             {% endif %}
                         </table>
                         {% if vendor_order.created_at is defined and vendor_order.created_at %}
-                            <p class="px-5 pb-4 pt-2 text-xs text-neutral-400">{{ t('dropship.vendor_created') }}: {{ vendor_order.created_at }}</p>
+                            <p class="px-5 pb-4 pt-2 text-xs text-neutral-400">{{ t('dropship.vendor_created') }}: {{ vendor_order.created_at|when }}</p>
                         {% endif %}
                     {% else %}
                         <p class="px-5 pb-4 pt-2 text-sm text-neutral-500">{{ t('dropship.vendor_none') }}</p>
@@ -150,7 +151,7 @@
 
         <aside class="space-y-4">
             <div class="bg-white rounded-xl border border-neutral-200 p-5 text-sm space-y-2">
-                <p><span class="text-neutral-500">{{ t('admin.date') }}:</span> {{ ds.created_at }}</p>
+                <p><span class="text-neutral-500">{{ t('admin.date') }}:</span> {{ ds.created_at|when }}</p>
                 <p><span class="text-neutral-500">{{ t('admin.status') }}:</span> <strong>{{ t('dropship.status.' ~ ds.status) }}</strong></p>
                 <p><span class="text-neutral-500">{{ t('dropship.vendor_order_id') }}:</span> <span class="font-mono">{{ ds.vendor_order_id ?? '—' }}</span></p>
                 {% if is_orders_api %}
@@ -220,7 +221,7 @@
                     <h2 class="font-semibold">{{ t('dropship.label_section') }}</h2>
                     {% if ds.label_uploaded_at %}
                         <p class="text-emerald-700">
-                            ✓ {{ t('dropship.label_uploaded_at') }}: {{ ds.label_uploaded_at }}
+                            ✓ {{ t('dropship.label_uploaded_at') }}: {{ ds.label_uploaded_at|when }}
                             {% if ds.label_file_name %}<span class="font-mono text-xs text-neutral-500 block">{{ ds.label_file_name }}</span>{% endif %}
                         </p>
                     {% else %}
@@ -229,8 +230,7 @@
                             <input type="hidden" name="_csrf" value="{{ csrf_token }}">
                             <div>
                                 <label for="label-file" class="block text-xs font-medium mb-1">{{ t('dropship.label_file_label') }}</label>
-                                <input type="file" id="label-file" name="shipping_label" required accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-                                       class="w-full text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-neutral-900 file:text-white file:px-3 file:py-1.5 file:text-xs file:font-semibold hover:file:bg-neutral-700">
+                                {{ fi.file('label-file', 'shipping_label', '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png') }}
                             </div>
                             <div>
                                 <label for="label-tracking" class="block text-xs font-medium mb-1">{{ t('dropship.label_tracking_label') }}</label>

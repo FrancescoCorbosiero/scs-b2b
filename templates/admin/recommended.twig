@@ -3,7 +3,8 @@
 {% block title %}{{ t('admin.recommended') }} — {{ t('admin.title') }}{% endblock %}
 
 {% block content %}
-    <h1 class="text-2xl font-bold mb-6">{{ t('admin.recommended') }}</h1>
+    <h1 class="text-2xl font-bold mb-2">{{ t('admin.recommended') }}</h1>
+    <p class="text-sm text-neutral-500 mb-6 max-w-3xl">{{ t('admin.recommended_intro') }}</p>
 
     <div class="max-w-xl space-y-5">
         <form method="get" action="/admin/recommended" class="bg-white rounded-xl border border-neutral-200 p-5 flex gap-3">
@@ -29,7 +30,7 @@
                     <input type="hidden" name="sku" value="{{ product.sku }}">
                     <input type="hidden" name="recommended" value="{{ product.is_recommended ? '0' : '1' }}">
                     <button type="submit" class="rounded-lg px-4 py-2 font-semibold {{ product.is_recommended ? 'border border-neutral-300 hover:bg-neutral-50' : 'bg-amber-400 text-neutral-900 hover:bg-amber-300' }}">
-                        {{ product.is_recommended ? 'Rimuovi flag' : 'Imposta Recommended' }}
+                        {{ product.is_recommended ? t('admin.recommended_remove') : t('admin.recommended_add') }}
                     </button>
                 </form>
             </div>

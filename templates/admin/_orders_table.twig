@@ -14,7 +14,7 @@
                 </div>
                 <p class="mt-1.5 text-sm truncate">{{ order.customer_name }}{% if order.company %} <span class="text-neutral-400">({{ order.company }})</span>{% endif %}</p>
                 <p class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-neutral-500">
-                    <span class="whitespace-nowrap">{{ order.created_at|date('d/m/Y H:i') }}</span>
+                    <span class="whitespace-nowrap">{{ order.created_at|when }}</span>
                     <span class="whitespace-nowrap">· {{ order.country_code ?? 'IT' }}</span>
                     <span class="whitespace-nowrap">· {{ order.total_items }} {{ t('admin.items')|lower }}</span>
                     {% if not order.email_admin_sent or not order.email_customer_sent %}<span class="whitespace-nowrap text-red-600">· {{ t('admin.emails') }} {{ t('admin.email_failed') }}</span>{% endif %}
@@ -61,7 +61,7 @@
                             {{ t('order_status.' ~ st) }}
                         </span>
                     </td>
-                    <td class="px-4 py-2.5 whitespace-nowrap">{{ order.created_at }}</td>
+                    <td class="px-4 py-2.5 whitespace-nowrap">{{ order.created_at|when }}</td>
                     <td class="px-4 py-2.5">
                         {{ order.customer_name }}{% if order.company %} <span class="text-neutral-400">({{ order.company }})</span>{% endif %}
                     </td>

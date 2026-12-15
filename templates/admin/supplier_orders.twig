@@ -123,7 +123,7 @@
                         <span class="ml-auto font-semibold whitespace-nowrap">{{ r.total_price is not null ? r.total_price|eur : '—' }}</span>
                     </a>
                     <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-neutral-500">
-                        <span>{{ r.created_at }}</span>
+                        <span>{{ r.created_at|when }}</span>
                         {% if r.vendor_order_id %}<span class="font-mono">GS {{ r.vendor_order_id }}</span>{% endif %}
                         {{ sup.payment(r.payment_status, r.is_paid) }}
                         {% if r.order_request_id %}<a href="/admin/richieste/{{ r.order_request_id }}" class="underline">{{ t('supplier.col_request') }} #{{ r.order_request_id }}</a>{% endif %}
@@ -155,7 +155,7 @@
                             <td class="px-4 py-2.5 font-semibold">
                                 <a href="/admin/dropship/{{ r.id }}" class="focus:outline-none focus:ring-2 focus:ring-amber-500 rounded">#{{ r.id }}</a>
                             </td>
-                            <td class="px-4 py-2.5 whitespace-nowrap">{{ r.created_at }}</td>
+                            <td class="px-4 py-2.5 whitespace-nowrap">{{ r.created_at|when }}</td>
                             <td class="px-4 py-2.5 whitespace-nowrap">
                                 {% if r.order_request_id %}<a href="/admin/richieste/{{ r.order_request_id }}" class="underline">#{{ r.order_request_id }}</a>{% else %}<span class="text-neutral-400">—</span>{% endif %}
                             </td>

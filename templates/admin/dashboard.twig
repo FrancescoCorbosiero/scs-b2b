@@ -39,7 +39,7 @@
             </p>
             {% if last_sync %}
                 <p class="font-semibold {{ last_sync.status == 'ok' ? 'text-emerald-600' : 'text-red-600' }}">
-                    {{ last_sync.status|upper }} — {{ last_sync.started_at }}
+                    {{ last_sync.status|upper }} — {{ last_sync.started_at|when }}
                 </p>
                 <p class="text-xs text-neutral-500 mt-1">
                     {{ t('admin.rows_read') }}: {{ last_sync.rows_read }} ·

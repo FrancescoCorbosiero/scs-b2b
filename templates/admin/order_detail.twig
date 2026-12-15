@@ -83,7 +83,7 @@
 
         <aside class="space-y-4">
             <div class="bg-white rounded-xl border border-neutral-200 p-5 text-sm space-y-2">
-                <p><span class="text-neutral-500">{{ t('admin.date') }}:</span> {{ order.created_at }}</p>
+                <p><span class="text-neutral-500">{{ t('admin.date') }}:</span> {{ order.created_at|when }}</p>
                 <p><span class="text-neutral-500">{{ t('admin.customer') }}:</span> <strong>{{ order.customer_name }}</strong>{% if order.company %} ({{ order.company }}){% endif %}</p>
                 <p><span class="text-neutral-500">Email:</span> <a class="underline" href="mailto:{{ order.email }}">{{ order.email }}</a></p>
                 <p><span class="text-neutral-500">{{ t('contact.phone') }}:</span> {{ order.phone }}</p>
@@ -130,10 +130,10 @@
                     <span class="font-mono text-xs">{{ order.receipt_number ?: t('admin.receipt_on_confirm') }}</span>
                 </div>
                 {% if order.confirmed_at ?? null %}
-                    <p class="text-xs text-neutral-400">{{ t('admin.confirmed_at') }}: {{ order.confirmed_at }}</p>
+                    <p class="text-xs text-neutral-400">{{ t('admin.confirmed_at') }}: {{ order.confirmed_at|when }}</p>
                 {% endif %}
                 {% if order.cancelled_at ?? null %}
-                    <p class="text-xs text-neutral-400">{{ t('admin.cancelled_at') }}: {{ order.cancelled_at }}</p>
+                    <p class="text-xs text-neutral-400">{{ t('admin.cancelled_at') }}: {{ order.cancelled_at|when }}</p>
                 {% endif %}
                 <a href="/admin/richieste/{{ order.id }}/ricevuta.pdf" target="_blank" rel="noopener"
                    class="block text-center rounded-lg border border-neutral-300 font-semibold py-2 hover:bg-neutral-50">
@@ -166,7 +166,7 @@
                                         <span class="text-neutral-500 min-w-0 flex-1 leading-snug">
                                             {{ t('dropship.status.' ~ ds.status) }}
                                             {% if ds.mode == 'simulation' %}· {{ t('dropship.simulation_badge') }}{% endif %}
-                                            · {{ ds.created_at }}
+                                            · {{ ds.created_at|when }}
                                             {% if (ds.api ?? 'dropship') == 'orders' and ds.mode == 'live' %}
                                                 <span class="block mt-0.5">{{ sup.payment(ds.payment_status, ds.is_paid) }}</span>
                                             {% endif %}

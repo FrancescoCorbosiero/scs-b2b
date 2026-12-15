@@ -33,7 +33,7 @@
                 {% for log in logs %}
                     <tr>
                         <td class="px-4 py-2.5">{{ log.id }}</td>
-                        <td class="px-4 py-2.5 whitespace-nowrap">{{ log.started_at }}{% if log.finished_at %} → {{ log.finished_at }}{% endif %}</td>
+                        <td class="px-4 py-2.5 whitespace-nowrap">{{ log.started_at|when }}{% if log.finished_at %} → {{ log.finished_at|when }}{% endif %}</td>
                         <td class="px-4 py-2.5">
                             <span class="inline-block rounded-full px-2.5 py-0.5 text-xs font-bold {{ log.status == 'ok' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700' }}">
                                 {{ log.status|upper }}

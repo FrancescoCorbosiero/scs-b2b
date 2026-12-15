@@ -1,0 +1,13 @@
+{# Campo file con pulsante «Scegli file» in italiano: il pulsante nativo del
+   browser segue la lingua del browser, non quella dell'area admin. #}
+{% macro file(id, name, accept, required = true) %}
+    <div x-data="{ fname: '' }" class="flex items-center gap-3 min-w-0">
+        <input type="file" id="{{ id }}" name="{{ name }}" accept="{{ accept }}" {{ required ? 'required' }}
+               class="peer sr-only" @change="fname = $event.target.files.length ? $event.target.files[0].name : ''">
+        <label for="{{ id }}"
+               class="shrink-0 cursor-pointer rounded-lg bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-neutral-700 peer-focus-visible:ring-2 peer-focus-visible:ring-amber-500 peer-focus-visible:ring-offset-2">
+            {{ t('admin.choose_file') }}
+        </label>
+        <span class="min-w-0 truncate text-xs text-neutral-500" x-text="fname || {{ t('admin.no_file')|json_encode|e('html_attr') }}">{{ t('admin.no_file') }}</span>
+    </div>
+{% endmacro %}

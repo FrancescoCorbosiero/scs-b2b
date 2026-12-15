@@ -22,7 +22,7 @@
             </p>
             {% if feed.last_ok_at %}
                 <p class="font-semibold mt-1 {{ tone[feed.state].text }}">
-                    {{ t('health.feed_last_ok', { when: feed.last_ok_at, minutes: feed.age_minutes }) }}
+                    {{ t('health.feed_last_ok', { when: feed.last_ok_at|when, minutes: feed.age_minutes }) }}
                 </p>
             {% else %}
                 <p class="font-semibold mt-1 {{ tone[feed.state].text }}">{{ t('health.feed_never_ok') }}</p>
@@ -50,7 +50,7 @@
             {% else %}
                 {% if api.last_ok_at %}
                     <p class="font-semibold mt-1 {{ tone[api.state].text }}">
-                        {{ t('health.api_last_ok', { when: api.last_ok_at, minutes: api.age_minutes }) }}
+                        {{ t('health.api_last_ok', { when: api.last_ok_at|when, minutes: api.age_minutes }) }}
                     </p>
                 {% endif %}
                 {% if api.reason %}
