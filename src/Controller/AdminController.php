@@ -109,7 +109,19 @@ final class AdminController
         $status = is_string($query['stato'] ?? null) ? $query['stato'] : '';
         $status = in_array($status, OrderRequestRepository::STATUSES, true) ? $status : null;
         $perPage = 20;
-        $result = $this->orders->paginate($page, $perPage, $status);
+        $search = mb_substr(trim(is_string($query['q'] ?? null) ? $query['q'] : ''), 0, 100);
+        $period = is_string($query['periodo'] ?? null) ? $query['periodo'] : '';
+        $since = match ($period) {
+            '7' => date('Y-m-d 00:00:00', strtotime('-6 days')),
+            '30' => date('Y-m-d 00:00:00', strtotime('-29 days')),
+            'mese' => date('Y-m-01 00:00:00'),
+            'anno' => date('Y-01-01 00:00:00'),
+            default => null,
+        };
+        if ($since === null) {
+            $period = '';
+        }
+        $result = $this->orders->paginate($page, $perPage, $status, $search, $since);
 
         return $this->view->render($response, 'admin/orders.twig', [
             'orders' => $result['items'],
@@ -117,6 +129,8 @@ final class AdminController
             'page' => $page,
             'total_pages' => max(1, (int) ceil($result['total'] / $perPage)),
             'status_filter' => $status,
+            'search' => $search,
+            'period' => $period,
             'orders_by_status' => $this->orders->countByStatus(),
         ]);
     }

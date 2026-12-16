@@ -168,14 +168,44 @@ final class OrderRequestRepository
     }
 
     /** @return array{items: list<array<string, mixed>>, total: int} */
-    public function paginate(int $page, int $perPage = 20, ?string $status = null): array
-    {
-        $where = '';
+    /**
+     * Elenco paginato con filtri facoltativi: stato, ricerca (numero
+     * richiesta "12" o "#12", numero ricevuta, cliente, azienda, email) e
+     * data minima di creazione ("Y-m-d H:i:s").
+     */
+    public function paginate(
+        int $page,
+        int $perPage = 20,
+        ?string $status = null,
+        ?string $search = null,
+        ?string $since = null,
+    ): array {
+        $conditions = [];
         $params = [];
         if ($status !== null && in_array($status, self::STATUSES, true)) {
-            $where = 'WHERE status = ?';
+            $conditions[] = 'status = ?';
             $params[] = $status;
         }
+        $search = trim((string) $search);
+        if ($search !== '') {
+            // "!" come carattere di escape: '\\' si scrive diverso in MySQL e SQLite
+            $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($search)) . '%';
+            $or = [];
+            foreach (['customer_name', "COALESCE(company, '')", 'email', "COALESCE(receipt_number, '')"] as $column) {
+                $or[] = "LOWER({$column}) LIKE ? ESCAPE '!'";
+            }
+            array_push($params, $like, $like, $like, $like);
+            if (preg_match('/^#?(\d{1,9})$/', $search, $m) === 1) {
+                $or[] = 'id = ?';
+                $params[] = (int) $m[1];
+            }
+            $conditions[] = '(' . implode(' OR ', $or) . ')';
+        }
+        if ($since !== null && $since !== '') {
+            $conditions[] = 'created_at >= ?';
+            $params[] = $since;
+        }
+        $where = $conditions === [] ? '' : 'WHERE ' . implode(' AND ', $conditions);
         $count = $this->pdo->prepare("SELECT COUNT(*) FROM order_requests {$where}");
         $count->execute($params);
         $total = (int) $count->fetchColumn();

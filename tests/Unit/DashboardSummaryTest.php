@@ -50,6 +50,28 @@ final class DashboardSummaryTest extends TestCase
         self::assertSame('0.00', $s['confirmed_amount']);
     }
 
+    public function testPaginateSearchesNumberCustomerAndPeriod(): void
+    {
+        $pdo = TestDb::create();
+        $repo = new OrderRequestRepository($pdo);
+        $a = $repo->insert(['customer_name' => 'Anna Bianchi', 'company' => 'Kicks_100% SRL', 'email' => 'anna@kicks.it'] + self::order('10.00'));
+        $b = $repo->insert(self::order('20.00'));
+        $repo->markConfirmed($b, 'PF-2026-0042');
+        $pdo->exec("UPDATE order_requests SET created_at = '2000-01-10 09:00:00' WHERE id = {$a}");
+
+        $ids = static fn (array $r): array => array_map(static fn (array $o): int => (int) $o['id'], $r['items']);
+
+        self::assertSame([$a], $ids($repo->paginate(1, 20, null, 'bianchi')));
+        self::assertSame([$a], $ids($repo->paginate(1, 20, null, 'KICKS')));
+        self::assertSame([$a], $ids($repo->paginate(1, 20, null, '_100%')));
+        self::assertSame([], $ids($repo->paginate(1, 20, null, 'x_100')));
+        self::assertSame([$b], $ids($repo->paginate(1, 20, null, 'pf-2026-0042')));
+        self::assertSame([$b], $ids($repo->paginate(1, 20, null, '#' . $b)));
+        self::assertSame([$b], $ids($repo->paginate(1, 20, null, null, date('Y-m-01 00:00:00'))));
+        self::assertSame([$b], $ids($repo->paginate(1, 20, 'confirmed', 'rossi')));
+        self::assertSame(0, $repo->paginate(1, 20, 'pending', 'rossi')['total']);
+    }
+
     /** @return array<string, mixed> */
     private static function order(string $amount): array
     {

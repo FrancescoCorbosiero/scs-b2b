@@ -6,20 +6,41 @@
 {% block content %}
     {{ ui.page_header(t('admin.orders'), {count: total}) }}
 
+    {# parametri da conservare tra stato, ricerca, periodo e pagine #}
+    {% set keep = {q: search, periodo: period}|filter(v => v) %}
+    {% set qs = keep|url_encode %}
+
     {# filtro per stato del ciclo ordine #}
-    <nav class="mb-4 flex flex-wrap gap-2">
-        <a href="/admin/richieste" class="ui-chip" {% if status_filter is null %}aria-current="page"{% endif %}>
+    <nav class="mb-3 flex flex-wrap gap-2">
+        <a href="/admin/richieste{{ qs ? '?' ~ qs }}" class="ui-chip" {% if status_filter is null %}aria-current="page"{% endif %}>
             {{ t('admin.filter_all') }}
         </a>
         {% for st in ['pending', 'confirmed', 'cancelled'] %}
-            <a href="/admin/richieste?stato={{ st }}" class="ui-chip" {% if status_filter == st %}aria-current="page"{% endif %}>
+            <a href="/admin/richieste?{{ ({stato: st}|merge(keep))|url_encode }}" class="ui-chip" {% if status_filter == st %}aria-current="page"{% endif %}>
                 {{ t('order_status.' ~ st) }}
                 <span class="text-xs font-normal opacity-70">({{ orders_by_status[st] ?? 0 }})</span>
             </a>
         {% endfor %}
     </nav>
 
-    {% include 'admin/_orders_table.twig' with { orders: orders } %}
+    {# ricerca e periodo (GET: il link si può salvare e condividere) #}
+    <form method="get" action="/admin/richieste" class="mb-4 flex flex-wrap items-center gap-2" role="search">
+        {% if status_filter %}<input type="hidden" name="stato" value="{{ status_filter }}">{% endif %}
+        <input type="search" name="q" value="{{ search }}" maxlength="100"
+               placeholder="{{ t('admin.orders_search_placeholder') }}" aria-label="{{ t('admin.orders_search') }}"
+               class="ui-input min-w-0 grow sm:max-w-sm">
+        <select name="periodo" aria-label="{{ t('admin.orders_period') }}" class="ui-input" data-autosubmit>
+            {% for p in ['', '7', '30', 'mese', 'anno'] %}
+                <option value="{{ p }}" {{ period == p ? 'selected' }}>{{ t('admin.orders_period_' ~ (p ?: 'all')) }}</option>
+            {% endfor %}
+        </select>
+        {{ ui.button(t('admin.orders_search'), {type: 'submit', variant: 'primary'}) }}
+        {% if search or period %}
+            <a href="/admin/richieste{{ status_filter ? '?stato=' ~ status_filter }}" class="text-sm font-semibold text-muted underline hover:text-ink">{{ t('admin.orders_filters_reset') }}</a>
+        {% endif %}
+    </form>
 
-    {{ ui.pagination(page, total_pages, '/admin/richieste' ~ (status_filter ? '?stato=' ~ status_filter : '')) }}
+    {% include 'admin/_orders_table.twig' with { orders: orders, empty_message: (search or period) ? t('admin.orders_none_filtered') : null } %}
+
+    {{ ui.pagination(page, total_pages, '/admin/richieste?' ~ ((status_filter ? {stato: status_filter} : {})|merge(keep))|url_encode) }}
 {% endblock %}

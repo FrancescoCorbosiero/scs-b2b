@@ -15,13 +15,13 @@
                     <span class="whitespace-nowrap">{{ order.created_at|when }}</span>
                     <span class="whitespace-nowrap">· {{ order.country_code ?? 'IT' }}</span>
                     <span class="whitespace-nowrap">· {{ order.total_items }} {{ t('admin.items')|lower }}</span>
-                    {% if not order.email_admin_sent or not order.email_customer_sent %}<span class="whitespace-nowrap text-red-600">· {{ t('admin.emails') }} {{ t('admin.email_failed') }}</span>{% endif %}
+                    {% if not order.email_admin_sent or not order.email_customer_sent %}<span class="whitespace-nowrap font-semibold text-danger">· {{ t('admin.email_failed_short') }}</span>{% endif %}
                     <svg class="ml-auto w-4 h-4 shrink-0 text-neutral-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
                 </p>
             </a>
         </li>
     {% else %}
-        <li>{{ ui.empty(t('admin.orders_none')) }}</li>
+        <li>{{ ui.empty(empty_message ?? t('admin.orders_none')) }}</li>
     {% endfor %}
 </ul>
 <div class="hidden sm:block ui-card overflow-x-auto">
@@ -33,11 +33,10 @@
                 <th>{{ t('admin.date') }}</th>
                 <th>{{ t('admin.customer') }}</th>
                 <th>{{ t('admin.country') }}</th>
-                <th>{{ t('admin.receipt') }}</th>
                 <th class="text-right">{{ t('admin.items') }}</th>
                 <th class="text-right">{{ t('admin.total_net') }}</th>
                 <th>{{ t('admin.emails') }}</th>
-                <th class="text-right">{{ t('admin.detail') }}</th>
+                <th><span class="sr-only">{{ t('admin.detail') }}</span></th>
             </tr>
         </thead>
         <tbody>
@@ -49,37 +48,42 @@
                         <a href="/admin/richieste/{{ order.id }}"
                            class="font-semibold underline decoration-neutral-300 group-hover:decoration-neutral-900 focus:outline-none focus:ring-2 focus:ring-amber-500 rounded"
                            aria-label="{{ t('admin.detail_of', {id: order.id})|e('html_attr') }}">#{{ order.id }}</a>
+                        {% if order.receipt_number %}<span class="mt-0.5 block whitespace-nowrap font-mono text-[11px] text-muted" title="{{ t('admin.receipt') }}">{{ order.receipt_number }}</span>{% endif %}
                     </td>
                     <td>
                         {{ ui.order_status(order.status ?? 'pending') }}
                     </td>
-                    <td class="whitespace-nowrap">{{ order.created_at|when }}</td>
-                    <td>
-                        {{ order.customer_name }}{% if order.company %} <span class="text-neutral-400">({{ order.company }})</span>{% endif %}
+                    <td class="whitespace-nowrap">{{ order.created_at|date('d/m/Y') }}<span class="block text-xs text-muted">{{ order.created_at|date('H:i') }}</span></td>
+                    <td class="min-w-[10rem]">
+                        <span class="block">{{ order.customer_name }}</span>
+                        {% if order.company %}<span class="block text-xs text-muted">{{ order.company }}</span>{% endif %}
                     </td>
                     <td class="font-semibold text-xs whitespace-nowrap">
                         {{ order.country_code ?? 'IT' }}
                         {% if order.vat_scheme is defined and order.vat_scheme %}
-                            <span class="text-neutral-400 font-normal">· {{ t('vat.scheme_short.' ~ order.vat_scheme) }}</span>
+                            <span class="block text-muted font-normal">{{ t('vat.scheme_short.' ~ order.vat_scheme) }}</span>
                         {% endif %}
                     </td>
-                    <td class="font-mono text-xs whitespace-nowrap">{{ order.receipt_number ?? '—' }}</td>
                     <td class="text-right">{{ order.total_items }}</td>
                     <td class="text-right whitespace-nowrap"><span class="scs-cond text-base">{{ order.total_amount|eur }}</span></td>
                     <td class="text-xs whitespace-nowrap">
-                        <span class="{{ order.email_admin_sent ? 'text-emerald-600' : 'text-red-600' }}">{{ t('admin.email_admin') }}: {{ order.email_admin_sent ? t('admin.email_sent') : t('admin.email_failed') }}</span><br>
-                        <span class="{{ order.email_customer_sent ? 'text-emerald-600' : 'text-red-600' }}">{{ t('admin.email_customer') }}: {{ order.email_customer_sent ? t('admin.email_sent') : t('admin.email_failed') }}</span>
+                        {# stato email solo se qualcosa non è partito #}
+                        {% if not order.email_admin_sent or not order.email_customer_sent %}
+                            <span class="font-semibold text-danger" title="{{ t('admin.email_admin') }}: {{ order.email_admin_sent ? t('admin.email_sent') : t('admin.email_failed') }} · {{ t('admin.email_customer') }}: {{ order.email_customer_sent ? t('admin.email_sent') : t('admin.email_failed') }}">
+                                {{ t('admin.email_failed_short') }}
+                                <span class="block font-normal">{{ [not order.email_admin_sent ? t('admin.email_admin')|lower, not order.email_customer_sent ? t('admin.email_customer')|lower]|filter(v => v)|join(', ') }}</span>
+                            </span>
+                        {% endif %}
                     </td>
                     {# affordance: "Apri ›" sempre visibile, evidenziato all'hover #}
-                    <td class="text-right whitespace-nowrap">
-                        <span class="inline-flex items-center gap-1 text-xs font-semibold text-neutral-400 group-hover:text-neutral-900">
-                            {{ t('admin.open') }}
+                    <td class="w-8 text-right">
+                        <span class="inline-flex items-center text-neutral-400 group-hover:text-neutral-900">
                             <svg class="w-4 h-4 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
                         </span>
                     </td>
                 </tr>
             {% else %}
-                <tr><td colspan="10" class="py-10 text-center text-muted">{{ t('admin.orders_none') }}</td></tr>
+                <tr><td colspan="9" class="py-10 text-center text-muted">{{ empty_message ?? t('admin.orders_none') }}</td></tr>
             {% endfor %}
         </tbody>
     </table>
