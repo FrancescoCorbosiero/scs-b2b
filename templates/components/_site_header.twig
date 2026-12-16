@@ -1,0 +1,144 @@
+{# Header unico del sito: stesso guscio per area pubblica e riservata.
+   Cambiano solo le voci: chi ha accesso vede carrello, account e il paese
+   (decide il VAT della richiesta d'ordine), chi non ce l'ha vede Accedi e
+   Richiedi accesso. Nessun dato riservato quando member è falso. #}
+{% set member = is_catalog_authed %}
+{% set current_country = null %}
+{% for c in countries %}{% if c.code == country %}{% set current_country = c %}{% endif %}{% endfor %}
+{% set nav_items = member ? [
+    {href: '/catalogo', label: t('nav.catalog'), on: current_path == '/catalogo', dot: true},
+    {href: '/carrello', label: t('nav.cart'), on: current_path starts with '/carrello' or current_path starts with '/richiesta-ordine', cart: true},
+    {href: '/come-ordinare', label: t('nav.how_to_order'), on: current_path == '/come-ordinare'},
+    {href: '/contatti', label: t('nav.contacts'), on: current_path == '/contatti'},
+] : [
+    {href: '/vetrina', label: t('nav.catalog'), on: current_path == '/vetrina', dot: true},
+    {href: '/come-ordinare', label: t('nav.how_to_order'), on: current_path == '/come-ordinare'},
+    {href: '/spedizioni', label: t('nav.shipping'), on: current_path == '/spedizioni'},
+] %}
+
+<header class="sticky top-0 z-40 bg-ink/95 shadow-[0_1px_0_rgba(255,255,255,0.08)] text-white backdrop-blur-xl" x-data="{ open: false }">
+    <div class="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 sm:h-[3.75rem] sm:gap-3">
+        <a href="{{ member ? '/catalogo' : '/' }}" class="shrink-0">
+            <img src="/logo.png" alt="{{ company_name }}" class="h-8 w-auto sm:h-9">
+        </a>
+
+        <nav class="ml-3 hidden items-center gap-1 text-sm lg:flex">
+            {% for it in nav_items %}
+                <a href="{{ it.href }}" {% if it.on %}aria-current="page"{% endif %}
+                   class="inline-flex items-center gap-2 rounded-full px-3.5 py-2 transition-colors hover:bg-white/10 hover:text-white {{ it.on ? 'bg-white/10 font-semibold text-white' : 'font-medium text-neutral-300' }}">
+                    {% if it.dot ?? false %}<span class="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true"></span>{% endif %}
+                    {{ it.label }}
+                    {% if it.cart ?? false %}
+                        <span data-cart-badge class="inline-flex h-5 min-w-[1.35rem] items-center justify-center rounded-full bg-accent px-1 text-xs font-bold text-ink {{ cart_count == 0 ? 'hidden' }}">{{ cart_count }}</span>
+                    {% endif %}
+                </a>
+            {% endfor %}
+        </nav>
+
+        <div class="ml-auto flex items-center gap-2">
+            {% if member %}
+                {# paese di residenza: sempre in vista, decide il VAT della richiesta #}
+                <form method="post" action="/paese" class="hidden sm:block">
+                    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                    <input type="hidden" name="redirect" value="{{ current_uri }}">
+                    <label for="country-select" title="{{ t('nav.country_hint') }}"
+                           class="flex items-center rounded-full border border-white/15 bg-white/5 focus-within:border-accent focus-within:ring-1 focus-within:ring-accent">
+                        <span class="hidden border-r border-white/15 py-2 pl-3 pr-2 text-[10px] xl:inline font-bold uppercase tracking-wider text-neutral-400">{{ t('nav.country_short') }}</span>
+                        <select id="country-select" name="country" data-autosubmit
+                                class="max-w-[10.5rem] border-0 bg-transparent py-1.5 pl-3 pr-8 xl:pl-2 text-sm text-white focus:ring-0">
+                            {% for c in countries %}
+                                <option value="{{ c.code }}" {{ country == c.code ? 'selected' }}>{{ c.flag }} {{ c.code }} — {{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                </form>
+                <button type="button" class="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2.5 py-1.5 text-sm font-semibold sm:hidden"
+                        @click="open = true" title="{{ t('nav.country_hint') }}" aria-label="{{ t('nav.country_label') }}: {{ country }}">
+                    {% if current_country %}{{ current_country.flag }} {{ current_country.code }}{% else %}{{ country }}{% endif %}
+                </button>
+            {% endif %}
+
+            <form method="post" action="/lingua" class="hidden sm:block">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <input type="hidden" name="redirect" value="{{ current_uri }}">
+                <label for="locale-select" class="sr-only">{{ t('nav.language_label') }}</label>
+                <select id="locale-select" name="locale" data-autosubmit
+                        class="rounded-full border-white/15 bg-white/5 py-1.5 pl-3 pr-8 text-sm text-white focus:border-accent focus:ring-accent">
+                    {% for l in locales %}
+                        <option value="{{ l }}" {{ locale == l ? 'selected' }}>{{ t('lang.flag_' ~ l) }} {{ t('lang.' ~ l) }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+
+            {% if member %}
+                <a href="/account" title="{{ t('nav.account') }}{{ current_user ? ' · ' ~ current_user.name }}"
+                   class="hidden items-center gap-2 rounded-full px-3 py-2 text-sm font-medium transition-colors hover:bg-white/10 lg:inline-flex {{ current_path starts with '/account' ? 'bg-white/10 text-white' : 'text-neutral-300' }}">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/></svg>
+                    <span class="hidden max-w-[7rem] truncate xl:inline">{{ current_user ? current_user.name|split(' ')|first : t('nav.account') }}</span>
+                </a>
+                <form method="post" action="/logout" class="hidden lg:block">
+                    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                    <button type="submit" class="rounded-full border border-white/15 px-3.5 py-1.5 text-sm font-semibold text-neutral-200 transition-colors hover:bg-white/10 hover:text-white">{{ t('nav.logout') }}</button>
+                </form>
+                {# carrello sempre a portata di pollice su telefono #}
+                <a href="/carrello" class="relative rounded-full p-2 hover:bg-white/10 lg:hidden" aria-label="{{ t('nav.cart') }}">
+                    <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 00-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 00-16.536-1.84M7.5 14.25L5.106 5.272M6 20.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm12.75 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0z"/></svg>
+                    <span data-cart-badge class="absolute -right-0.5 -top-0.5 inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-accent px-1 text-[11px] font-bold text-ink {{ cart_count == 0 ? 'hidden' }}">{{ cart_count }}</span>
+                </a>
+            {% else %}
+                <a href="/login" class="hidden rounded-full px-4 py-2 text-sm font-semibold text-neutral-200 transition-colors hover:bg-white/10 hover:text-white sm:block">{{ t('nav.login') }}</a>
+                <a href="/richiedi-accesso" class="whitespace-nowrap rounded-full bg-accent px-3 py-2 text-[13px] font-bold text-ink transition-colors hover:bg-amber-300 min-[360px]:px-4 min-[360px]:text-sm">{{ t('nav.request_access') }}</a>
+            {% endif %}
+
+            <button type="button" class="rounded-full p-2 hover:bg-white/10 lg:hidden" @click="open = !open" :aria-expanded="open" aria-controls="site-nav-m" aria-label="Menu">
+                <svg x-show="!open" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg>
+                <svg x-show="open" x-cloak class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <nav id="site-nav-m" class="space-y-1 border-t border-white/10 px-4 py-3 text-sm lg:hidden" x-show="open" x-cloak x-transition.opacity>
+        {% for it in nav_items %}
+            <a href="{{ it.href }}" {% if it.on %}aria-current="page"{% endif %}
+               class="flex items-center gap-2 rounded-xl px-3 py-2.5 hover:bg-white/10 {{ it.on ? 'bg-white/10 font-bold text-white' : 'text-neutral-200' }}">
+                {% if it.dot ?? false %}<span class="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true"></span>{% endif %}
+                {{ it.label }}{% if it.cart ?? false %} ({{ cart_count }}){% endif %}
+            </a>
+        {% endfor %}
+        {% if member %}
+            <a href="/account" class="block rounded-xl px-3 py-2.5 hover:bg-white/10 {{ current_path starts with '/account' ? 'bg-white/10 font-bold text-white' : 'text-neutral-200' }}">
+                {{ t('nav.account') }}{% if current_user %} · {{ current_user.name }}{% endif %}
+            </a>
+            <form method="post" action="/paese" class="px-3 py-2">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <input type="hidden" name="redirect" value="{{ current_uri }}">
+                <label for="country-select-m" class="mb-1 block text-xs text-neutral-400">{{ t('nav.country_label') }} — {{ t('nav.country_hint') }}</label>
+                <select id="country-select-m" name="country" data-autosubmit
+                        class="w-full rounded-xl border-white/15 bg-white/5 py-2 pl-3 pr-8 text-sm text-white focus:border-accent focus:ring-accent">
+                    {% for c in countries %}
+                        <option value="{{ c.code }}" {{ country == c.code ? 'selected' }}>{{ c.flag }} {{ c.code }} — {{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+        {% else %}
+            <a href="/login" class="block rounded-xl px-3 py-2.5 font-semibold text-neutral-200 hover:bg-white/10">{{ t('nav.login') }}</a>
+        {% endif %}
+        <form method="post" action="/lingua" class="px-3 py-2 sm:hidden">
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+            <input type="hidden" name="redirect" value="{{ current_uri }}">
+            <label for="locale-select-m" class="mb-1 block text-xs text-neutral-400">{{ t('nav.language_label') }}</label>
+            <select id="locale-select-m" name="locale" data-autosubmit
+                    class="w-full rounded-xl border-white/15 bg-white/5 py-2 pl-3 pr-8 text-sm text-white focus:border-accent focus:ring-accent">
+                {% for l in locales %}
+                    <option value="{{ l }}" {{ locale == l ? 'selected' }}>{{ t('lang.flag_' ~ l) }} {{ t('lang.' ~ l) }}</option>
+                {% endfor %}
+            </select>
+        </form>
+        {% if member %}
+            <form method="post" action="/logout">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <button type="submit" class="w-full rounded-xl px-3 py-2.5 text-left text-neutral-200 hover:bg-white/10">{{ t('nav.logout') }}</button>
+            </form>
+        {% endif %}
+    </nav>
+</header>
