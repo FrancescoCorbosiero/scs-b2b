@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Service;
 
-use App\Repository\ApiClientRepository;
 use App\Repository\SyncLogRepository;
 use App\Support\Config;
 
@@ -16,15 +15,16 @@ use App\Support\Config;
  * - Feed: rosso se l'ultimo download riuscito è più vecchio di due giri del
  *   cron (+15 min) o se non ce n'è mai stato uno; giallo se l'ultimo giro è
  *   fallito ma il listino non è ancora vecchio.
- * - Sito collegato: rosso se non legge il listino da più di
- *   CATALOG_API_STALE_MINUTES (default 30) o se l'ultima chiamata dopo una
- *   lettura riuscita è stata rifiutata per token sbagliato.
+ * - Siti collegati: uno stato per sito (LinkedSiteService::health), rosso se
+ *   non legge il listino da più dei suoi minuti di tolleranza (default
+ *   CATALOG_API_STALE_MINUTES = 30) o se dopo l'ultima lettura riuscita usa
+ *   un token non più valido. I siti sospesi non contano.
  */
 final class SyncHealth
 {
     public function __construct(
         private readonly SyncLogRepository $syncLogs,
-        private readonly ApiClientRepository $clients,
+        private readonly LinkedSiteService $linkedSites,
         private readonly Config $config,
     ) {
     }
@@ -74,47 +74,29 @@ final class SyncHealth
         ];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * Stato complessivo dei siti collegati: il peggiore tra i siti attivi;
+     * off se non ce n'è nessuno (API spenta).
+     *
+     * @return array{state: string, sites: list<array<string, mixed>>, active: int}
+     */
     private function api(int $now): array
     {
-        if ($this->config->str('CATALOG_API_TOKEN') === '') {
-            return ['state' => 'off'];
-        }
-        $staleMinutes = max(5, $this->config->int('CATALOG_API_STALE_MINUTES', 30));
-        $client = $this->clients->find(ApiClientRepository::CATALOG);
-        $okAt = self::time($client['last_ok_at'] ?? null);
-        $deniedAt = self::time($client['last_unauthorized_at'] ?? null);
-
-        $state = 'ok';
-        $reason = null;
-        if ($okAt === null) {
-            $state = 'warn';
-            $reason = 'never';
-        } elseif ($deniedAt !== null && $deniedAt > $okAt && $now - $deniedAt < $staleMinutes * 60) {
-            // chiamate rifiutate DOPO l'ultima riuscita: token cambiato da una sola parte
-            $state = 'error';
-            $reason = 'unauthorized';
-        } elseif ($now - $okAt > $staleMinutes * 60) {
-            $state = 'error';
-            $reason = 'stale';
+        $sites = $this->linkedSites->healthAll($now);
+        $rank = ['off' => 0, 'ok' => 1, 'warn' => 2, 'error' => 3];
+        $state = 'off';
+        $active = 0;
+        foreach ($sites as $site) {
+            if ($site['state'] === 'off') {
+                continue;
+            }
+            $active++;
+            if ($rank[$site['state']] > $rank[$state]) {
+                $state = $site['state'];
+            }
         }
 
-        $ok = (int) ($client['ok_requests'] ?? 0);
-        $full = (int) ($client['full_responses'] ?? 0);
-
-        return [
-            'state' => $state,
-            'reason' => $reason,
-            'stale_minutes' => $staleMinutes,
-            'last_ok_at' => $client['last_ok_at'] ?? null,
-            'age_minutes' => $okAt !== null ? intdiv(max(0, $now - $okAt), 60) : null,
-            'last_status' => isset($client['last_status']) ? (int) $client['last_status'] : null,
-            'last_unauthorized_at' => $client['last_unauthorized_at'] ?? null,
-            'user_agent' => $client['last_user_agent'] ?? null,
-            'ok_requests' => $ok,
-            // quota di 304: se resta ~0 il sito riscarica tutto ogni volta (ETag che non combacia)
-            'unchanged_percent' => $ok > 0 ? (int) round(100 * ($ok - $full) / $ok) : null,
-        ];
+        return ['state' => $state, 'sites' => $sites, 'active' => $active];
     }
 
     private static function time(mixed $value): ?int

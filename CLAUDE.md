@@ -24,8 +24,10 @@ del catalogo ("Disponibili in sede") e non vengono mai ordinati al fornitore.
 Da `/admin/proforma` l'admin crea anche **pro-forma manuali** (stessa serie PF
 delle ricevute degli ordini), le scarica in PDF e le invia al cliente.
 Il listino netto esce anche verso i **siti collegati** dall'API catalogo
-`/api/v1/catalogo` (token Bearer, solo prodotti del feed, docs/10): oggi la usa
-il catalogo vetrina di ignaziodalto.alpacode.it, che ci aggiunge il proprio margine.
+`/api/v1/catalogo` (un token Bearer per sito, solo prodotti del feed, docs/10):
+oggi la usa il catalogo vetrina di ignaziodalto.alpacode.it, che ci aggiunge il
+proprio margine. I siti e i loro token (crea, ruota, sospendi, avvisi email) si
+gestiscono da `/admin/integrazioni`.
 Sito secondario del principale https://shoesclothingstore.com/ (WordPress, non toccarlo).
 
 ## Come usare questa documentazione
@@ -43,7 +45,7 @@ Leggi i file in `docs/` in ordine numerico PRIMA di scrivere codice:
 | `docs/07-security.md` | Auth, sessioni, hardening |
 | `docs/08-roadmap.md` | Milestone di sviluppo + domande aperte |
 | `docs/09-order-dropship.md` | Ordini GoldenSneakers con l'API ordini: crea, elenco, dettaglio (simulazione di default) |
-| `docs/10-catalog-api.md` | API catalogo `/api/v1/catalogo` (token Bearer) per i siti collegati, es. ignaziodalto.alpacode.it |
+| `docs/10-catalog-api.md` | API catalogo `/api/v1/catalogo` (un token per sito, `/admin/integrazioni`) per i siti collegati, es. ignaziodalto.alpacode.it |
 
 Fixture reale del feed: `fixtures/goldensneakers-sample.json`.
 Variabili d'ambiente: `.env.example` (documentato riga per riga).

@@ -167,6 +167,33 @@ final class TestDb
             last_user_agent TEXT NULL
         )');
 
+        $pdo->exec('CREATE TABLE linked_sites (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            url TEXT NULL,
+            token_hash TEXT NOT NULL UNIQUE,
+            token_hint TEXT NOT NULL,
+            previous_token_hash TEXT NULL,
+            previous_valid_until TEXT NULL,
+            status TEXT NOT NULL DEFAULT \'active\',
+            from_env INTEGER NOT NULL DEFAULT 0,
+            stale_minutes INTEGER NULL,
+            alerts_enabled INTEGER NOT NULL DEFAULT 1,
+            alert_email TEXT NULL,
+            alert_state TEXT NOT NULL DEFAULT \'ok\',
+            alert_sent_at TEXT NULL,
+            last_request_at TEXT NULL,
+            last_status INTEGER NULL,
+            last_ok_at TEXT NULL,
+            last_unauthorized_at TEXT NULL,
+            ok_requests INTEGER NOT NULL DEFAULT 0,
+            full_responses INTEGER NOT NULL DEFAULT 0,
+            last_user_agent TEXT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            rotated_at TEXT NULL
+        )');
+
         $pdo->exec('CREATE TABLE login_attempts (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             ip_address TEXT NOT NULL,

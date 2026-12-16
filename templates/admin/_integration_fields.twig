@@ -1,0 +1,31 @@
+{# Campi del sito collegato (nuovo / modifica). Variabili: prefix (id univoci), values #}
+<div class="space-y-3 text-sm">
+    <div>
+        <label for="{{ prefix }}-name" class="mb-1 block font-medium">{{ t('integ.f_name') }} <span class="text-danger">*</span></label>
+        <input id="{{ prefix }}-name" name="name" required maxlength="100" value="{{ values.name ?? '' }}"
+               placeholder="es. negozio-partner.it" class="ui-input w-full">
+    </div>
+    <div>
+        <label for="{{ prefix }}-url" class="mb-1 block font-medium">{{ t('integ.f_url') }}</label>
+        <input id="{{ prefix }}-url" name="url" type="text" inputmode="url" maxlength="255" value="{{ values.url ?? '' }}"
+               placeholder="https://…" class="ui-input w-full">
+    </div>
+    <div class="grid grid-cols-2 gap-3">
+        <div>
+            <label for="{{ prefix }}-stale" class="mb-1 block font-medium">{{ t('integ.f_stale') }}</label>
+            <input id="{{ prefix }}-stale" name="stale_minutes" type="number" min="5" max="1440" step="1" inputmode="numeric"
+                   value="{{ values.stale_minutes ?? '' }}" placeholder="{{ default_stale }}" class="ui-input w-full">
+        </div>
+        <div>
+            <label for="{{ prefix }}-email" class="mb-1 block font-medium">{{ t('integ.f_email') }}</label>
+            <input id="{{ prefix }}-email" name="alert_email" type="email" maxlength="255" value="{{ values.alert_email ?? '' }}"
+                   placeholder="{{ t('integ.f_email_ph') }}" class="ui-input w-full">
+        </div>
+    </div>
+    <p class="text-xs text-muted">{{ t('integ.f_stale_hint', {minutes: default_stale}) }}</p>
+    <label class="flex items-center gap-2">
+        <input type="checkbox" name="alerts_enabled" value="1" {{ (values.alerts_enabled ?? 0) ? 'checked' }}
+               class="rounded border-neutral-300 text-ink focus:ring-accent">
+        {{ t('integ.f_alerts') }}
+    </label>
+</div>

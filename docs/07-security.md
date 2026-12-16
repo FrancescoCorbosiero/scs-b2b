@@ -47,8 +47,10 @@
   di robots.txt), `noindex, nofollow` per tutto il resto. Fino a novembre 2026
   lo mandava nginx con `noindex` su OGNI risposta, home compresa: le pagine
   pubbliche erano di fatto escluse dai motori nonostante il meta `index`.
-- API catalogo (docs/10): token Bearer `CATALOG_API_TOKEN`, confronto in tempo
-  costante, nessuna sessione; API spenta se il token è vuoto.
+- API catalogo (docs/10): un token Bearer per sito collegato, salvato solo
+  come hash SHA-256 (lookup sull'hash, il token in chiaro si mostra una volta),
+  rotazione con sovrapposizione e sospensione da `/admin/integrazioni`;
+  nessuna sessione; API spenta (404) senza siti attivi.
 - Meta robots noindex nel layout come cintura+bretelle.
 
 ## IP reale del client dietro Caddy (critico per il rate limiting)

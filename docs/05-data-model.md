@@ -88,10 +88,23 @@ Schema indicativo: rifinire in fase di implementazione mantenendo nomi e semanti
 - `rows_read`, `products_created`, `products_updated`, `products_deactivated` INT
 - `message` TEXT NULL (errori)
 
-## `api_clients` (siti collegati all'API catalogo — docs/10)
+## `linked_sites` (siti collegati all'API catalogo — docs/10, migrazione 0019)
+- `id` PK, `name`, `url` NULL, `status` ENUM('active','suspended'), `from_env`
+  (nato da `CATALOG_API_TOKEN` del .env)
+- Token: `token_hash` CHAR(64) UNIQUE (SHA-256, mai il token in chiaro),
+  `token_hint` (ultime 4 cifre), `previous_token_hash` + `previous_valid_until`
+  (finestra di sovrapposizione dopo una rotazione), `rotated_at`
+- Avvisi: `stale_minutes` NULL (= `CATALOG_API_STALE_MINUTES`), `alerts_enabled`,
+  `alert_email` NULL, `alert_state` ENUM('ok','error') ultimo stato notificato,
+  `alert_sent_at`
+- Letture: `last_request_at`, `last_status`, `last_ok_at`, `last_unauthorized_at`,
+  `ok_requests`, `full_responses` (200, il resto 304), `last_user_agent`
+
+## `api_clients` (chiamate all'API catalogo con token sconosciuto — docs/10)
 - `name` PK (`catalog`), `last_request_at`, `last_status`, `last_ok_at`,
-  `last_unauthorized_at`, `ok_requests`, `full_responses` (200, il resto 304),
-  `last_user_agent`. Una riga per client aggiornata a ogni chiamata.
+  `last_unauthorized_at`, `ok_requests`, `full_responses`, `last_user_agent`.
+  Fino alla migrazione 0019 era il registro dell'unico token; ora conta solo i
+  401 di token che non appartengono a nessun sito.
 
 ## `login_attempts` (rate limiting)
 - `id`, `ip_address`, `scope` ENUM('catalog','admin'), `attempted_at`, `success` TINYINT

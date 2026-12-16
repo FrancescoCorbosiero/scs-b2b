@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Repository\ApiClientRepository;
+use App\Repository\LinkedSiteRepository;
 use App\Repository\ProductRepository;
 use App\Repository\SyncLogRepository;
-use App\Support\Config;
+use App\Service\LinkedSiteService;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Log\LoggerInterface;
@@ -20,14 +21,17 @@ use Psr\Log\LoggerInterface;
  * - Solo prodotti del feed, con il prezzo NETTO DI LISTINO già calcolato
  *   con le regole margine: offer_price non esce mai (Regola d'oro n.1).
  * - Il listino è riservato (Regola d'oro n.2): l'endpoint risponde solo a
- *   chi presenta CATALOG_API_TOKEN (`Authorization: Bearer …`). Senza token
- *   configurato l'API è spenta (404), come se non esistesse.
+ *   chi presenta il token di un sito collegato attivo (`Authorization:
+ *   Bearer …`), creato da /admin/integrazioni; CATALOG_API_TOKEN del .env
+ *   diventa da solo il primo sito (LinkedSiteService). Senza siti attivi
+ *   l'API è spenta (404), come se non esistesse.
  * - ETag sul contenuto: chi ripete la richiesta con If-None-Match riceve un
  *   304 vuoto finché il listino non cambia (sync o modifica dei margini).
  *   Confronto debole (RFC 9110): nginx comprime il JSON e trasforma l'ETag in
  *   W/"…", che il client ci rimanda così; prima non combaciava mai.
- * - Ogni chiamata si registra (ApiClientRepository): la dashboard admin
- *   mostra quando il sito collegato ha letto il listino l'ultima volta.
+ * - Ogni chiamata si registra sul sito che l'ha fatta (token sconosciuti in
+ *   ApiClientRepository): la dashboard admin mostra quando ogni sito ha letto
+ *   il listino l'ultima volta.
  */
 final class CatalogApiController
 {
@@ -36,7 +40,8 @@ final class CatalogApiController
     public function __construct(
         private readonly ProductRepository $products,
         private readonly SyncLogRepository $syncLogs,
-        private readonly Config $config,
+        private readonly LinkedSiteService $linkedSites,
+        private readonly LinkedSiteRepository $sites,
         private readonly ApiClientRepository $clients,
         private readonly LoggerInterface $logger,
     ) {
@@ -44,16 +49,20 @@ final class CatalogApiController
 
     public function catalog(Request $request, Response $response): Response
     {
-        $token = $this->config->str('CATALOG_API_TOKEN');
-        if ($token === '') {
-            return self::error($response, 404, 'not_found');
-        }
-        if (!hash_equals($token, self::bearer($request))) {
-            $this->recordHit(401, $request);
+        $this->linkedSites->importEnvToken();
+        $auth = $this->linkedSites->authenticate(self::bearer($request));
+        if ($auth === null || !$auth['ok']) {
+            if ($auth === null && !$this->linkedSites->apiEnabled()) {
+                return self::error($response, 404, 'not_found');
+            }
+            // token di un sito ma non valido (sospeso / vecchio scaduto): si
+            // registra sul sito, così l'admin vede chi usa ancora il token vecchio
+            $this->recordHit(401, $request, $auth !== null ? (int) $auth['site']['id'] : null);
 
             return self::error($response, 401, 'unauthorized')
                 ->withHeader('WWW-Authenticate', 'Bearer realm="catalog"');
         }
+        $siteId = (int) $auth['site']['id'];
 
         $products = $this->products->feedCatalogForApi();
         // solo i download del feed: un reprice non rende il listino più fresco
@@ -67,11 +76,11 @@ final class CatalogApiController
             ->withHeader('X-Robots-Tag', 'noindex, nofollow');
 
         if (self::matches($etag, $request->getHeaderLine('If-None-Match'))) {
-            $this->recordHit(304, $request);
+            $this->recordHit(304, $request, $siteId);
 
             return $response->withStatus(304);
         }
-        $this->recordHit(200, $request);
+        $this->recordHit(200, $request, $siteId);
 
         $payload = [
             'version' => self::VERSION,
@@ -107,14 +116,15 @@ final class CatalogApiController
     }
 
     /** Il registro non deve mai rompere l'API: un errore si logga e basta. */
-    private function recordHit(int $status, Request $request): void
+    private function recordHit(int $status, Request $request, ?int $siteId): void
     {
+        $userAgent = mb_substr($request->getHeaderLine('User-Agent'), 0, 255);
         try {
-            $this->clients->record(
-                ApiClientRepository::CATALOG,
-                $status,
-                mb_substr($request->getHeaderLine('User-Agent'), 0, 255),
-            );
+            if ($siteId !== null) {
+                $this->sites->recordHit($siteId, $status, $userAgent);
+            } else {
+                $this->clients->record(ApiClientRepository::CATALOG, $status, $userAgent);
+            }
         } catch (\Throwable $e) {
             $this->logger->warning('API catalogo: registro chiamata fallito', ['error' => $e->getMessage()]);
         }

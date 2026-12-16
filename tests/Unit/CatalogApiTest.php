@@ -7,8 +7,11 @@ namespace App\Tests\Unit;
 use App\Controller\CatalogApiController;
 use App\Middleware\RobotsMiddleware;
 use App\Repository\ApiClientRepository;
+use App\Repository\LinkedSiteRepository;
+use App\Repository\SettingsRepository;
 use App\Repository\ProductRepository;
 use App\Repository\SyncLogRepository;
+use App\Service\LinkedSiteService;
 use App\Support\Config;
 use App\Tests\Support\TestDb;
 use PDO;
@@ -51,7 +54,8 @@ final class CatalogApiTest extends TestCase
         $controller = new CatalogApiController(
             new ProductRepository($this->pdo),
             new SyncLogRepository($this->pdo),
-            new Config(['CATALOG_API_TOKEN' => $configuredToken]),
+            $this->linkedSites($configuredToken),
+            new LinkedSiteRepository($this->pdo),
             new ApiClientRepository($this->pdo),
             new NullLogger(),
         );
@@ -64,6 +68,16 @@ final class CatalogApiTest extends TestCase
         }
 
         return $controller->catalog($request, new Response());
+    }
+
+    private function linkedSites(string $envToken = ''): LinkedSiteService
+    {
+        return new LinkedSiteService(
+            new LinkedSiteRepository($this->pdo),
+            new ApiClientRepository($this->pdo),
+            new SettingsRepository($this->pdo),
+            new Config(['CATALOG_API_TOKEN' => $envToken]),
+        );
     }
 
     public function testDisabledWithoutConfiguredToken(): void
@@ -145,23 +159,98 @@ final class CatalogApiTest extends TestCase
     public function testEveryCallIsRecordedForTheDashboard(): void
     {
         $clients = new ApiClientRepository($this->pdo);
-        self::assertNull($clients->find(ApiClientRepository::CATALOG));
+        $sites = new LinkedSiteRepository($this->pdo);
 
         $etag = $this->call(self::TOKEN, 'Bearer ' . self::TOKEN)->getHeaderLine('ETag');
         $this->call(self::TOKEN, 'Bearer ' . self::TOKEN, $etag);
-        $row = $clients->find(ApiClientRepository::CATALOG);
-        self::assertNotNull($row);
+        $row = $sites->findByHash(LinkedSiteService::hash(self::TOKEN));
+        self::assertNotNull($row, 'il token del .env è diventato un sito');
+        self::assertSame(LinkedSiteService::ENV_SITE_NAME, $row['name']);
         self::assertSame(304, (int) $row['last_status']);
         self::assertSame(2, (int) $row['ok_requests']);
         self::assertSame(1, (int) $row['full_responses']);
         self::assertNull($row['last_unauthorized_at']);
+        self::assertNull($clients->find(ApiClientRepository::CATALOG));
 
+        // token sconosciuto: nel registro generale, non sul sito
         $this->call(self::TOKEN, 'Bearer wrong');
-        $row = $clients->find(ApiClientRepository::CATALOG);
+        $unknown = $clients->find(ApiClientRepository::CATALOG);
+        self::assertNotNull($unknown);
+        self::assertSame(401, (int) $unknown['last_status']);
+        $row = $sites->findByHash(LinkedSiteService::hash(self::TOKEN));
         self::assertNotNull($row);
-        self::assertSame(401, (int) $row['last_status']);
-        self::assertNotNull($row['last_unauthorized_at']);
         self::assertSame(2, (int) $row['ok_requests'], 'un 401 non conta come lettura');
+        self::assertNull($row['last_unauthorized_at']);
+    }
+
+    public function testEnvTokenIsImportedOnceAndOnlyItsHashIsStored(): void
+    {
+        $this->call(self::TOKEN, 'Bearer ' . self::TOKEN);
+        $this->call(self::TOKEN, 'Bearer ' . self::TOKEN);
+        $rows = (new LinkedSiteRepository($this->pdo))->all();
+        self::assertCount(1, $rows);
+        self::assertSame(1, (int) $rows[0]['from_env']);
+        self::assertSame(substr(self::TOKEN, -4), $rows[0]['token_hint']);
+        $dump = (string) json_encode($this->pdo->query('SELECT * FROM linked_sites')?->fetchAll());
+        self::assertStringNotContainsString(self::TOKEN, $dump, 'il token in chiaro non si salva');
+    }
+
+    public function testEachSiteHasItsOwnTokenAndSuspensionStopsOnlyThatSite(): void
+    {
+        $service = $this->linkedSites(self::TOKEN);
+        $new = $service->create(['name' => 'shop2.example']);
+        self::assertStringStartsWith('scs_', $new['token']);
+
+        self::assertSame(200, $this->call(self::TOKEN, 'Bearer ' . $new['token'])->getStatusCode());
+        self::assertSame(200, $this->call(self::TOKEN, 'Bearer ' . self::TOKEN)->getStatusCode());
+
+        (new LinkedSiteRepository($this->pdo))->setStatus($new['id'], 'suspended');
+        self::assertSame(401, $this->call(self::TOKEN, 'Bearer ' . $new['token'])->getStatusCode());
+        self::assertSame(200, $this->call(self::TOKEN, 'Bearer ' . self::TOKEN)->getStatusCode());
+        $row = (new LinkedSiteRepository($this->pdo))->find($new['id']);
+        self::assertNotNull($row['last_unauthorized_at'] ?? null, 'la chiamata rifiutata si vede sul sito');
+    }
+
+    public function testRotationKeepsTheOldTokenOnlyDuringTheOverlap(): void
+    {
+        $service = $this->linkedSites(self::TOKEN);
+        $site = $service->create(['name' => 'shop2.example']);
+        $now = time();
+        $fresh = $service->rotate($site['id'], 1, $now);
+
+        self::assertTrue($service->authenticate($fresh, $now)['ok'] ?? false);
+        self::assertTrue($service->authenticate($site['token'], $now + 1800)['ok'] ?? false, 'vecchio valido per 1 ora');
+        $expired = $service->authenticate($site['token'], $now + 3601);
+        self::assertNotNull($expired);
+        self::assertFalse($expired['ok']);
+        self::assertSame('expired', $expired['reason']);
+
+        // rotazione senza sovrapposizione: il vecchio smette subito
+        $third = $service->rotate($site['id'], 0, $now);
+        self::assertNull($service->authenticate($fresh, $now));
+        self::assertTrue($service->authenticate($third, $now)['ok'] ?? false);
+    }
+
+    public function testRotatedEnvTokenDoesNotComeBackFromTheEnvFile(): void
+    {
+        $this->call(self::TOKEN, 'Bearer ' . self::TOKEN);
+        $service = $this->linkedSites(self::TOKEN);
+        $row = (new LinkedSiteRepository($this->pdo))->findByHash(LinkedSiteService::hash(self::TOKEN));
+        self::assertNotNull($row);
+        $fresh = $service->rotate((int) $row['id'], 0);
+
+        self::assertSame(401, $this->call(self::TOKEN, 'Bearer ' . self::TOKEN)->getStatusCode());
+        self::assertSame(200, $this->call(self::TOKEN, 'Bearer ' . $fresh)->getStatusCode());
+        self::assertCount(1, (new LinkedSiteRepository($this->pdo))->all(), 'nessun re-import del token del .env');
+    }
+
+    public function testApiIsOffWhenEverySiteIsSuspended(): void
+    {
+        $this->call(self::TOKEN, 'Bearer ' . self::TOKEN);
+        $row = (new LinkedSiteRepository($this->pdo))->findByHash(LinkedSiteService::hash(self::TOKEN));
+        self::assertNotNull($row);
+        (new LinkedSiteRepository($this->pdo))->setStatus((int) $row['id'], 'suspended');
+        self::assertSame(404, $this->call(self::TOKEN, 'Bearer nope')->getStatusCode());
     }
 
     public function testSyncedAtIgnoresReprices(): void

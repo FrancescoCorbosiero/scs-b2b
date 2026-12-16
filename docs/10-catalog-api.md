@@ -12,14 +12,14 @@ collegato: qui non si tocca nulla.
 
 ```
 GET /api/v1/catalogo
-Authorization: Bearer <CATALOG_API_TOKEN>
+Authorization: Bearer <token del sito collegato>
 If-None-Match: "<etag della risposta precedente>"   (facoltativo)
 ```
 
 | Caso | Risposta |
 |---|---|
-| `CATALOG_API_TOKEN` vuoto nel `.env` | `404` — API spenta |
-| Token mancante/errato | `401` + `WWW-Authenticate: Bearer` |
+| Nessun sito collegato attivo (e `CATALOG_API_TOKEN` vuoto) | `404` — API spenta |
+| Token mancante/sconosciuto, sito sospeso, token vecchio scaduto | `401` + `WWW-Authenticate: Bearer` |
 | `If-None-Match` uguale all'ETag attuale (anche nella forma debole `W/"…"`) | `304` vuoto (listino invariato) |
 | OK | `200` JSON |
 
@@ -75,28 +75,57 @@ combaciava mai e ignaziodalto riscaricava l'intero listino a ogni giro (5 min).
 Ora `W/` si ignora (`CatalogApiController::matches`, confronto debole come da
 RFC 9110). In dashboard la quota di 304 delle letture dice se funziona.
 
+## Siti collegati e token (/admin/integrazioni)
+
+Ogni sito collegato ha **il suo token** (tabella `linked_sites`, migrazione
+0019), gestito da `/admin/integrazioni` (`AdminIntegrationController`,
+`LinkedSiteService`):
+
+- **Crea**: nome, indirizzo, tolleranza e email per gli avvisi. Il token
+  (`scs_` + 48 cifre esadecimali) si mostra **una volta sola**; nel DB resta
+  solo l'hash SHA-256 e le ultime 4 cifre per riconoscerlo.
+- **Ruota**: nuovo token; il precedente resta valido per la finestra scelta
+  (subito, 1 ora, 24 ore, 7 giorni), così il sito collegato si aggiorna senza
+  buchi. «Chiudi ora» chiude la finestra in anticipo.
+- **Sospendi / Riattiva**: le chiamate del sito ricevono 401 da subito; il
+  token resta lo stesso. **Elimina** solo dopo averlo sospeso.
+- **CATALOG_API_TOKEN** del `.env` diventa da solo il primo sito
+  («ignaziodalto.alpacode.it», badge «Token dal .env») alla prima chiamata o
+  alla prima apertura della pagina, con le statistiche del vecchio registro:
+  per ignaziodalto non cambia nulla. Il valore si importa una volta sola
+  (`settings.catalog_api_env_token_hash`): dopo una rotazione o
+  un'eliminazione lo stesso valore nel `.env` non torna valido.
+- Le chiamate di un token sconosciuto si contano a parte (`api_clients`,
+  riga `catalog`): la pagina mostra l'ultima.
+
+Il token vive solo nel `.env` del sito collegato, mai nel browser. Per
+spegnere l'API: sospendere tutti i siti.
+
 ## Monitoraggio (dashboard admin)
 
-- Ogni chiamata aggiorna la riga `api_clients` (`catalog`): ultima lettura
-  riuscita (200/304), ultimo 401, user agent, contatori. Niente log che cresce.
-- `/admin` e `/admin/sync` mostrano lo **Stato del sync** (`SyncHealth`):
+- Ogni chiamata aggiorna la riga del sito in `linked_sites`: ultima lettura
+  riuscita (200/304), ultimo 401 (token vecchio o sito sospeso), user agent,
+  contatori. Niente log che cresce.
+- `/admin`, `/admin/sync` e `/admin/integrazioni` mostrano lo stato
+  **di ogni sito** (`LinkedSiteService::health`, aggregato in `SyncHealth`):
   - feed: ultimo DOWNLOAD riuscito (i reprice da `/admin/margini` non
     contano: prima un reprice «ok» nascondeva un feed fermo), tentativi
     falliti di fila e ultimo errore; rosso oltre 2 giri del cron + 15 min;
-  - sito collegato: rosso se non legge da più di `CATALOG_API_STALE_MINUTES`
-    (default 30) o se dopo l'ultima lettura riuscita riceve 401 (token
-    cambiato da una sola parte).
+  - sito collegato: giallo se non ha mai letto; rosso se non legge da più
+    della sua tolleranza (default `CATALOG_API_STALE_MINUTES` = 30) o se dopo
+    l'ultima lettura riuscita riceve 401 (token ruotato da una sola parte).
+    I siti sospesi non contano.
 - Email all'admin (`SYNC_ALERT_EMAIL`, default `ADMIN_EMAIL`, `off` per
   spegnerle) al primo download del feed fallito e al ripristino, mai a ogni giro.
+- Email per sito (`SiteAlertMailer`, `bin/check-sites.php` lanciato dal
+  sidecar cron ogni `SITE_CHECK_INTERVAL` secondi, default 600) quando il sito
+  diventa rosso e quando torna verde; destinatario: l'email avvisi del sito,
+  altrimenti come sopra. Avvisi disattivabili per sito.
 - `synced_at` è la fine dell'ultimo download del feed riuscito, non di un reprice.
 
 ## Perché il token
 
 Il listino netto è riservato ai rivenditori con accesso (Regola d'oro n.2: i
 prezzi stanno dietro login). Senza token l'endpoint sarebbe un export
-completo e strutturato del listino, a disposizione di chiunque. Il token vive
-solo nei due `.env` (qui e nel sito collegato), mai nel browser: il sito
-collegato lo usa dal proprio server.
-
-Rotazione: generare un nuovo valore (`openssl rand -hex 32`), aggiornarlo nei
-due `.env` e riavviare. Per spegnere l'API: svuotare `CATALOG_API_TOKEN`.
+completo e strutturato del listino, a disposizione di chiunque. Un token per
+sito permette di spegnere o ruotare un sito senza toccare gli altri.

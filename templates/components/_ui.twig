@@ -22,7 +22,7 @@
         <h1 class="scs-cond text-[1.9rem] leading-none text-ink">{{ title }}{% if o.count is defined and o.count is not null %} <span class="font-sans text-lg font-normal text-muted">({{ o.count }})</span>{% endif %}</h1>
         {% if o.badge ?? null %}{{ o.badge }}{% endif %}
         {% if o.actions ?? null %}<div class="ml-auto flex flex-wrap items-center gap-2">{{ o.actions }}</div>{% endif %}
-        {% if o.subtitle ?? null %}<p class="w-full max-w-3xl text-sm text-muted">{{ o.subtitle }}</p>{% endif %}
+        {% if o.subtitle ?? null %}<p class="basis-full text-sm text-muted"><span class="block max-w-3xl">{{ o.subtitle }}</span></p>{% endif %}
     </div>
 {% endmacro %}
 

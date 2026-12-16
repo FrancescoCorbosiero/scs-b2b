@@ -1,0 +1,187 @@
+{% extends 'layout.twig' %}
+{% import 'components/_ui.twig' as ui %}
+
+{% block title %}{{ t('integ.title') }} — {{ t('admin.title') }}{% endblock %}
+
+{% set tone = {
+    ok:    { dot: 'bg-emerald-500', text: 'text-emerald-700', badge: 'ok' },
+    warn:  { dot: 'bg-amber-500',   text: 'text-amber-700',   badge: 'warn' },
+    error: { dot: 'bg-red-500',     text: 'text-red-700',     badge: 'danger' },
+    off:   { dot: 'bg-neutral-300', text: 'text-neutral-500', badge: 'neutral' },
+} %}
+
+{% block content %}
+    {% set actions %}
+        {{ ui.button(t('integ.new'), {href: '#nuovo', variant: 'primary'}) }}
+    {% endset %}
+    {{ ui.page_header(t('integ.title'), {count: sites|length, subtitle: t('integ.subtitle'), actions: actions}) }}
+
+    {# ── Token appena creato/ruotato: si vede UNA volta ── #}
+    {% if new_token %}
+        <section class="mb-6 rounded-xl bg-ink p-5 text-white" role="status" aria-live="polite">
+            <p class="text-xs font-bold uppercase tracking-wider text-accent">
+                {{ new_token.event == 'created' ? t('integ.token_created', {name: new_token.name}) : t('integ.token_rotated', {name: new_token.name}) }}
+            </p>
+            <div class="mt-3 flex flex-wrap items-center gap-2">
+                <code class="min-w-0 flex-1 break-all rounded-lg bg-white/10 px-3 py-2.5 font-mono text-sm">{{ new_token.token }}</code>
+                <button type="button" data-copy="{{ new_token.token }}" class="ui-btn ui-btn-accent">{{ t('integ.copy') }}</button>
+            </div>
+            <p class="mt-3 text-sm text-neutral-300">{{ t('integ.token_once') }}</p>
+            <p class="mt-1 text-sm text-neutral-300">
+                {{ t('integ.token_where') }}
+                <code class="rounded bg-white/10 px-1.5 py-0.5 font-mono text-xs">CATALOG_API_TOKEN=…</code>
+            </p>
+            {% if new_token.event == 'rotated' %}
+                <p class="mt-1 text-sm text-neutral-300">
+                    {{ new_token.overlap == 1 ? t('integ.rotated_overlap_one') : (new_token.overlap > 0 ? t('integ.rotated_overlap', {hours: new_token.overlap}) : t('integ.rotated_now')) }}
+                </p>
+            {% endif %}
+        </section>
+    {% endif %}
+
+    <div class="grid items-start gap-5 xl:grid-cols-3">
+        <div class="min-w-0 space-y-4 xl:col-span-2">
+            {% for site in sites %}
+                {% set h = health[site.id] ?? {state: 'off', reason: null} %}
+                <article id="sito-{{ site.id }}" class="ui-card scroll-mt-20 p-0 {{ site.status != 'active' ? 'opacity-80' }}">
+                    <header class="flex flex-wrap items-start gap-x-3 gap-y-1 px-5 pt-4">
+                        <span class="mt-2 inline-block h-2.5 w-2.5 shrink-0 rounded-full {{ tone[h.state].dot }}" aria-hidden="true"></span>
+                        <div class="min-w-0 flex-1">
+                            <h2 class="flex flex-wrap items-center gap-2 text-lg font-bold text-ink">
+                                {{ site.name }}
+                                {% if site.status != 'active' %}{{ ui.badge(t('integ.suspended'), 'neutral') }}{% endif %}
+                                {% if site.from_env %}{{ ui.badge(t('integ.from_env'), 'info') }}{% endif %}
+                            </h2>
+                            {% if site.url %}
+                                <a href="{{ site.url }}" target="_blank" rel="noopener" class="text-sm text-muted underline-offset-2 hover:text-ink hover:underline">{{ site.url|replace({'https://': '', 'http://': ''}) }} ↗</a>
+                            {% endif %}
+                        </div>
+                        <p class="w-full text-sm font-semibold sm:w-auto {{ tone[h.state].text }}">
+                            {% if h.state == 'off' %}{{ t('integ.state_suspended') }}
+                            {% elseif h.reason %}{{ t('health.site_reason_' ~ h.reason, {minutes: h.stale_minutes}) }}
+                            {% else %}{{ t('integ.state_ok') }}{% endif %}
+                        </p>
+                    </header>
+
+                    <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line px-5 py-4 text-sm sm:grid-cols-4">
+                        <div>
+                            <dt class="text-xs text-muted">{{ t('integ.col_token') }}</dt>
+                            <dd class="font-mono font-semibold">…{{ site.token_hint }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-muted">{{ t('integ.col_last_read') }}</dt>
+                            <dd class="font-semibold">
+                                {% if h.last_ok_at ?? null %}{{ h.last_ok_at|when }}<span class="block text-xs font-normal text-muted">{{ t('integ.minutes_ago', {minutes: h.age_minutes}) }}</span>
+                                {% else %}<span class="text-muted">{{ t('integ.never') }}</span>{% endif %}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-muted">{{ t('integ.col_reads') }}</dt>
+                            <dd class="font-semibold">
+                                {{ h.ok_requests ?? 0 }}
+                                {% if (h.unchanged_percent ?? null) is not null %}<span class="block text-xs font-normal text-muted">{{ t('integ.unchanged', {percent: h.unchanged_percent}) }}</span>{% endif %}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-muted">{{ t('integ.col_alerts') }}</dt>
+                            <dd class="font-semibold">
+                                {% if site.alerts_enabled %}{{ t('integ.alerts_after', {minutes: h.stale_minutes ?? default_stale}) }}
+                                    <span class="block truncate text-xs font-normal text-muted" title="{{ site.alert_email }}">{{ site.alert_email ?: t('integ.alerts_default_to') }}</span>
+                                {% else %}<span class="text-muted">{{ t('integ.alerts_off') }}</span>{% endif %}
+                            </dd>
+                        </div>
+                    </dl>
+
+                    {% if h.user_agent ?? null %}
+                        <p class="-mt-2 truncate px-5 pb-3 text-xs text-muted" title="{{ h.user_agent }}">{{ t('integ.user_agent') }}: {{ h.user_agent }}</p>
+                    {% endif %}
+
+                    {% if h.overlap_until ?? null %}
+                        <div class="mx-5 mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                            <span class="flex-1">{{ t('integ.overlap_until', {when: h.overlap_until|when}) }}</span>
+                            <form method="post" action="/admin/integrazioni/{{ site.id }}/chiudi-precedente" data-confirm="{{ t('integ.revoke_confirm') }}">
+                                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                                {{ ui.button(t('integ.revoke_now'), {type: 'submit', size: 'sm'}) }}
+                            </form>
+                        </div>
+                    {% endif %}
+
+                    {# ── Azioni ── #}
+                    <div class="flex flex-wrap items-center gap-2 border-t border-line bg-neutral-100/60 px-5 py-3">
+                        {% if site.status == 'active' %}
+                            <form method="post" action="/admin/integrazioni/{{ site.id }}/ruota" class="flex items-center gap-1.5"
+                                  data-confirm="{{ t('integ.rotate_confirm', {name: site.name}) }}">
+                                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                                <label for="overlap-{{ site.id }}" class="sr-only">{{ t('integ.overlap_label') }}</label>
+                                <select id="overlap-{{ site.id }}" name="overlap" class="ui-input w-auto py-1.5 pr-8 text-sm">
+                                    {% for o in overlaps %}
+                                        <option value="{{ o }}" {{ o == 24 ? 'selected' }}>{{ t('integ.overlap_' ~ o) }}</option>
+                                    {% endfor %}
+                                </select>
+                                {{ ui.button(t('integ.rotate'), {type: 'submit', size: 'sm', variant: 'primary', class: 'whitespace-nowrap'}) }}
+                            </form>
+                        {% endif %}
+                        <a href="?modifica={{ site.id }}#sito-{{ site.id }}" class="ui-btn ui-btn-sm ui-btn-ghost">{{ t('integ.edit') }}</a>
+                        <form method="post" action="/admin/integrazioni/{{ site.id }}/stato" class="ml-auto"
+                              {% if site.status == 'active' %}data-confirm="{{ t('integ.suspend_confirm', {name: site.name}) }}"{% endif %}>
+                            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                            {{ ui.button(site.status == 'active' ? t('integ.suspend') : t('integ.reactivate'), {type: 'submit', size: 'sm', variant: site.status == 'active' ? 'secondary' : 'ok'}) }}
+                        </form>
+                        {% if site.status != 'active' %}
+                            <form method="post" action="/admin/integrazioni/{{ site.id }}/elimina" data-confirm="{{ t('integ.delete_confirm', {name: site.name}) }}">
+                                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                                {{ ui.button(t('integ.delete'), {type: 'submit', size: 'sm', variant: 'danger'}) }}
+                            </form>
+                        {% endif %}
+                    </div>
+
+                    {% if edit_id == site.id %}
+                        <form method="post" action="/admin/integrazioni/{{ site.id }}" class="border-t border-line px-5 py-4">
+                            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                            {% include 'admin/_integration_fields.twig' with {prefix: 'e' ~ site.id, values: site} %}
+                            <div class="mt-4 flex gap-2">
+                                {{ ui.button(t('integ.save'), {type: 'submit', variant: 'primary'}) }}
+                                {{ ui.button(t('integ.cancel'), {href: '/admin/integrazioni#sito-' ~ site.id, variant: 'ghost'}) }}
+                            </div>
+                        </form>
+                    {% endif %}
+                </article>
+            {% else %}
+                {{ ui.empty(t('integ.empty')) }}
+            {% endfor %}
+
+            {% if unknown and unknown.last_unauthorized_at %}
+                <p class="text-xs text-muted">{{ t('integ.unknown_calls', {when: unknown.last_unauthorized_at|when}) }}</p>
+            {% endif %}
+        </div>
+
+        <aside class="space-y-4">
+            <form id="nuovo" method="post" action="/admin/integrazioni" class="ui-card scroll-mt-20 p-5">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <h2 class="text-lg font-bold text-ink">{{ t('integ.new') }}</h2>
+                <p class="mb-4 mt-1 text-sm text-muted">{{ t('integ.new_hint') }}</p>
+                {% include 'admin/_integration_fields.twig' with {prefix: 'n', values: {alerts_enabled: 1}} %}
+                <div class="mt-4">{{ ui.button(t('integ.create'), {type: 'submit', variant: 'primary', class: 'w-full'}) }}</div>
+            </form>
+
+            <section class="ui-card p-5 text-sm">
+                <h2 class="font-bold text-ink">{{ t('integ.how_title') }}</h2>
+                <dl class="mt-3 space-y-2">
+                    <div>
+                        <dt class="text-xs text-muted">{{ t('integ.how_endpoint') }}</dt>
+                        <dd class="break-all font-mono text-xs">GET {{ app_url }}{{ api_url }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-muted">{{ t('integ.how_header') }}</dt>
+                        <dd class="break-all font-mono text-xs">Authorization: Bearer scs_…</dd>
+                    </div>
+                </dl>
+                <ul class="mt-3 list-disc space-y-1 pl-4 text-muted">
+                    <li>{{ t('integ.how_1') }}</li>
+                    <li>{{ t('integ.how_2') }}</li>
+                    <li>{{ t('integ.how_3') }}</li>
+                </ul>
+            </section>
+        </aside>
+    </div>
+{% endblock %}

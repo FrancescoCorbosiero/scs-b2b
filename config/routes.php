@@ -6,6 +6,7 @@ use App\Controller\AccountController;
 use App\Controller\AdminAccountRequestController;
 use App\Controller\AdminController;
 use App\Controller\AdminCustomProductController;
+use App\Controller\AdminIntegrationController;
 use App\Controller\AdminProformaController;
 use App\Controller\AdminUserController;
 use App\Controller\CartController;
@@ -107,6 +108,15 @@ return static function (App $app): void {
         $group->get('/ordini-fornitore/{id:[0-9]+}', [DropshipController::class, 'supplierOrder']);
         $group->post('/dropship/{id:[0-9]+}/aggiorna', [DropshipController::class, 'refresh']);
         $group->post('/dropship/{id:[0-9]+}/etichetta', [DropshipController::class, 'uploadLabel']);
+
+        // siti collegati all'API catalogo: un token per sito (docs/10)
+        $group->get('/integrazioni', [AdminIntegrationController::class, 'index']);
+        $group->post('/integrazioni', [AdminIntegrationController::class, 'create']);
+        $group->post('/integrazioni/{id:[0-9]+}', [AdminIntegrationController::class, 'update']);
+        $group->post('/integrazioni/{id:[0-9]+}/ruota', [AdminIntegrationController::class, 'rotate']);
+        $group->post('/integrazioni/{id:[0-9]+}/chiudi-precedente', [AdminIntegrationController::class, 'revokePrevious']);
+        $group->post('/integrazioni/{id:[0-9]+}/stato', [AdminIntegrationController::class, 'toggle']);
+        $group->post('/integrazioni/{id:[0-9]+}/elimina', [AdminIntegrationController::class, 'delete']);
 
         $group->get('/sync', [AdminController::class, 'syncLogs']);
         $group->post('/sync/run', [AdminController::class, 'syncRun']);

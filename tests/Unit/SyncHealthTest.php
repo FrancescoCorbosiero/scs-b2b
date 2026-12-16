@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Tests\Unit;
 
 use App\Repository\ApiClientRepository;
+use App\Repository\LinkedSiteRepository;
+use App\Repository\SettingsRepository;
 use App\Repository\SyncLogRepository;
 use App\Service\SyncAlertMailer;
+use App\Service\LinkedSiteService;
 use App\Service\SyncHealth;
 use App\Support\Config;
 use App\Support\SmtpMailer;
@@ -44,15 +47,26 @@ final class SyncHealthTest extends TestCase
     {
         $config = new Config($env + ['FEED_SYNC_INTERVAL' => '7200', 'CATALOG_API_TOKEN' => 'tok']);
 
-        return (new SyncHealth(new SyncLogRepository($this->pdo), new ApiClientRepository($this->pdo), $config))
+        return (new SyncHealth(new SyncLogRepository($this->pdo), $this->linkedSites($config), $config))
             ->report($this->now);
     }
 
+    private function linkedSites(Config $config): LinkedSiteService
+    {
+        return new LinkedSiteService(
+            new LinkedSiteRepository($this->pdo),
+            new ApiClientRepository($this->pdo),
+            new SettingsRepository($this->pdo),
+            $config,
+        );
+    }
+
+    /** Letture del sito nato dal token del .env. */
     private function apiClient(?string $okAt, ?string $deniedAt = null): void
     {
-        $this->pdo->prepare('DELETE FROM api_clients WHERE name = ?')->execute([ApiClientRepository::CATALOG]);
-        $this->pdo->prepare('INSERT INTO api_clients (name, last_ok_at, last_unauthorized_at, ok_requests) VALUES (?, ?, ?, 1)')
-            ->execute([ApiClientRepository::CATALOG, $okAt, $deniedAt]);
+        $this->linkedSites(new Config(['CATALOG_API_TOKEN' => 'tok']))->importEnvToken();
+        $this->pdo->prepare('UPDATE linked_sites SET last_ok_at = ?, last_unauthorized_at = ?, ok_requests = 1 WHERE from_env = 1')
+            ->execute([$okAt, $deniedAt]);
     }
 
     public function testAllGreen(): void
@@ -62,7 +76,7 @@ final class SyncHealthTest extends TestCase
         $r = $this->report();
         self::assertSame('ok', $r['state']);
         self::assertSame(60, $r['feed']['age_minutes']);
-        self::assertSame(5, $r['api']['age_minutes']);
+        self::assertSame(5, $r['api']['sites'][0]['age_minutes']);
     }
 
     public function testOneFailureIsAWarningAStaleFeedIsAnError(): void
@@ -104,7 +118,7 @@ final class SyncHealthTest extends TestCase
         $this->apiClient('2026-12-15 11:00:00');
         $r = $this->report();
         self::assertSame('error', $r['api']['state']);
-        self::assertSame('stale', $r['api']['reason']);
+        self::assertSame('stale', $r['api']['sites'][0]['reason']);
         self::assertSame('ok', $this->report(['CATALOG_API_STALE_MINUTES' => '120'])['api']['state']);
     }
 
@@ -114,7 +128,7 @@ final class SyncHealthTest extends TestCase
         $this->apiClient('2026-12-15 11:50:00', '2026-12-15 11:55:00');
         $r = $this->report();
         self::assertSame('error', $r['api']['state']);
-        self::assertSame('unauthorized', $r['api']['reason']);
+        self::assertSame('unauthorized', $r['api']['sites'][0]['reason']);
     }
 
     public function testApiOffWithoutToken(): void
