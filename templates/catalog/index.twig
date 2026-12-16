@@ -221,9 +221,9 @@
                 {% else %}
                     {# classi per densità scritte per esteso: il JIT di Tailwind le deve vedere #}
                     {% set grid_classes = {
-                        'lg': 'grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-5',
-                        'md': 'grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4',
-                        'sm': 'grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3',
+                        'lg': 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5',
+                        'md': 'grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3',
+                        'sm': 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5',
                     } %}
                     <div data-catalog-grid class="{{ grid_classes[grid_size] ?? grid_classes['md'] }} transition-opacity duration-200">
                         {% include 'catalog/_cards.twig' %}

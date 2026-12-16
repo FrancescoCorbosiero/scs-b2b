@@ -25,17 +25,17 @@
     sizes: sizes,
 }|json_encode %}
 
-<article class="scs-reveal group relative flex flex-col overflow-hidden rounded-2xl border bg-white
-                transition-all duration-200 focus-within:ring-2 focus-within:ring-amber-500
+<article class="scs-reveal group relative flex flex-col overflow-hidden rounded-xl border bg-white
+                transition-all duration-200 focus-within:ring-2 focus-within:ring-accent
                 {{ sold_out
-                    ? 'border-neutral-200 bg-neutral-50'
-                    : 'border-neutral-200 hover:-translate-y-0.5 hover:border-neutral-300 hover:shadow-lg' }}">
+                    ? 'border-line bg-neutral-50'
+                    : 'border-line hover:border-ink hover:shadow-[0_6px_20px_-12px_rgba(20,20,20,.35)]' }}">
     {# immagine: cliccabile solo se c'è qualcosa da ordinare #}
     <button type="button" {{ sold_out ? 'disabled' : 'data-quickview' }} data-product="{{ product_json|e('html_attr') }}"
-            class="relative block aspect-square w-full overflow-hidden bg-neutral-50 focus:outline-none {{ sold_out ? 'cursor-default' : '' }}"
+            class="relative block aspect-[5/4] w-full overflow-hidden bg-neutral-50 focus:outline-none {{ sold_out ? 'cursor-default' : '' }}"
             aria-label="{{ (sold_out ? item.name : t('catalog.quickview_of', {name: item.name}))|e('html_attr') }}">
         <img src="{{ item.image_url ?: '/placeholder.svg' }}" alt="{{ item.name }}" loading="lazy" data-fallback="/placeholder.svg"
-             class="absolute inset-0 h-full w-full object-contain p-4 transition-transform duration-300
+             class="absolute inset-0 h-full w-full object-contain p-3 transition-transform duration-300
                     {{ sold_out ? 'opacity-45 grayscale' : 'group-hover:scale-105' }}">
 
         <span class="absolute left-2 top-2 flex flex-col items-start gap-1">
@@ -69,38 +69,38 @@
         </span>
     </button>
 
-    <div class="flex flex-1 flex-col gap-2 p-4">
-        <div class="flex items-center gap-2 text-xs text-neutral-500">
-            <span class="font-mono font-semibold text-neutral-700">{{ item.sku }}</span>
-            <button type="button" data-copy="{{ item.sku }}" title="{{ t('catalog.copy_sku') }}"
-                    class="rounded p-1 text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-700">
-                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 01-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5a3.375 3.375 0 00-3.375-3.375H9.75"/></svg>
-            </button>
+    <div class="flex flex-1 flex-col gap-1.5 p-3 sm:p-3.5">
+        <div class="flex items-center gap-1.5 text-[11px]">
             <a href="{{ brand_prefix }}brand={{ item.brand|url_encode }}"
-               class="ml-auto truncate rounded-full bg-neutral-100 px-2 py-0.5 font-semibold text-neutral-600 transition-colors hover:bg-neutral-900 hover:text-white">
-                {{ item.brand }}
-            </a>
+               class="truncate font-bold uppercase tracking-wide text-muted transition-colors hover:text-ink">{{ item.brand }}</a>
+            <span class="ml-auto flex shrink-0 items-center gap-0.5 font-mono text-neutral-400">
+                {{ item.sku }}
+                <button type="button" data-copy="{{ item.sku }}" title="{{ t('catalog.copy_sku') }}" aria-label="{{ t('catalog.copy_sku') }}"
+                        class="rounded p-0.5 transition-colors hover:bg-neutral-100 hover:text-ink">
+                    <svg class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 01-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5a3.375 3.375 0 00-3.375-3.375H9.75"/></svg>
+                </button>
+            </span>
         </div>
 
-        <h2 class="scs-clamp-2 min-h-[2.6rem] font-semibold leading-snug {{ sold_out ? 'text-neutral-500' : '' }}">{{ item.name }}</h2>
+        <h2 class="scs-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-snug {{ sold_out ? 'text-neutral-500' : 'text-ink' }}">{{ item.name }}</h2>
 
         {# strip taglie disponibili: colpo d'occhio sulle misure in stock #}
         <div class="flex flex-wrap gap-1">
-            {% for size in in_stock_sizes|slice(0, 7) %}
+            {% for size in in_stock_sizes|slice(0, 6) %}
                 {% set label = size_system == 'us' and size.size_us ? size.size_us : size.size_eu %}
-                <span class="rounded-md border border-neutral-200 bg-neutral-50 px-1.5 py-0.5 text-[11px] font-medium text-neutral-700">
+                <span class="rounded border border-line bg-neutral-50 px-1 py-px text-[11px] font-medium text-ink-2">
                     {{ label }}<span class="text-neutral-400">·{{ size.quantity }}</span>
                 </span>
             {% else %}
                 <span class="text-[11px] text-neutral-400">{{ t('catalog.no_sizes') }}</span>
             {% endfor %}
-            {% if in_stock_sizes|length > 7 %}
-                <span class="rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-neutral-400">+{{ in_stock_sizes|length - 7 }}</span>
+            {% if in_stock_sizes|length > 6 %}
+                <span class="rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-neutral-400">+{{ in_stock_sizes|length - 6 }}</span>
             {% endif %}
         </div>
 
         {# su card strette prezzo e CTA si impilano, sulle larghe stanno in riga #}
-        <div class="mt-auto flex flex-col items-stretch gap-2 pt-3 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
+        <div class="mt-auto flex items-end justify-between gap-2 pt-2.5">
             {% if sold_out %}
                 {# niente prezzo "a partire da" su ciò che non si può ordinare #}
                 <p class="leading-tight">
@@ -108,37 +108,37 @@
                     <span class="text-sm font-medium text-neutral-500">{{ t('catalog.sold_out_hint') }}</span>
                 </p>
             {% elseif showcase ?? false %}
-            <p class="leading-tight">
-                <span class="block text-[11px] uppercase tracking-wide text-neutral-400">{{ t('showcase.price_label') }}</span>
-                <span class="inline-flex items-center gap-1 text-sm font-semibold text-neutral-700">
+            <p class="min-w-0 leading-tight">
+                <span class="block text-[10px] font-semibold uppercase tracking-wide text-muted">{{ t('showcase.price_label') }}</span>
+                <span class="inline-flex items-center gap-1 text-xs font-semibold text-ink-2">
                     <svg class="h-3.5 w-3.5 shrink-0 text-amber-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
                     {{ t('showcase.price_reserved') }}
                 </span>
             </p>
             {# con JS apre la scheda (taglie e disponibilità), senza JS porta alla richiesta di accesso #}
             <a href="/richiedi-accesso" data-quickview data-product="{{ product_json|e('html_attr') }}"
-               class="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-neutral-900 px-3.5 py-2.5 text-sm font-semibold text-white
-                      transition-all hover:bg-neutral-700 active:scale-95 sm:w-auto">
+               class="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-ink px-3 text-sm font-semibold text-white
+                      transition-all hover:bg-accent hover:text-ink active:scale-95">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                <span class="hidden sm:inline">{{ t('showcase.see_sizes') }}</span>
-                <span class="sm:hidden">{{ t('showcase.see_sizes_short') }}</span>
+                <span class="sr-only">{{ t('showcase.see_sizes') }}</span>
+                <span aria-hidden="true">{{ t('showcase.see_sizes_short') }}</span>
             </a>
             {% else %}
-            <p class="leading-tight">
-                <span class="block text-[11px] uppercase tracking-wide text-neutral-400">{{ t('catalog.price_from_label') }}</span>
-                <span class="whitespace-nowrap text-lg font-bold">{{ item.price_from|eur }}</span>
+            <p class="min-w-0 leading-none">
+                <span class="block text-[10px] font-semibold uppercase tracking-wide text-muted">{{ t('catalog.price_from_label') }}</span>
+                <span class="scs-cond mt-1 block whitespace-nowrap text-[1.45rem] text-ink">{{ item.price_from|eur }}</span>
             </p>
             {# senza JS: aggiunge il prodotto e porta al carrello per scegliere le taglie #}
             <form method="post" action="/carrello/aggiungi" data-quickview-form data-product="{{ product_json|e('html_attr') }}">
                 <input type="hidden" name="_csrf" value="{{ csrf_token }}">
                 <input type="hidden" name="sku" value="{{ item.sku }}">
                 <input type="hidden" name="redirect" value="{{ current_uri }}">
-                <button type="submit"
-                        class="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-neutral-900 px-3.5 py-2.5 text-sm font-semibold text-white
-                               transition-all hover:bg-neutral-700 active:scale-95 sm:w-auto">
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 00-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 00-16.536-1.84M7.5 14.25L5.106 5.272M6 20.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm12.75 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0z"/></svg>
-                    <span class="hidden sm:inline">{{ t('catalog.choose_sizes') }}</span>
-                    <span class="sm:hidden">{{ t('catalog.add_short') }}</span>
+                <button type="submit" title="{{ t('catalog.choose_sizes') }}"
+                        class="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-ink px-3 text-sm font-semibold text-white
+                               transition-all hover:bg-accent hover:text-ink active:scale-95">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 00-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 00-16.536-1.84M7.5 14.25L5.106 5.272M6 20.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm12.75 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0z"/></svg>
+                    <span class="sr-only">{{ t('catalog.choose_sizes') }}</span>
+                    <span aria-hidden="true" class="hidden 2xl:inline">{{ t('catalog.add_short') }}</span>
                 </button>
             </form>
             {% endif %}
