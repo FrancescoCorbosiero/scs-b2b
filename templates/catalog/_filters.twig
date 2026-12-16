@@ -12,6 +12,37 @@
 </div>
 
 <div class="space-y-4 p-4 lg:p-0">
+    {# ── Taglie in cima: su telefono è il filtro che si cerca per primo ── #}
+    {% if size_facets is not empty %}
+        <section id="f-sizes" class="scroll-mt-4 rounded-2xl border border-neutral-200 bg-white p-4" data-reset-group data-reset-submit>
+            <h2 class="mb-2 flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wide text-neutral-400">
+                <span class="flex items-center gap-1.5">
+                    {{ t('catalog.filter_sizes') }}
+                    {% if filters.sizes is not empty %}
+                        <span class="rounded-full bg-neutral-900 px-2 py-0.5 text-[10px] font-bold text-white">{{ filters.sizes|length }}</span>
+                    {% endif %}
+                </span>
+                {% if filters.sizes is not empty %}{{ reset.buttons({}) }}{% endif %}
+            </h2>
+            <p class="mb-2 text-[11px] text-neutral-400">{{ t('catalog.filter_sizes_hint') }}</p>
+            <div class="grid grid-cols-4 gap-1.5 sm:grid-cols-5 lg:grid-cols-4">
+                {% for s in size_facets %}
+                    {% set label = size_system == 'us' and s.size_us ? s.size_us : s.size_eu %}
+                    <label class="relative cursor-pointer">
+                        <input type="checkbox" name="taglia[]" value="{{ s.size_eu }}" form="catalog-filters" data-autosubmit
+                               {{ s.size_eu in filters.sizes ? 'checked' }} class="peer sr-only">
+                        <span class="flex flex-col items-center rounded-lg border border-neutral-200 py-1.5 text-xs font-semibold text-neutral-700
+                                     transition-all hover:border-neutral-400 peer-checked:border-neutral-900 peer-checked:bg-neutral-900 peer-checked:text-white
+                                     peer-focus-visible:ring-2 peer-focus-visible:ring-amber-500">
+                            {{ label }}
+                            <span class="text-[10px] font-normal opacity-60">{{ s.products }}</span>
+                        </span>
+                    </label>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
     {# ── Disponibilità (primo filtro: è quello che si usa di più) ── #}
     <section class="rounded-2xl border border-neutral-200 bg-white p-4" data-reset-group data-reset-submit>
         <h2 class="mb-2 flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wide text-neutral-400">
@@ -90,37 +121,6 @@
         </div>
         <p class="mt-2 text-[11px] text-neutral-400">{{ t('catalog.filter_size_category_hint') }}</p>
     </section>
-
-    {# ── Taglie (solo quelle con stock) ──────────────────────── #}
-    {% if size_facets is not empty %}
-        <section class="rounded-2xl border border-neutral-200 bg-white p-4" data-reset-group data-reset-submit>
-            <h2 class="mb-2 flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wide text-neutral-400">
-                <span class="flex items-center gap-1.5">
-                    {{ t('catalog.filter_sizes') }}
-                    {% if filters.sizes is not empty %}
-                        <span class="rounded-full bg-neutral-900 px-2 py-0.5 text-[10px] font-bold text-white">{{ filters.sizes|length }}</span>
-                    {% endif %}
-                </span>
-                {% if filters.sizes is not empty %}{{ reset.buttons({}) }}{% endif %}
-            </h2>
-            <p class="mb-2 text-[11px] text-neutral-400">{{ t('catalog.filter_sizes_hint') }}</p>
-            <div class="grid grid-cols-4 gap-1.5 sm:grid-cols-5 lg:grid-cols-4">
-                {% for s in size_facets %}
-                    {% set label = size_system == 'us' and s.size_us ? s.size_us : s.size_eu %}
-                    <label class="relative cursor-pointer">
-                        <input type="checkbox" name="taglia[]" value="{{ s.size_eu }}" form="catalog-filters" data-autosubmit
-                               {{ s.size_eu in filters.sizes ? 'checked' }} class="peer sr-only">
-                        <span class="flex flex-col items-center rounded-lg border border-neutral-200 py-1.5 text-xs font-semibold text-neutral-700
-                                     transition-all hover:border-neutral-400 peer-checked:border-neutral-900 peer-checked:bg-neutral-900 peer-checked:text-white
-                                     peer-focus-visible:ring-2 peer-focus-visible:ring-amber-500">
-                            {{ label }}
-                            <span class="text-[10px] font-normal opacity-60">{{ s.products }}</span>
-                        </span>
-                    </label>
-                {% endfor %}
-            </div>
-        </section>
-    {% endif %}
 
     {# ── Prezzo (netto, VAT esclusa): mai nella vetrina pubblica ── #}
     {% if not showcase %}

@@ -95,6 +95,8 @@ return [
     'catalog.filters_close' => 'Chiudi i filtri',
     'catalog.filters_show_results' => 'Mostra :n prodotti',
     'catalog.filter_sizes' => 'Taglie',
+    'catalog.your_size' => 'La tua taglia',
+    'catalog.size_short' => 'Taglia',
     'catalog.filter_sizes_hint' => 'Mostra i prodotti con stock in almeno una delle taglie scelte.',
     'catalog.filter_size_category' => 'Categoria taglia',
     'catalog.filter_size_category_hint' => 'Scala di taglie del modello. Senza selezione si vedono tutte.',

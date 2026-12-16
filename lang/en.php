@@ -95,6 +95,8 @@ return [
     'catalog.filters_close' => 'Close filters',
     'catalog.filters_show_results' => 'Show :n products',
     'catalog.filter_sizes' => 'Sizes',
+    'catalog.your_size' => 'Your size',
+    'catalog.size_short' => 'Size',
     'catalog.filter_sizes_hint' => 'Shows products with stock in at least one of the selected sizes.',
     'catalog.filter_size_category' => 'Size category',
     'catalog.filter_size_category_hint' => 'Size scale of the model. With nothing selected you see them all.',

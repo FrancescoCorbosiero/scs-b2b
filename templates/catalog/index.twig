@@ -131,10 +131,10 @@
                 </section>
 
                 {# ── Toolbar sticky: ricerca, ordinamento, vista ── #}
-                <div class="sticky top-14 z-30 -mx-4 mb-3 border-b border-neutral-200 bg-neutral-100/95 px-4 py-3 backdrop-blur sm:top-[3.75rem] lg:mx-0 lg:rounded-2xl lg:border lg:px-4">
+                <div class="sticky top-14 z-30 -mx-4 mb-3 border-b border-neutral-200 bg-neutral-100/95 px-4 py-2.5 backdrop-blur sm:py-3 sm:top-[3.75rem] lg:mx-0 lg:rounded-2xl lg:border lg:px-4">
                     <div class="flex flex-wrap items-center gap-2">
                         <button type="button" @click="filtersOpen = true"
-                                class="inline-flex items-center gap-2 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold transition-all hover:border-neutral-400 lg:hidden">
+                                class="inline-flex shrink-0 items-center gap-2 rounded-xl border border-neutral-300 bg-white px-2.5 py-2 sm:px-3 text-sm font-semibold transition-all hover:border-neutral-400 lg:hidden">
                             <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75"/></svg>
                             {{ t('catalog.toggle_filters') }}
                             {% if active_filters|length %}
@@ -142,7 +142,21 @@
                             {% endif %}
                         </button>
 
-                        <div class="relative min-w-[12rem] flex-1">
+                        {# «La tua taglia»: apre il pannello sul filtro Taglie (niente input duplicati) #}
+                        {% if size_facets is not empty %}
+                            <button type="button" @click="filtersOpen = true"
+                                    class="inline-flex min-w-0 shrink items-center gap-1 rounded-xl border bg-white px-2.5 py-2 sm:px-3 text-sm font-semibold transition-all lg:hidden
+                                           {{ filters.sizes is not empty ? 'border-ink' : 'border-neutral-300 hover:border-neutral-400' }}">
+                                <span class="truncate">
+                                    {% if filters.sizes|length == 1 %}{{ t('catalog.size_short') }} {{ filters.sizes|first }}
+                                    {% elseif filters.sizes|length > 1 %}{{ t('catalog.filter_sizes') }} ({{ filters.sizes|length }})
+                                    {% else %}{{ t('catalog.your_size') }}{% endif %}
+                                </span>
+                                <svg class="h-3.5 w-3.5 shrink-0 text-neutral-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+                            </button>
+                        {% endif %}
+
+                        <div class="relative order-first basis-full sm:order-none sm:basis-auto sm:min-w-[12rem] sm:flex-1">
                             <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
                             <label for="f-q" class="sr-only">{{ t('catalog.search_placeholder') }}</label>
                             <input type="search" id="f-q" name="q" value="{{ filters.q }}" form="catalog-filters"
@@ -151,11 +165,11 @@
                             <kbd class="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-neutral-300 bg-neutral-50 px-1.5 text-[10px] font-semibold text-neutral-400 sm:block">/</kbd>
                         </div>
 
-                        <label for="f-sort" class="sr-only">{{ t('catalog.sort_label') }}</label>
+                        <label for="f-sort" class="sr-only shrink-0 text-xs font-semibold text-neutral-500 sm:not-sr-only">{{ t('catalog.sort_label') }}</label>
                         <select id="f-sort" name="ordina" form="catalog-filters" data-autosubmit data-default="rilevanza"
-                                class="rounded-xl border-neutral-300 py-2 text-sm transition-colors focus:border-amber-500 focus:ring-amber-500">
+                                class="min-w-0 flex-1 rounded-xl border-neutral-300 py-2 pl-3 pr-8 text-sm sm:flex-none sm:pr-10 transition-colors focus:border-amber-500 focus:ring-amber-500">
                             {% for s in sorts %}
-                                <option value="{{ s }}" {{ filters.sort == s ? 'selected' }}>{{ t('catalog.sort_label') }}: {{ t('catalog.sort_' ~ s) }}</option>
+                                <option value="{{ s }}" {{ filters.sort == s ? 'selected' }}>{{ t('catalog.sort_' ~ s) }}</option>
                             {% endfor %}
                         </select>
 
