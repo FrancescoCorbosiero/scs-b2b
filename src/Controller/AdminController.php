@@ -16,6 +16,7 @@ use App\Service\DropshipOrderService;
 use App\Service\FeedSyncService;
 use App\Service\OrderMailer;
 use App\Service\OrderService;
+use App\Service\MarginPreview;
 use App\Service\PricingService;
 use App\Service\ReceiptService;
 use App\Service\ShippingService;
@@ -50,6 +51,7 @@ final class AdminController
         private readonly OrderService $orderService,
         private readonly ShippingService $shipping,
         private readonly SyncHealth $syncHealth,
+        private readonly MarginPreview $marginPreview,
     ) {
     }
 
@@ -309,8 +311,13 @@ final class AdminController
             $rule['matching_products'] = $this->marginRules->matchingProductsCount($rule['match_type'], $rule['match_value']);
             $rules[] = $rule;
         }
+        $query = $request->getQueryParams();
+        $previewSku = mb_substr(trim(is_string($query['anteprima'] ?? null) ? $query['anteprima'] : ''), 0, 64);
+        $preview = $previewSku !== '' ? $this->marginPreview->forSku($previewSku) : null;
 
         return $this->view->render($response, 'admin/margins.twig', [
+            'preview_sku' => $previewSku,
+            'preview' => $preview,
             'rules' => $rules,
             'size_categories' => SizeCategory::ALL,
             'default_margin_type' => $this->settings->get('default_margin_type', 'percent'),
@@ -406,23 +413,40 @@ final class AdminController
         return $this->repriceAndRedirect($response);
     }
 
-    public function vatRateSave(Request $request, Response $response): Response
+    /**
+     * Tutte le aliquote in un colpo solo: rates[CC] => valore. Si salvano
+     * solo quelle cambiate; con un valore non valido non si salva nulla.
+     */
+    public function vatRatesSaveAll(Request $request, Response $response): Response
     {
         $body = (array) ($request->getParsedBody() ?? []);
-        $country = is_string($body['country'] ?? null) ? strtoupper(trim($body['country'])) : '';
-        $rate = $body['vat_rate'] ?? null;
-        // "Ripristina" sulla riga: l'aliquota torna a quella standard del paese
-        if (($body['action'] ?? '') === 'restore') {
-            $rate = VatRateRepository::standardRate($country);
+        $posted = is_array($body['rates'] ?? null) ? $body['rates'] : [];
+        $current = [];
+        foreach ($this->vatRates->all() as $row) {
+            $current[(string) $row['country_code']] = (float) $row['vat_rate'];
         }
+        $changes = [];
+        foreach ($posted as $country => $rate) {
+            $country = strtoupper(trim((string) $country));
+            if (!array_key_exists($country, $current)) {
+                continue;
+            }
+            if (!is_numeric($rate) || (float) $rate < 0 || (float) $rate > 100) {
+                $this->session->flash('error', $this->lang->t('margins.vat_invalid_country', ['country' => $country]));
 
-        if (!is_numeric($rate) || (float) $rate < 0 || (float) $rate > 100
-            || !$this->vatRates->updateRate($country, (float) $rate)) {
-            $this->session->flash('error', $this->lang->t('margins.error_invalid'));
-        } else {
-            // le aliquote toccano solo il VAT a fine ordine: nessun reprice necessario
-            $this->session->flash('success', $this->lang->t('margins.vat_saved', ['country' => $country]));
+                return Http::redirect($response, '/admin/margini');
+            }
+            if (abs((float) $rate - $current[$country]) >= 0.005) {
+                $changes[$country] = (float) $rate;
+            }
         }
+        foreach ($changes as $country => $rate) {
+            $this->vatRates->updateRate($country, $rate);
+        }
+        // le aliquote toccano solo il VAT a fine ordine: nessun reprice necessario
+        $this->session->flash('success', $changes === []
+            ? $this->lang->t('margins.vat_unchanged')
+            : $this->lang->t('margins.vat_saved_all', ['n' => count($changes), 'countries' => implode(', ', array_keys($changes))]));
 
         return Http::redirect($response, '/admin/margini');
     }
@@ -527,6 +551,7 @@ final class AdminController
             'sku' => $sku,
             'product' => $product,
             'not_found' => $sku !== '' && $product === null,
+            'recommended' => $this->products->recommendedProducts(),
         ]);
     }
 
@@ -542,6 +567,9 @@ final class AdminController
             $this->session->flash('error', $this->lang->t('admin.order_not_found'));
         }
 
-        return Http::redirect($response, '/admin/recommended?sku=' . rawurlencode($sku));
+        // dall'elenco «già in evidenza» si torna all'elenco, non alla ricerca
+        return Http::redirect($response, ($body['from'] ?? '') === 'list'
+            ? '/admin/recommended'
+            : '/admin/recommended?sku=' . rawurlencode($sku));
     }
 }

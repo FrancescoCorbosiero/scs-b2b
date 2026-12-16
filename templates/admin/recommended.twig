@@ -35,5 +35,35 @@
                 </form>
             </div>
         {% endif %}
+
+        {# ── Elenco dei prodotti già in evidenza ── #}
+        <section class="ui-card" aria-labelledby="rec-list-title">
+            <h2 id="rec-list-title" class="flex items-center gap-2 border-b border-neutral-100 px-5 py-3.5 font-semibold">
+                {{ t('admin.recommended_list') }}
+                <span class="ui-badge ui-badge-neutral">{{ recommended|length }}</span>
+            </h2>
+            {% if recommended %}
+                <ul class="divide-y divide-neutral-100">
+                    {% for r in recommended %}
+                        <li class="flex items-center gap-3 px-5 py-2.5">
+                            <img src="{{ r.image_url ?: '/placeholder.svg' }}" alt="" loading="lazy" data-fallback="/placeholder.svg" class="h-10 w-10 shrink-0 rounded-lg bg-neutral-50 object-contain">
+                            <a href="/admin/recommended?sku={{ r.sku|url_encode }}" class="min-w-0">
+                                <span class="block truncate text-sm font-semibold">{{ r.name }}</span>
+                                <span class="block font-mono text-xs text-muted">{{ r.sku }} · {{ r.brand }}</span>
+                            </a>
+                            <form method="post" action="/admin/recommended" class="ml-auto shrink-0">
+                                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                                <input type="hidden" name="sku" value="{{ r.sku }}">
+                                <input type="hidden" name="recommended" value="0">
+                                <input type="hidden" name="from" value="list">
+                                <button type="submit" class="ui-btn ui-btn-secondary ui-btn-sm">{{ t('admin.recommended_remove') }}</button>
+                            </form>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="px-5 py-5 text-sm text-muted">{{ t('admin.recommended_list_none') }}</p>
+            {% endif %}
+        </section>
     </div>
 {% endblock %}

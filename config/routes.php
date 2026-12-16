@@ -140,7 +140,7 @@ return static function (App $app): void {
         $group->post('/margini/regole/{id:[0-9]+}/attiva', [AdminController::class, 'marginRuleToggle']);
         $group->post('/margini/regole/{id:[0-9]+}/elimina', [AdminController::class, 'marginRuleDelete']);
         $group->post('/margini/default', [AdminController::class, 'marginDefaultSave']);
-        $group->post('/margini/vat', [AdminController::class, 'vatRateSave']);
+        $group->post('/margini/vat/tutte', [AdminController::class, 'vatRatesSaveAll']);
         // azzera/ripristina: i due componenti UX presenti in tutta l'area margini
         $group->post('/margini/regole/azzera', [AdminController::class, 'marginRulesClear']);
         $group->post('/margini/regole/ripristina', [AdminController::class, 'marginRulesRestore']);

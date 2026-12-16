@@ -753,4 +753,30 @@ final class ProductRepository
 
         return $stmt->rowCount() > 0;
     }
+
+    /**
+     * Prodotti attivi messi «In evidenza» (badge Recommended), per l'elenco
+     * in /admin/recommended. Nessun prezzo.
+     *
+     * @return list<array{sku: string, name: string, brand: string, image_url: string|null, source: string}>
+     */
+    public function recommendedProducts(): array
+    {
+        $stmt = $this->pdo->query(
+            'SELECT sku, name, brand, image_url, source FROM products
+             WHERE is_recommended = 1 AND is_active = 1 ORDER BY brand, name'
+        );
+        $rows = [];
+        foreach ($stmt === false ? [] : $stmt->fetchAll() as $row) {
+            $rows[] = [
+                'sku' => (string) $row['sku'],
+                'name' => (string) $row['name'],
+                'brand' => (string) $row['brand'],
+                'image_url' => $row['image_url'] !== null ? (string) $row['image_url'] : null,
+                'source' => (string) $row['source'],
+            ];
+        }
+
+        return $rows;
+    }
 }
