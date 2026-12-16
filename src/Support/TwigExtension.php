@@ -19,6 +19,7 @@ final class TwigExtension extends AbstractExtension
     {
         return [
             new TwigFunction('t', $this->translate(...)),
+            new TwigFunction('asset', self::asset(...)),
         ];
     }
 
@@ -35,6 +36,24 @@ final class TwigExtension extends AbstractExtension
     public function translate(string $key, array $params = []): string
     {
         return $this->lang->t($key, $params);
+    }
+
+    /**
+     * URL di un file in public/ con la versione in coda (?v=…), presa dalla
+     * data di modifica del file: nginx serve /assets/ come immutable per 7
+     * giorni, quindi senza versione il browser terrebbe il CSS/JS vecchio
+     * anche dopo un deploy.
+     */
+    public static function asset(string $path): string
+    {
+        static $versions = [];
+        if (!array_key_exists($path, $versions)) {
+            $file = dirname(__DIR__, 2) . '/public' . $path;
+            $mtime = is_file($file) ? filemtime($file) : false;
+            $versions[$path] = $mtime !== false ? base_convert((string) $mtime, 10, 36) : null;
+        }
+
+        return $versions[$path] !== null ? $path . '?v=' . $versions[$path] : $path;
     }
 
     /**

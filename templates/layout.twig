@@ -17,10 +17,10 @@
         <meta property="og:image" content="{{ app_url }}/logo.png">
         <link rel="canonical" href="{{ app_url }}{{ current_path }}">
     {% endif %}
-    <link rel="stylesheet" href="/assets/app.css">
+    <link rel="stylesheet" href="{{ asset('/assets/app.css') }}">
     {# app.js PRIMA di Alpine: registra i componenti su alpine:init (pro-forma) #}
-    <script defer src="/assets/app.js"></script>
-    <script defer src="/assets/alpine.min.js"></script>
+    <script defer src="{{ asset('/assets/app.js') }}"></script>
+    <script defer src="{{ asset('/assets/alpine.min.js') }}"></script>
     <script defer src="https://alpacode.it/badge.js"></script>
 </head>
 <body class="min-h-screen {{ (public_page ?? false) ? 'scs-public bg-paper' : 'bg-neutral-100' }}{{ (current_path starts with '/admin' and is_admin_authed) ? ' xl:pl-60' }} text-neutral-900 antialiased flex flex-col">
