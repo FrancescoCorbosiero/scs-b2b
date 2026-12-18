@@ -185,12 +185,15 @@ dall'export Excel** — che è il listino di ciò che si può ordinare, quindi
 salta anche le singole taglie a quantità 0. L'interruttore "Solo disponibili"
 li toglie del tutto dalla vista.
 
-**IVA mai addebitata** (`VAT_ON_ORDER=0`, docs/04): il totale della richiesta
-è `merce + spedizione` e coincide con l'importo da bonificare. Il messaggio è
-ripetuto lungo tutto il percorso — banner catalogo, footer, riepilogo
-carrello, anteprima del form ordine ("Totale da bonificare"), email con le
-coordinate bancarie, ricevuta pro-forma, home e `/come-ordinare` — perché è
-la promessa B2B della piattaforma.
+**IVA addebitata in base al paese** (`VAT_ON_ORDER=1`, scelta del titolare da
+dicembre 2026, docs/04): il riepilogo carrello e il form ordine mostrano la riga
+IVA del paese di residenza (22% Italia, reverse charge 0% con P.IVA UE, export
+0% extra-UE) e il "Totale da bonificare (IVA inclusa)". Nel carrello è una
+stima sul paese scelto in header; il form la ricalcola su paese + P.IVA e il
+server resta l'unica verità. I testi del percorso — banner catalogo, footer,
+hint del paese in header, hint P.IVA, home e `/come-ordinare` — hanno una
+variante `*_charged` in `lang/` scelta da `vat_charged`; con `VAT_ON_ORDER=0`
+tornano i testi "nessuna IVA aggiunta, si bonifica il netto".
 
 **Azzera / Ripristina** (`components/_reset.twig` + `assets/js/app.js`): due
 componenti riusabili presenti dove si seleziona o si configura qualcosa.

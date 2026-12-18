@@ -41,7 +41,7 @@
                             </span>
                         </div>
                         <p class="mt-4 leading-relaxed text-neutral-600">
-                            {{ t('steps.' ~ i ~ '_text', {min: shipping.days_min, max: shipping.days_max, minimum: min_order_items, free: shipping.free_from}) }}
+                            {{ t('steps.' ~ i ~ '_text' ~ (vat_charged and i in [2, 3] ? '_charged'), {min: shipping.days_min, max: shipping.days_max, minimum: min_order_items, free: shipping.free_from}) }}
                         </p>
 
                         <ul class="mt-4 grid gap-2 sm:grid-cols-2">

@@ -34,7 +34,7 @@
         <span data-summary-vat>{{ vat_charged ? cart_vat.amount|eur : '—' }}</span>
     </div>
     <div class="flex justify-between border-t border-neutral-200 pt-2 text-sm">
-        <span class="font-semibold">{{ vat_charged ? t('order.total_estimated') : t('order.total_to_pay') }}</span>
+        <span class="font-semibold">{{ t('order.total_to_pay' ~ (vat_charged ? '_charged')) }}</span>
         <strong class="text-lg" data-summary-gross>{{ cart_vat.gross|eur }}</strong>
     </div>
     <p class="text-xs {{ vat_charged ? 'text-neutral-500' : 'font-medium text-emerald-700' }}">

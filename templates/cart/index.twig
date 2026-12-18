@@ -159,7 +159,7 @@
             <div class="flex items-center gap-3">
                 <div class="min-w-0 flex-1">
                     <p class="truncate text-[11px] uppercase tracking-wide text-neutral-400">
-                        <span data-summary-items>{{ cart.total_items }}</span> {{ t('cart.pieces') }} · {{ t('order.total_estimated') }}
+                        <span data-summary-items>{{ cart.total_items }}</span> {{ t('cart.pieces') }} · {{ vat_charged ? t('cart.total_vat_included') : t('order.total_estimated') }}
                     </p>
                     <p class="truncate text-lg font-bold leading-tight" data-summary-gross>{{ cart_vat.gross|eur }}</p>
                     <p data-minimum-warning class="{{ meets_minimum ? 'hidden' }} truncate text-[11px] font-medium text-amber-700">

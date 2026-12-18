@@ -46,7 +46,7 @@
                             <span class="hidden sm:inline">{{ t('catalog.export') }}</span>
                         </a>
                         {# prezzi netti: promemoria in una riga sotto il titolo (la vetrina non ha prezzi) #}
-                        <p class="w-full text-xs text-neutral-600">{{ t('catalog.vat_notice') }}</p>
+                        <p class="w-full text-xs text-neutral-600">{{ t('catalog.vat_notice' ~ (vat_charged ? '_charged')) }}</p>
                     {% endif %}
                 </div>
 

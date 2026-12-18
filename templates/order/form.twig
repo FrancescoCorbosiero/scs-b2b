@@ -67,7 +67,7 @@
                     <input type="text" id="o-vat-number" name="vat_number" required maxlength="32" value="{{ old.vat_number ?? '' }}"
                            placeholder="{{ t('order.vat_number_placeholder') }}"
                            class="w-full rounded-lg border-neutral-300 focus:border-amber-500 focus:ring-amber-500">
-                    <p class="mt-1 text-xs text-neutral-400">{{ t('order.vat_number_hint') }}</p>
+                    <p class="mt-1 text-xs text-neutral-400">{{ t('order.vat_number_hint' ~ (vat_charged ? '_charged')) }}</p>
                 </div>
             </div>
             {# ── Dropshipping: consegna diretta al cliente finale del rivenditore ── #}
@@ -235,7 +235,7 @@
                         <span data-vat-amount>—</span>
                     </div>
                     <div class="flex justify-between font-bold border-t border-neutral-200 pt-2">
-                        <span>{{ vat_charged ? t('order.total_estimated') : t('order.total_to_pay') }}</span>
+                        <span>{{ t('order.total_to_pay' ~ (vat_charged ? '_charged')) }}</span>
                         {# senza JS resta l'imponibile merce + spedizione (il VAT lo calcola il server) #}
                         <span data-vat-gross>{{ (cart.total_amount + shipping.amount)|eur }}</span>
                     </div>

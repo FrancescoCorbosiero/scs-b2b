@@ -65,7 +65,16 @@ taglie del prodotto.
   è anche la regola valutata per prima, quindi un prezzo fisso batte sempre
   le regole di brand/nome/categoria.
 
-## Niente IVA: il cliente bonifica il netto
+## IVA alla richiesta d'ordine
+
+> **Dicembre 2026**: il titolare ha chiesto di mostrare e addebitare l'IVA in
+> base al paese di residenza, così che il "Totale da bonificare" la includa:
+> in produzione `VAT_ON_ORDER=1` (colonna di destra della tabella sotto).
+> I prezzi di listino restano sempre netti. Quanto segue descrive anche il
+> comportamento con `VAT_ON_ORDER=0` (netto, solo Nota IVA indicativa in
+> pro-forma), che resta disponibile con una riga di `.env`.
+
+### Con `VAT_ON_ORDER=0`: il cliente bonifica il netto
 
 **I prezzi mostrati sono sempre VAT esclusa** — catalogo, carrello, export
 Excel, email — e con `VAT_ON_ORDER=0` (default) **nessuna imposta viene

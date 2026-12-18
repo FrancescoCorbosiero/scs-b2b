@@ -304,7 +304,7 @@
                         {{ t('home.mini_vat_excluded') }}
                     </span>
                     <h3 class="mt-auto pt-8 text-xl font-bold">{{ t('home.value_2_title') }}</h3>
-                    <p class="mt-2 text-sm leading-relaxed text-neutral-600">{{ t('home.value_2_text') }}</p>
+                    <p class="mt-2 text-sm leading-relaxed text-neutral-600">{{ t('home.value_2_text' ~ (vat_charged ? '_charged')) }}</p>
                 </article>
 
                 {# 3. taglia per taglia: selettore EU/US interattivo #}
@@ -379,7 +379,7 @@
                         </div>
                     </div>
                     <h3 class="mt-7 text-xl font-bold">{{ t('home.value_5_title') }}</h3>
-                    <p class="mt-2 text-sm leading-relaxed text-neutral-600">{{ t('home.value_5_text') }}</p>
+                    <p class="mt-2 text-sm leading-relaxed text-neutral-600">{{ t('home.value_5_text' ~ (vat_charged ? '_charged')) }}</p>
                 </article>
 
                 {# 6. ricevuta pro-forma: striscia larga #}
@@ -533,7 +533,7 @@
                                 </dd>
                             </div>
                         </dl>
-                        <p class="mt-4 rounded-xl bg-neutral-50 px-4 py-3 text-xs leading-relaxed text-neutral-500">{{ t('home.checker_note') }}</p>
+                        <p class="mt-4 rounded-xl bg-neutral-50 px-4 py-3 text-xs leading-relaxed text-neutral-500">{{ t('home.checker_note' ~ (vat_charged ? '_charged')) }}</p>
                     </div>
                 </div>
             {% endif %}

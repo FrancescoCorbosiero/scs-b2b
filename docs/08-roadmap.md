@@ -116,7 +116,9 @@ end-to-end con un mock dell'API ordini e un server SMTP locale.
 6. Serve un testo legale/privacy sul form ordine (i dati restano a uso interno)?
 7. **P.IVA / reverse charge**: oggi la validazione è solo sul formato (niente
    VIES). Serve la verifica VIES automatica in futuro?
-8. **IVA non addebitata (`VAT_ON_ORDER=0`)**: il cliente bonifica il netto.
+8. ~~**IVA non addebitata (`VAT_ON_ORDER=0`)**~~ — superata a dicembre 2026:
+   il titolare ha chiesto l'IVA nel totale da bonificare (`VAT_ON_ORDER=1`).
+   Nota storica: con `VAT_ON_ORDER=0` il cliente bonifica il netto.
    Per le cessioni interne italiane l'IVA resta però dovuta e finisce in
    fattura: confermare col commercialista come si chiude il cerchio
    (fattura con IVA a fronte di un incasso netto, oppure prezzi già

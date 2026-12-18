@@ -4,7 +4,9 @@
     'use strict';
 
     function formatEur(amount) {
-        return new Intl.NumberFormat('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        // useGrouping 'always': in it-IT Intl non raggruppa le cifre sotto
+        // 10.000 (1346,40) mentre il server scrive 1.346,40
+        return new Intl.NumberFormat('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' })
             .format(parseFloat(amount) || 0) + ' €';
     }
     // usata anche dalle espressioni Alpine della scheda rapida

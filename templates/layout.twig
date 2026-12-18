@@ -165,7 +165,7 @@
             <div class="grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
                     <img src="/logo.png" alt="{{ company_name }}" class="h-9 w-auto">
-                    <p class="mt-4 text-sm leading-relaxed text-neutral-500">{{ t('footer.vat_excluded') }}</p>
+                    <p class="mt-4 text-sm leading-relaxed text-neutral-500">{{ t('footer.vat_excluded' ~ (vat_charged ? '_charged')) }}</p>
                 </div>
                 <div>
                     <h2 class="mb-4 text-xs font-bold uppercase tracking-[.2em] text-neutral-500">{{ t('footer.col_explore') }}</h2>
@@ -210,7 +210,7 @@
 {% else %}
     <footer class="border-t border-neutral-200 bg-white">
         <div class="max-w-7xl mx-auto px-4 py-5 text-xs text-neutral-500 flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-between">
-            <p>© {{ "now"|date("Y") }} {{ company_name }} — {{ t('footer.vat_excluded') }}</p>
+            <p>© {{ "now"|date("Y") }} {{ company_name }} — {{ t('footer.vat_excluded' ~ (vat_charged ? '_charged')) }}</p>
             <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
                 <a href="{{ main_site_url }}" class="hover:text-neutral-700 underline" rel="noopener">{{ t('footer.main_site') }}</a>
                 {% include 'components/alpacode-badge.twig' with {theme: 'light', locale: locale} only %}
