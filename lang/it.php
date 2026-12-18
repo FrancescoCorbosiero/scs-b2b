@@ -379,6 +379,12 @@ return [
     'receipt.country' => 'Paese',
     'receipt.vat_number' => 'Partita IVA',
     'receipt.vat_note_title' => 'Nota IVA:',
+    'receipt.total_goods' => 'Totale merce (IVA esclusa)',
+    'receipt.taxable' => 'Imponibile (merce + spedizione)',
+    'receipt.total_vat_included' => 'Totale IVA inclusa',
+    'receipt.vat_applied_title' => 'IVA applicata:',
+    'receipt.vat_applied' => 'aliquota :rate% in base al paese di residenza (:country), calcolata sull\'imponibile di :taxable (merce + spedizione) = IVA :vat. Il totale di questa richiesta, :total, è IVA inclusa ed è l\'importo da bonificare.',
+    'receipt.vat_applied_document' => 'aliquota :rate% in base al paese di residenza (:country), calcolata sull\'imponibile di :taxable (merce + spedizione) = IVA :vat. Il totale di questo documento, :total, è IVA inclusa.',
     'receipt.vat_note' => 'con l\'IVA al :rate% il totale di questa richiesta sarebbe di :total (imponibile :taxable + IVA :vat). Importo solo indicativo: su questa richiesta non è stata addebitata alcuna imposta e il trattamento IVA è definito nella fattura.',
     'receipt.disclaimer' => 'Documento pro-forma non valido ai fini fiscali. Non costituisce fattura: gli importi sono indicativi e soggetti a conferma da parte del nostro staff.',
     // pro-forma manuali (/admin/proforma): PDF ed email al cliente

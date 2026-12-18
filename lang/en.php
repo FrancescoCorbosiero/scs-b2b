@@ -379,6 +379,12 @@ return [
     'receipt.country' => 'Country',
     'receipt.vat_number' => 'VAT number',
     'receipt.vat_note_title' => 'VAT note:',
+    'receipt.total_goods' => 'Goods total (VAT excluded)',
+    'receipt.taxable' => 'Taxable amount (goods + shipping)',
+    'receipt.total_vat_included' => 'Total VAT included',
+    'receipt.vat_applied_title' => 'VAT applied:',
+    'receipt.vat_applied' => ':rate% rate based on the country of residence (:country), calculated on the taxable amount of :taxable (goods + shipping) = VAT :vat. The total of this request, :total, includes VAT and is the amount to transfer.',
+    'receipt.vat_applied_document' => ':rate% rate based on the country of residence (:country), calculated on the taxable amount of :taxable (goods + shipping) = VAT :vat. The total of this document, :total, includes VAT.',
     'receipt.vat_note' => 'with VAT at :rate% the total of this request would be :total (taxable amount :taxable + VAT :vat). Indicative amount only: no tax has been charged on this request and VAT treatment is defined on the invoice.',
     'receipt.disclaimer' => 'Pro-forma document, not valid for tax purposes. This is not an invoice: amounts are indicative and subject to confirmation by our staff.',
     // manual pro-forma receipts (/admin/proforma): customer PDF and email

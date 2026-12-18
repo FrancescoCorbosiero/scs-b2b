@@ -114,4 +114,24 @@ final class ReceiptServiceTest extends TestCase
 
         self::assertStringStartsWith('%PDF-', $pdf);
     }
+
+    /** VAT_ON_ORDER=1: imponibile, aliquota e IVA per esteso, totale "IVA inclusa". */
+    public function testChargedVatIsSpelledOutOnTheReceipt(): void
+    {
+        $text = self::text($this->receipts->renderHtml(self::order([
+            'vat_rate' => '22.00',
+            'vat_amount' => '103.40',
+            'shipping_amount' => '10.00',
+            'total_gross' => '573.40',
+        ]), 'it'));
+
+        self::assertStringContainsString('Totale merce (IVA esclusa) 460,00 €', $text);
+        self::assertStringContainsString('Imponibile (merce + spedizione) 470,00 €', $text);
+        self::assertStringContainsString('IVA/VAT (22%) 103,40 €', $text);
+        self::assertStringContainsString('Totale IVA inclusa 573,40 €', $text);
+        self::assertStringContainsString('IVA applicata: aliquota 22% in base al paese di residenza (Italia)', $text);
+        // niente nota "indicativa" né "non addebitata" quando l'IVA è nel totale
+        self::assertStringNotContainsString('Nota IVA', $text);
+        self::assertStringNotContainsString('non addebitata', $text);
+    }
 }

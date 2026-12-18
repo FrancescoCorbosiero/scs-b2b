@@ -74,6 +74,14 @@ taglie del prodotto.
 > comportamento con `VAT_ON_ORDER=0` (netto, solo Nota IVA indicativa in
 > pro-forma), che resta disponibile con una riga di `.env`.
 
+**Ricevuta pro-forma con IVA addebitata** (`VAT_ON_ORDER=1`): i totali
+riportano per esteso "Totale merce (IVA esclusa)", "Spedizione", "Imponibile
+(merce + spedizione)", la riga IVA con l'aliquota (es. 22%) e "Totale IVA
+inclusa"; sotto, il riquadro "IVA applicata" ripete aliquota, paese di
+residenza, imponibile, IVA e totale da bonificare. Con reverse charge ed
+export restano la riga a 0% e la nota di legge. Vale anche per le pro-forma
+manuali (testo riferito "a questo documento").
+
 ### Con `VAT_ON_ORDER=0`: il cliente bonifica il netto
 
 **I prezzi mostrati sono sempre VAT esclusa** — catalogo, carrello, export

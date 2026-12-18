@@ -125,9 +125,13 @@ final class ReceiptService
     {
         $vatNote = $this->vat->indicativeVat($order);
         if ($vatNote !== null) {
-            // 22.0 → "22", 25.5 → "25,5": stesso formato italiano degli importi
-            $vatNote['rate_label'] = rtrim(rtrim(number_format($vatNote['rate'], 2, ',', ''), '0'), ',');
+            $vatNote['rate_label'] = self::rateLabel((float) $vatNote['rate']);
         }
+        // IVA addebitata (VAT_ON_ORDER=1): imponibile = merce + spedizione,
+        // come al calcolo della richiesta (OrderService / ManualReceiptService)
+        $taxableCents = (int) round((float) ($order['total_amount'] ?? 0) * 100)
+            + (int) round((float) ($order['shipping_amount'] ?? 0) * 100);
+        $vatCharged = (float) ($order['vat_amount'] ?? 0) > 0;
 
         $previous = $this->lang->locale();
         $this->lang->setLocale($locale);
@@ -137,6 +141,9 @@ final class ReceiptService
                 'manual' => (bool) ($extra['manual'] ?? false),
                 'bank' => $this->config->bankDetails(),
                 'vat_note' => $vatNote,
+                'vat_charged_on_doc' => $vatCharged,
+                'taxable' => sprintf('%d.%02d', intdiv($taxableCents, 100), $taxableCents % 100),
+                'vat_rate_label' => self::rateLabel((float) ($order['vat_rate'] ?? 0)),
                 'company' => [
                     'name' => $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING'),
                     'owner' => $this->config->str('CONTACT_OWNER_NAME'),
@@ -150,5 +157,11 @@ final class ReceiptService
         } finally {
             $this->lang->setLocale($previous);
         }
+    }
+
+    /** 22.0 → "22", 25.5 → "25,5": stesso formato italiano degli importi. */
+    private static function rateLabel(float $rate): string
+    {
+        return rtrim(rtrim(number_format($rate, 2, ',', ''), '0'), ',');
     }
 }

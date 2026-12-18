@@ -108,24 +108,29 @@
             <td class="right">{{ order.total_items }}</td>
         </tr>
         <tr>
-            <td class="muted">{{ t('email.total_net') }}</td>
+            <td class="muted">{{ t('receipt.total_goods') }}</td>
             <td class="right">{{ order.total_amount|eur }}</td>
         </tr>
         <tr>
             <td class="muted">{{ t('email.shipping') }}</td>
             <td class="right">{{ (order.shipping_amount ?? 0) > 0 ? (order.shipping_amount|eur) : t('cart.shipping_free') }}</td>
         </tr>
+        {# imponibile esplicito: merce + spedizione, la base su cui si calcola l'IVA #}
+        <tr>
+            <td class="muted">{{ t('receipt.taxable') }}</td>
+            <td class="right">{{ taxable|eur }}</td>
+        </tr>
         <tr>
             <td class="muted">
                 {% if order.vat_scheme == 'reverse_charge' %}{{ t('vat.label_reverse') }}
                 {% elseif order.vat_scheme == 'export' %}{{ t('vat.label_export') }}
                 {% elseif (order.vat_rate ?? 0) == 0 %}{{ t('vat.label_not_charged') }}
-                {% else %}{{ t('vat.label_rate', {rate: order.vat_rate ?? 0}) }}{% endif %}
+                {% else %}{{ t('vat.label_rate', {rate: vat_rate_label}) }}{% endif %}
             </td>
             <td class="right">{{ (order.vat_amount ?? '0.00')|eur }}</td>
         </tr>
         <tr class="grand">
-            <td>{{ t('email.total_gross') }}</td>
+            <td>{{ vat_charged_on_doc ? t('receipt.total_vat_included') : t('email.total_gross') }}</td>
             <td class="right">{{ ((order.total_gross is defined and order.total_gross > 0) ? order.total_gross : order.total_amount)|eur }}</td>
         </tr>
     </table>
@@ -140,6 +145,18 @@
                 total: vat_note.total_gross|eur,
                 taxable: vat_note.taxable|eur,
                 vat: vat_note.vat_amount|eur,
+            }) }}
+        </div>
+    {% elseif vat_charged_on_doc %}
+        {# IVA addebitata (VAT_ON_ORDER=1): aliquota, base e importo per esteso #}
+        <div class="vatnote">
+            <strong>{{ t('receipt.vat_applied_title') }}</strong>
+            {{ t(manual ? 'receipt.vat_applied_document' : 'receipt.vat_applied', {
+                rate: vat_rate_label,
+                country: t('country.' ~ (order.country_code ?? 'IT')),
+                taxable: taxable|eur,
+                vat: (order.vat_amount ?? '0.00')|eur,
+                total: ((order.total_gross is defined and order.total_gross > 0) ? order.total_gross : order.total_amount)|eur,
             }) }}
         </div>
     {% elseif order.vat_scheme == 'reverse_charge' %}
