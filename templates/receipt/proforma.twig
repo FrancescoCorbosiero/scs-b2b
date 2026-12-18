@@ -122,7 +122,8 @@
         </tr>
         <tr>
             <td class="muted">
-                {% if order.vat_scheme == 'reverse_charge' %}{{ t('vat.label_reverse') }}
+                {% if order.vat_scheme == 'manual' %}{{ t('vat.label_rate', {rate: vat_rate_label}) }}
+                {% elseif order.vat_scheme == 'reverse_charge' %}{{ t('vat.label_reverse') }}
                 {% elseif order.vat_scheme == 'export' %}{{ t('vat.label_export') }}
                 {% elseif (order.vat_rate ?? 0) == 0 %}{{ t('vat.label_not_charged') }}
                 {% else %}{{ t('vat.label_rate', {rate: vat_rate_label}) }}{% endif %}
@@ -137,7 +138,24 @@
 
     {# IVA non addebitata (VAT_ON_ORDER=0) su uno schema con aliquota di legge:
        quanto varrebbe la richiesta con l'IVA, solo a titolo informativo #}
-    {% if vat_note %}
+    {% if order.vat_scheme == 'manual' %}
+        {# IVA impostata a mano dall'admin (pro-forma manuali): aliquota scelta
+           e motivazione facoltativa, al posto delle note automatiche #}
+        <div class="vatnote">
+            <strong>{{ t('receipt.vat_applied_title') }}</strong>
+            {% if vat_charged_on_doc %}
+                {{ t('receipt.vat_manual', {
+                    rate: vat_rate_label,
+                    taxable: taxable|eur,
+                    vat: (order.vat_amount ?? '0.00')|eur,
+                    total: ((order.total_gross is defined and order.total_gross > 0) ? order.total_gross : order.total_amount)|eur,
+                }) }}
+            {% else %}
+                {{ t('receipt.vat_manual_zero') }}
+            {% endif %}
+            {% if order.vat_reason ?? false %}<br>{{ order.vat_reason }}{% endif %}
+        </div>
+    {% elseif vat_note %}
         <div class="vatnote">
             <strong>{{ t('receipt.vat_note_title') }}</strong>
             {{ t(manual ? 'receipt.vat_note_document' : 'receipt.vat_note', {

@@ -422,4 +422,73 @@ final class ManualReceiptServiceTest extends TestCase
         self::assertSame('Luigi Verdi', $byName['items'][0]['customer_name']);
         self::assertSame(1, $this->repository->paginate(1, 25, $first['receipt_number'])['total']);
     }
+
+    // ── IVA impostata a mano dall'admin ──────────────────────────────
+
+    public function testVatCanBeForcedToZeroWithAnOptionalReasonOnThePdf(): void
+    {
+        // anche con VAT_ON_ORDER=1 e cliente italiano: l'admin decide
+        $service = $this->makeService(chargeVat: true);
+        $reason = 'Non imponibile art. 8 c.1 lett. c DPR 633/72 - dich. d\'intento n. 12/2026';
+        $data = $service->validate(self::input(['vat_mode' => 'zero', 'vat_reason' => $reason]))['data'];
+
+        self::assertNotNull($data);
+        self::assertSame('manual', $data['vat_scheme']);
+        self::assertSame('0.00', $data['vat_rate']);
+        self::assertSame('0.00', $data['vat_amount']);
+        self::assertSame('203.30', $data['total_gross']);
+        self::assertSame($reason, $data['vat_reason']);
+
+        $receipt = $this->repository->find($service->create($data));
+        self::assertNotNull($receipt);
+        $text = self::text($this->receiptService->renderHtml($receipt, 'it', ['manual' => true]));
+        self::assertStringContainsString('IVA/VAT (0%) 0,00 €', $text);
+        self::assertStringContainsString('IVA 0%: nessuna imposta applicata su questo documento.', $text);
+        self::assertStringContainsString($reason, $text);
+        self::assertStringNotContainsString('sarebbe di', $text, 'niente Nota IVA indicativa');
+
+        // senza dicitura va bene lo stesso
+        self::assertTrue($service->validate(self::input(['vat_mode' => 'zero']))['ok']);
+    }
+
+    public function testACustomVatRateIsAppliedOnGoodsPlusShipping(): void
+    {
+        $data = $this->validData(self::input(['vat_mode' => 'custom', 'vat_custom_rate' => '10', 'vat_reason' => '']));
+
+        self::assertSame('manual', $data['vat_scheme']);
+        self::assertSame('10.00', $data['vat_rate']);
+        self::assertSame('20.33', $data['vat_amount'], '10% di 203,30 (merce + spedizione)');
+        self::assertSame('223.63', $data['total_gross']);
+        self::assertNull($data['vat_reason']);
+
+        $receipt = $this->repository->find($this->service->create($data));
+        self::assertNotNull($receipt);
+        $text = self::text($this->receiptService->renderHtml($receipt, 'it', ['manual' => true]));
+        self::assertStringContainsString('IVA/VAT (10%) 20,33 €', $text);
+        self::assertStringContainsString('Totale IVA inclusa 223,63 €', $text);
+        self::assertStringContainsString('aliquota 10% sull\'imponibile di 203,30 €', $text);
+
+        // decimali con la virgola
+        self::assertSame('4.50', $this->validData(self::input(['vat_mode' => 'custom', 'vat_custom_rate' => '4,5%']))['vat_rate']);
+
+        // il form di modifica riporta modalità e aliquota
+        $form = $this->service->formFromReceipt($receipt);
+        self::assertSame('custom', $form['vat_mode']);
+        self::assertSame('10', $form['vat_custom_rate']);
+        $form['show_bank'] = '1'; // come la casella spuntata del browser
+        self::assertSame($data, $this->validData($form));
+    }
+
+    public function testAnInvalidCustomRateIsRejectedAndUnknownModesFallBackToAuto(): void
+    {
+        foreach (['', 'abc', '-1', '150'] as $bad) {
+            $result = $this->service->validate(self::input(['vat_mode' => 'custom', 'vat_custom_rate' => $bad]));
+            self::assertFalse($result['ok'], "aliquota '{$bad}'");
+            self::assertContains('Aliquota IVA personalizzata non valida: un numero da 0 a 100 (es. 10 o 4,5).', $result['errors']);
+        }
+
+        $data = $this->validData(self::input(['vat_mode' => 'boh', 'vat_reason' => 'ignorata']));
+        self::assertSame('domestic', $data['vat_scheme']);
+        self::assertNull($data['vat_reason'], 'in automatico la dicitura non si salva');
+    }
 }

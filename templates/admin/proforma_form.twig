@@ -51,6 +51,8 @@
           x-data="proformaLines"
           data-lines="{{ form.lines|json_encode }}"
           data-shipping="{{ form.shipping }}"
+          data-vat-mode="{{ form.vat_mode }}"
+          data-vat-custom-rate="{{ form.vat_custom_rate }}"
           data-lookup-error="{{ t('proforma.lookup_error') }}"
           data-stock-text="{{ t('proforma.lookup_stock') }}">
         <input type="hidden" name="_csrf" value="{{ csrf_token }}">
@@ -214,6 +216,31 @@
                     <textarea id="pf-notes" name="notes" rows="3" maxlength="2000" class="w-full rounded-lg border-neutral-300 text-sm">{{ form.notes }}</textarea>
                     <p class="mt-1 text-xs text-neutral-400">{{ t('proforma.notes_hint') }}</p>
                 </div>
+                {# IVA: automatica come le richieste d'ordine, oppure forzata a mano #}
+                <fieldset class="rounded-lg border border-neutral-200 p-4 space-y-3">
+                    <legend class="px-1 text-xs font-medium text-neutral-600">{{ t('proforma.field_vat_mode') }}</legend>
+                    <div class="flex flex-wrap gap-x-5 gap-y-2">
+                        {% for mode in ['auto', 'zero', 'custom'] %}
+                            <label class="flex items-center gap-2">
+                                <input type="radio" name="vat_mode" value="{{ mode }}" x-model="vatMode" {{ form.vat_mode == mode ? 'checked' }}
+                                       class="border-neutral-300 text-amber-500 focus:ring-amber-500">
+                                <span>{{ t('proforma.vat_mode_' ~ mode) }}</span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                    <p class="text-xs text-neutral-400">{{ t('proforma.vat_mode_hint') }}</p>
+                    <div class="max-w-[10rem]" x-show="vatMode === 'custom'" {{ form.vat_mode != 'custom' ? 'x-cloak' }}>
+                        <label for="pf-vat_custom_rate" class="block text-xs font-medium text-neutral-600 mb-1">{{ t('proforma.field_vat_custom_rate') }}</label>
+                        <input id="pf-vat_custom_rate" name="vat_custom_rate" x-model="vatCustomRate" inputmode="decimal" placeholder="22"
+                               class="w-full rounded-lg border-neutral-300 text-sm text-right">
+                    </div>
+                    <div x-show="vatMode !== 'auto'" {{ form.vat_mode == 'auto' ? 'x-cloak' }}>
+                        <label for="pf-vat_reason" class="block text-xs font-medium text-neutral-600 mb-1">{{ t('proforma.field_vat_reason') }}</label>
+                        <input id="pf-vat_reason" name="vat_reason" value="{{ form.vat_reason }}" maxlength="500"
+                               class="w-full rounded-lg border-neutral-300 text-sm">
+                        <p class="mt-1 text-xs text-neutral-400">{{ t('proforma.vat_reason_hint') }}</p>
+                    </div>
+                </fieldset>
                 <div>
                     <label class="flex items-start gap-2">
                         <input type="checkbox" name="show_bank" value="1" {{ form.show_bank ? 'checked' }}
@@ -231,7 +258,13 @@
                 <div class="flex justify-between gap-3"><span class="text-neutral-500">{{ t('proforma.preview_items') }}</span><span class="font-semibold" x-text="items"></span></div>
                 <div class="flex justify-between gap-3"><span class="text-neutral-500">{{ t('proforma.preview_net') }}</span><span class="font-semibold" x-text="eur(net)"></span></div>
                 <div class="flex justify-between gap-3 border-t border-neutral-200 pt-2"><span class="text-neutral-500">{{ t('proforma.preview_total') }}</span><strong class="text-base whitespace-nowrap" x-text="eur(total)"></strong></div>
-                <p class="text-xs text-neutral-400">{{ t('proforma.preview_vat') }}</p>
+                <p class="text-xs text-neutral-400" x-show="vatMode === 'auto'">{{ t('proforma.preview_vat') }}</p>
+                <template x-if="vatMode !== 'auto'">
+                    <div class="space-y-2">
+                        <div class="flex justify-between gap-3"><span class="text-neutral-500">{{ t('proforma.preview_vat_line') }} (<span x-text="rateLabel(vatRate)"></span>%)</span><span class="font-semibold" x-text="eur(vatAmount)"></span></div>
+                        <div class="flex justify-between gap-3 border-t border-neutral-200 pt-2"><span class="text-neutral-500">{{ t('proforma.preview_gross') }}</span><strong class="text-base whitespace-nowrap" x-text="eur(total + vatAmount)"></strong></div>
+                    </div>
+                </template>
                 <button type="submit" class="w-full rounded-lg bg-neutral-900 text-white font-semibold py-2.5 hover:bg-neutral-700">
                     {{ editing ? t('proforma.save_update') : t('proforma.save_create') }}
                 </button>

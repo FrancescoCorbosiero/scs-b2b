@@ -23,7 +23,9 @@ use Psr\Log\LoggerInterface;
  *   (Regola d'oro n.1).
  * - IVA come nelle richieste d'ordine: P.IVA obbligatoria, schema da paese +
  *   P.IVA, aliquota azzerata con VAT_ON_ORDER=0 (VatService); imponibile =
- *   righe + spedizione.
+ *   righe + spedizione. In più l'admin può forzarla a mano (vat_mode):
+ *   'zero' (0%) o 'custom' (aliquota libera 0–100%), con una motivazione
+ *   facoltativa stampata sul PDF; si salva con vat_scheme = 'manual'.
  * - PDF dallo stesso template della ricevuta degli ordini; email al cliente
  *   nella sua lingua con il PDF allegato.
  */
@@ -35,6 +37,9 @@ final class ManualReceiptService
     private const MAX_TOTAL_CENTS = 9_999_999_999;     // DECIMAL(10,2)
     private const MAX_NOTES = 2000;
     private const LOCALES = ['it', 'en'];
+    public const VAT_MODES = ['auto', 'zero', 'custom'];
+    public const SCHEME_MANUAL = 'manual';
+    private const MAX_VAT_REASON = 500;
 
     public function __construct(
         private readonly ManualReceiptRepository $receipts,
@@ -58,6 +63,7 @@ final class ManualReceiptService
             'user_id' => '', 'locale' => 'it', 'customer_name' => '', 'company' => '', 'email' => '',
             'phone' => '', 'address_street' => '', 'address_city' => '', 'address_zip' => '',
             'country' => 'IT', 'vat_number' => '', 'shipping' => '', 'notes' => '', 'show_bank' => true,
+            'vat_mode' => 'auto', 'vat_custom_rate' => '', 'vat_reason' => '',
             'lines' => [self::blankLine()],
         ];
     }
@@ -112,6 +118,10 @@ final class ManualReceiptService
             ];
         }
         $shipping = (string) ($receipt['shipping_amount'] ?? '0');
+        $vatMode = 'auto';
+        if (($receipt['vat_scheme'] ?? '') === self::SCHEME_MANUAL) {
+            $vatMode = (float) ($receipt['vat_rate'] ?? 0) > 0 ? 'custom' : 'zero';
+        }
 
         return [
             'user_id' => $receipt['user_id'] !== null ? (string) $receipt['user_id'] : '',
@@ -128,6 +138,9 @@ final class ManualReceiptService
             'shipping' => CartService::cents($shipping) > 0 ? self::formatInput($shipping) : '',
             'notes' => (string) ($receipt['notes'] ?? ''),
             'show_bank' => (bool) ($receipt['show_bank'] ?? true),
+            'vat_mode' => $vatMode,
+            'vat_custom_rate' => $vatMode === 'custom' ? rtrim(rtrim(self::formatInput((string) ($receipt['vat_rate'] ?? '0')), '0'), ',') : '',
+            'vat_reason' => (string) ($receipt['vat_reason'] ?? ''),
             'lines' => $lines !== [] ? $lines : [self::blankLine()],
         ];
     }
@@ -157,6 +170,9 @@ final class ManualReceiptService
             'shipping' => $str('shipping'),
             'notes' => str_replace("\r\n", "\n", $str('notes')),
             'show_bank' => ($input['show_bank'] ?? '') === '1',
+            'vat_mode' => $str('vat_mode'),
+            'vat_custom_rate' => $str('vat_custom_rate'),
+            'vat_reason' => str_replace(["\r\n", "\n"], ' ', $str('vat_reason')),
             'lines' => [],
         ];
         $errors = [];
@@ -183,6 +199,21 @@ final class ManualReceiptService
             $errors[] = $t('error_country');
         } elseif (!VatService::isRequiredVatNumberValid($form['vat_number'], $form['country'])) {
             $errors[] = $t('error_vat_number');
+        }
+        if (!in_array($form['vat_mode'], self::VAT_MODES, true)) {
+            $form['vat_mode'] = 'auto';
+        }
+        $customRate = null;
+        if ($form['vat_mode'] === 'custom') {
+            $rate = CustomProductService::decimal(rtrim($form['vat_custom_rate'], '% '));
+            if ($form['vat_custom_rate'] === '' || !is_numeric($rate) || (float) $rate < 0 || (float) $rate > 100) {
+                $errors[] = $t('error_vat_rate');
+            } else {
+                $customRate = round((float) $rate, 2);
+            }
+        }
+        if (mb_strlen($form['vat_reason']) > self::MAX_VAT_REASON) {
+            $errors[] = $t('error_too_long', ['field' => $t('field_vat_reason'), 'max' => self::MAX_VAT_REASON]);
         }
         if (mb_strlen($form['notes']) > self::MAX_NOTES) {
             $errors[] = $t('error_too_long', ['field' => $t('field_notes'), 'max' => self::MAX_NOTES]);
@@ -271,6 +302,11 @@ final class ManualReceiptService
 
         // ── IVA e totali: stessi calcoli della richiesta d'ordine ──
         $vat = $this->vat->resolve($form['country'], $form['vat_number']);
+        // IVA forzata a mano dall'admin: aliquota sua, schema 'manual'
+        if ($form['vat_mode'] !== 'auto') {
+            $vat['scheme'] = self::SCHEME_MANUAL;
+            $vat['rate'] = $form['vat_mode'] === 'custom' ? (float) $customRate : 0.0;
+        }
         $totalAmount = CartService::money($totalCents);
         $shippingAmount = CartService::money($shippingCents);
         $taxable = CartService::money($totalCents + $shippingCents);
@@ -295,6 +331,7 @@ final class ManualReceiptService
             'vat_scheme' => $vat['scheme'],
             'vat_rate' => number_format($vat['rate'], 2, '.', ''),
             'vat_amount' => $vatAmount,
+            'vat_reason' => $form['vat_mode'] !== 'auto' ? $nullable($form['vat_reason']) : null,
             'lines_json' => json_encode($lines, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             'total_items' => $totalItems,
             'total_amount' => $totalAmount,

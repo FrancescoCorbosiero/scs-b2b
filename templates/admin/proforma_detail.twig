@@ -117,10 +117,13 @@
                 <div class="flex justify-between gap-3"><span class="text-neutral-500">{{ t('email.shipping') }}</span><span>{{ receipt.shipping_amount > 0 ? receipt.shipping_amount|eur : t('cart.shipping_free') }}</span></div>
                 <div class="flex justify-between gap-3">
                     <span class="text-neutral-500">
-                        {{ t('vat.scheme_short.' ~ receipt.vat_scheme) }}{% if receipt.vat_rate > 0 %} ({{ receipt.vat_rate }}%){% endif %}
+                        {{ t('vat.scheme_short.' ~ receipt.vat_scheme) }}{% if receipt.vat_rate > 0 or receipt.vat_scheme == 'manual' %} ({{ receipt.vat_rate + 0 }}%){% endif %}
                     </span>
                     <span>{{ receipt.vat_amount|eur }}</span>
                 </div>
+                {% if receipt.vat_reason %}
+                    <p class="text-xs text-neutral-500">{{ t('proforma.vat_reason_label') }}: {{ receipt.vat_reason }}</p>
+                {% endif %}
                 <div class="flex justify-between gap-3 border-t border-neutral-200 pt-2 text-base"><strong>{{ t('email.total_gross') }}</strong><strong>{{ receipt.total_gross|eur }}</strong></div>
                 <p class="pt-1 text-xs {{ receipt.show_bank ? 'text-neutral-600' : 'text-neutral-400' }}">
                     {{ receipt.show_bank ? '✓' : '—' }} {{ t('proforma.show_bank') }}

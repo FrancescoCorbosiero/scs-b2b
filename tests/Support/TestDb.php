@@ -275,6 +275,7 @@ final class TestDb
             vat_scheme TEXT NOT NULL,
             vat_rate NUMERIC NOT NULL DEFAULT 0,
             vat_amount NUMERIC NOT NULL DEFAULT 0,
+            vat_reason TEXT NULL,
             lines_json TEXT NOT NULL,
             total_items INTEGER NOT NULL DEFAULT 0,
             total_amount NUMERIC NOT NULL DEFAULT 0,

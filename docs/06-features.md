@@ -376,6 +376,15 @@ Minimale, server-rendered (sempre in italiano):
     (`VatService`), aliquota azzerata con `VAT_ON_ORDER=0`, imponibile =
     righe + spedizione; con l'IVA non addebitata il PDF porta la Nota IVA
     indicativa "di questo documento".
+  - **Regime IVA a mano** (12/2026, "massima flessibilità" chiesta dal
+    titolare): oltre ad *Automatico* (sopra), *IVA 0%* e *Aliquota
+    personalizzata* (0–100%, decimali con la virgola) ignorano paese e P.IVA
+    nel calcolo; si salvano con `vat_scheme = 'manual'`. La *Dicitura IVA*
+    è facoltativa (es. riferimento alla dichiarazione d'intento) e finisce
+    sul PDF nel riquadro "IVA applicata". Nessun controllo di merito: la
+    correttezza fiscale è a carico del titolare. L'anteprima del form mostra
+    IVA e totale per le scelte manuali. Le richieste d'ordine dei clienti
+    restano sempre automatiche.
   - **PDF** dallo stesso template della ricevuta degli ordini
     (`receipt/proforma.twig` con `manual`): niente riferimento a una
     richiesta d'ordine; indirizzo, note, coordinate per il bonifico e stato

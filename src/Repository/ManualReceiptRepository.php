@@ -20,7 +20,7 @@ final class ManualReceiptRepository
     private const FIELDS = [
         'user_id', 'locale', 'customer_name', 'company', 'email', 'phone',
         'address_street', 'address_city', 'address_zip', 'country_code', 'vat_number',
-        'vat_scheme', 'vat_rate', 'vat_amount', 'lines_json', 'total_items', 'total_amount',
+        'vat_scheme', 'vat_rate', 'vat_amount', 'vat_reason', 'lines_json', 'total_items', 'total_amount',
         'shipping_amount', 'total_gross', 'notes', 'show_bank',
     ];
 

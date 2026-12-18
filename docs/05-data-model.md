@@ -163,7 +163,10 @@ Schema indicativo: rifinire in fase di implementazione mantenendo nomi e semanti
   `address_street|city|zip` NULL, `country_code`, `vat_number` (obbligatoria)
 - `vat_scheme`, `vat_rate`, `vat_amount`, `total_items`, `total_amount`
   (imponibile righe), `shipping_amount`, `total_gross` — stessi significati e
-  calcoli di `order_requests`
+  calcoli di `order_requests`; in più `vat_scheme = 'manual'` quando l'admin
+  forza l'IVA a mano (0% o aliquota personalizzata, migrazione 0020)
+- `vat_reason` VARCHAR(500) NULL — dicitura IVA facoltativa delle scelte
+  manuali, stampata sul PDF
 - `lines_json` MEDIUMTEXT — righe `{sku, name, size_eu, size_us, barcode, qty,
   unit_price, subtotal}` con i soli prezzi di vendita (`lines` è una parola
   riservata di MySQL)

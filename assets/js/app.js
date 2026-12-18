@@ -56,6 +56,10 @@
             return {
                 lines: [],
                 shipping: '',
+                // IVA: 'auto' la calcola il server (paese + P.IVA); 'zero' e
+                // 'custom' sono forzate dall'admin e l'anteprima le mostra
+                vatMode: 'auto',
+                vatCustomRate: '',
                 lookupError: '',
                 stockText: '',
                 init: function () {
@@ -66,6 +70,8 @@
                         initial = [];
                     }
                     this.shipping = this.$el.getAttribute('data-shipping') || '';
+                    this.vatMode = this.$el.getAttribute('data-vat-mode') || 'auto';
+                    this.vatCustomRate = this.$el.getAttribute('data-vat-custom-rate') || '';
                     this.lookupError = this.$el.getAttribute('data-lookup-error') || '';
                     this.stockText = this.$el.getAttribute('data-stock-text') || '';
                     for (var i = 0; i < initial.length; i++) this.lines.push(this.blank(initial[i]));
@@ -104,6 +110,16 @@
                 },
                 get total() {
                     return this.net + parseAmount(this.shipping);
+                },
+                get vatRate() {
+                    return this.vatMode === 'custom' ? parseAmount(String(this.vatCustomRate).replace('%', '')) : 0;
+                },
+                // stesso arrotondamento del server: IVA sui centesimi dell'imponibile
+                get vatAmount() {
+                    return Math.round(Math.round(this.total * 100) * this.vatRate / 100) / 100;
+                },
+                rateLabel: function (rate) {
+                    return String(Math.round(rate * 100) / 100).replace('.', ',');
                 },
                 eur: formatEur,
                 stock: function (n) {
