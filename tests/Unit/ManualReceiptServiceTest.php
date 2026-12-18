@@ -491,4 +491,71 @@ final class ManualReceiptServiceTest extends TestCase
         self::assertSame('domestic', $data['vat_scheme']);
         self::assertNull($data['vat_reason'], 'in automatico la dicitura non si salva');
     }
+
+    // ── Sconto ───────────────────────────────────────────────────────
+
+    public function testAPercentDiscountReducesTheGoodsBeforeVat(): void
+    {
+        $service = $this->makeService(chargeVat: true);
+        // merce 193,30 − 10% (19,33) = 173,97 + spedizione 10,00 = 183,97 imponibile
+        $data = $service->validate(self::input(['discount_type' => 'percent', 'discount_value' => '10', 'discount_label' => 'Sconto fedeltà']))['data'];
+
+        self::assertNotNull($data);
+        self::assertSame('193.30', $data['total_amount'], 'il totale righe resta prima dello sconto');
+        self::assertSame('percent', $data['discount_type']);
+        self::assertSame('10.00', $data['discount_value']);
+        self::assertSame('19.33', $data['discount_amount']);
+        self::assertSame('40.47', $data['vat_amount'], '22% di 183,97');
+        self::assertSame('224.44', $data['total_gross']);
+
+        $receipt = $this->repository->find($service->create($data));
+        self::assertNotNull($receipt);
+        $text = self::text($this->receiptService->renderHtml($receipt, 'it', ['manual' => true]));
+        self::assertStringContainsString('Totale merce (IVA esclusa) 193,30 €', $text);
+        self::assertStringContainsString('Sconto 10% — Sconto fedeltà −19,33 €', $text);
+        self::assertStringContainsString('Imponibile (merce scontata + spedizione) 183,97 €', $text);
+        self::assertStringContainsString('Totale IVA inclusa 224,44 €', $text);
+        self::assertStringContainsString('imponibile di 183,97 € (merce scontata + spedizione)', $text);
+
+        $form = $service->formFromReceipt($receipt);
+        self::assertSame(['percent', '10', 'Sconto fedeltà'], [$form['discount_type'], $form['discount_value'], $form['discount_label']]);
+    }
+
+    public function testAFixedDiscountAndTheNoteWhenVatIsNotCharged(): void
+    {
+        // VAT_ON_ORDER=0: la Nota IVA indicativa parte dall'imponibile scontato
+        $data = $this->validData(self::input(['discount_type' => 'amount', 'discount_value' => '43,30']));
+        self::assertSame('amount', $data['discount_type']);
+        self::assertSame('43.30', $data['discount_amount']);
+        self::assertSame('160.00', $data['total_gross'], '193,30 − 43,30 + 10,00');
+
+        $receipt = $this->repository->find($this->service->create($data));
+        self::assertNotNull($receipt);
+        $text = self::text($this->receiptService->renderHtml($receipt, 'it', ['manual' => true]));
+        self::assertStringContainsString('Sconto −43,30 €', $text);
+        self::assertStringContainsString('sarebbe di 195,20 € (imponibile 160,00 € + IVA 35,20 €)', $text);
+
+        // email al cliente: stessa riga di sconto
+        $html = $this->twig->render('emails/customer_proforma.twig', ['doc' => $receipt]);
+        self::assertStringContainsString('−43,30 €', self::text($html));
+    }
+
+    public function testInvalidDiscountsAreRejected(): void
+    {
+        $cases = [
+            ['percent', '0', 'Sconto in percentuale non valido: un numero maggiore di 0 e fino a 100 (es. 10 o 7,5).'],
+            ['percent', '120', 'Sconto in percentuale non valido: un numero maggiore di 0 e fino a 100 (es. 10 o 7,5).'],
+            ['amount', 'abc', 'Sconto in euro non valido: un importo maggiore di 0 (es. 50,00).'],
+            ['amount', '500', 'Lo sconto supera il totale merce delle righe.'],
+        ];
+        foreach ($cases as [$type, $value, $error]) {
+            $result = $this->service->validate(self::input(['discount_type' => $type, 'discount_value' => $value]));
+            self::assertFalse($result['ok'], "{$type} {$value}");
+            self::assertContains($error, $result['errors']);
+        }
+
+        // nessuno sconto: valori e descrizione ignorati
+        $data = $this->validData(self::input(['discount_type' => 'none', 'discount_value' => '10', 'discount_label' => 'x']));
+        self::assertSame(['none', '0.00', '0.00', null], [$data['discount_type'], $data['discount_value'], $data['discount_amount'], $data['discount_label']]);
+    }
 }

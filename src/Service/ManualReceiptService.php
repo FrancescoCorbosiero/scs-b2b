@@ -26,6 +26,8 @@ use Psr\Log\LoggerInterface;
  *   righe + spedizione. In più l'admin può forzarla a mano (vat_mode):
  *   'zero' (0%) o 'custom' (aliquota libera 0–100%), con una motivazione
  *   facoltativa stampata sul PDF; si salva con vat_scheme = 'manual'.
+ * - Sconto facoltativo (percentuale o importo fisso) sul totale MERCE,
+ *   prima dell'IVA: imponibile = righe − sconto + spedizione.
  * - PDF dallo stesso template della ricevuta degli ordini; email al cliente
  *   nella sua lingua con il PDF allegato.
  */
@@ -40,6 +42,8 @@ final class ManualReceiptService
     public const VAT_MODES = ['auto', 'zero', 'custom'];
     public const SCHEME_MANUAL = 'manual';
     private const MAX_VAT_REASON = 500;
+    public const DISCOUNT_TYPES = ['none', 'percent', 'amount'];
+    private const MAX_DISCOUNT_LABEL = 255;
 
     public function __construct(
         private readonly ManualReceiptRepository $receipts,
@@ -64,6 +68,7 @@ final class ManualReceiptService
             'phone' => '', 'address_street' => '', 'address_city' => '', 'address_zip' => '',
             'country' => 'IT', 'vat_number' => '', 'shipping' => '', 'notes' => '', 'show_bank' => true,
             'vat_mode' => 'auto', 'vat_custom_rate' => '', 'vat_reason' => '',
+            'discount_type' => 'none', 'discount_value' => '', 'discount_label' => '',
             'lines' => [self::blankLine()],
         ];
     }
@@ -122,6 +127,9 @@ final class ManualReceiptService
         if (($receipt['vat_scheme'] ?? '') === self::SCHEME_MANUAL) {
             $vatMode = (float) ($receipt['vat_rate'] ?? 0) > 0 ? 'custom' : 'zero';
         }
+        $discountType = in_array($receipt['discount_type'] ?? 'none', self::DISCOUNT_TYPES, true)
+            ? (string) $receipt['discount_type']
+            : 'none';
 
         return [
             'user_id' => $receipt['user_id'] !== null ? (string) $receipt['user_id'] : '',
@@ -141,6 +149,9 @@ final class ManualReceiptService
             'vat_mode' => $vatMode,
             'vat_custom_rate' => $vatMode === 'custom' ? rtrim(rtrim(self::formatInput((string) ($receipt['vat_rate'] ?? '0')), '0'), ',') : '',
             'vat_reason' => (string) ($receipt['vat_reason'] ?? ''),
+            'discount_type' => $discountType,
+            'discount_value' => $discountType === 'none' ? '' : rtrim(rtrim(self::formatInput((string) ($receipt['discount_value'] ?? '0')), '0'), ','),
+            'discount_label' => (string) ($receipt['discount_label'] ?? ''),
             'lines' => $lines !== [] ? $lines : [self::blankLine()],
         ];
     }
@@ -173,6 +184,9 @@ final class ManualReceiptService
             'vat_mode' => $str('vat_mode'),
             'vat_custom_rate' => $str('vat_custom_rate'),
             'vat_reason' => str_replace(["\r\n", "\n"], ' ', $str('vat_reason')),
+            'discount_type' => $str('discount_type'),
+            'discount_value' => $str('discount_value'),
+            'discount_label' => str_replace(["\r\n", "\n"], ' ', $str('discount_label')),
             'lines' => [],
         ];
         $errors = [];
@@ -211,6 +225,22 @@ final class ManualReceiptService
             } else {
                 $customRate = round((float) $rate, 2);
             }
+        }
+        if (!in_array($form['discount_type'], self::DISCOUNT_TYPES, true)) {
+            $form['discount_type'] = 'none';
+        }
+        $discountValue = null;
+        if ($form['discount_type'] !== 'none') {
+            $raw = CustomProductService::decimal(rtrim($form['discount_value'], '% '));
+            $max = $form['discount_type'] === 'percent' ? 100 : self::MAX_TOTAL_CENTS / 100;
+            if ($form['discount_value'] === '' || !is_numeric($raw) || (float) $raw <= 0 || (float) $raw > $max) {
+                $errors[] = $t($form['discount_type'] === 'percent' ? 'error_discount_percent' : 'error_discount_amount');
+            } else {
+                $discountValue = round((float) $raw, 2);
+            }
+        }
+        if (mb_strlen($form['discount_label']) > self::MAX_DISCOUNT_LABEL) {
+            $errors[] = $t('error_too_long', ['field' => $t('field_discount_label'), 'max' => self::MAX_DISCOUNT_LABEL]);
         }
         if (mb_strlen($form['vat_reason']) > self::MAX_VAT_REASON) {
             $errors[] = $t('error_too_long', ['field' => $t('field_vat_reason'), 'max' => self::MAX_VAT_REASON]);
@@ -296,6 +326,17 @@ final class ManualReceiptService
             $errors[] = $t('error_total_too_high');
         }
 
+        // ── sconto sul totale merce, prima dell'IVA ──
+        $discountCents = 0;
+        if ($discountValue !== null) {
+            $discountCents = $form['discount_type'] === 'percent'
+                ? (int) round($totalCents * $discountValue / 100)
+                : (int) round($discountValue * 100);
+            if ($discountCents > $totalCents) {
+                $errors[] = $t('error_discount_too_high');
+            }
+        }
+
         if ($errors !== []) {
             return ['ok' => false, 'errors' => $errors, 'form' => $form, 'data' => null];
         }
@@ -309,7 +350,7 @@ final class ManualReceiptService
         }
         $totalAmount = CartService::money($totalCents);
         $shippingAmount = CartService::money($shippingCents);
-        $taxable = CartService::money($totalCents + $shippingCents);
+        $taxable = CartService::money($totalCents - $discountCents + $shippingCents);
         $vatAmount = VatService::vatAmount($taxable, $vat['rate']);
         $userId = ctype_digit($form['user_id']) && $this->users->find((int) $form['user_id']) !== null
             ? (int) $form['user_id']
@@ -335,6 +376,10 @@ final class ManualReceiptService
             'lines_json' => json_encode($lines, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             'total_items' => $totalItems,
             'total_amount' => $totalAmount,
+            'discount_type' => $discountCents > 0 ? $form['discount_type'] : 'none',
+            'discount_value' => $discountCents > 0 ? number_format((float) $discountValue, 2, '.', '') : '0.00',
+            'discount_amount' => CartService::money($discountCents),
+            'discount_label' => $discountCents > 0 ? $nullable($form['discount_label']) : null,
             'shipping_amount' => $shippingAmount,
             'total_gross' => VatService::grossTotal($taxable, $vatAmount),
             'notes' => $nullable($form['notes']),

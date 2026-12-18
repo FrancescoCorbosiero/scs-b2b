@@ -21,6 +21,7 @@ final class ManualReceiptRepository
         'user_id', 'locale', 'customer_name', 'company', 'email', 'phone',
         'address_street', 'address_city', 'address_zip', 'country_code', 'vat_number',
         'vat_scheme', 'vat_rate', 'vat_amount', 'vat_reason', 'lines_json', 'total_items', 'total_amount',
+        'discount_type', 'discount_value', 'discount_amount', 'discount_label',
         'shipping_amount', 'total_gross', 'notes', 'show_bank',
     ];
 
@@ -153,7 +154,7 @@ final class ManualReceiptRepository
         $row['total_items'] = (int) $row['total_items'];
         $row['show_bank'] = (int) $row['show_bank'] === 1;
         // MySQL restituisce i DECIMAL come stringhe "12.30", SQLite come numeri
-        foreach (['vat_rate', 'vat_amount', 'total_amount', 'shipping_amount', 'total_gross'] as $money) {
+        foreach (['vat_rate', 'vat_amount', 'total_amount', 'discount_value', 'discount_amount', 'shipping_amount', 'total_gross'] as $money) {
             $row[$money] = number_format((float) $row[$money], 2, '.', '');
         }
 

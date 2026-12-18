@@ -52,6 +52,8 @@
           data-lines="{{ form.lines|json_encode }}"
           data-shipping="{{ form.shipping }}"
           data-vat-mode="{{ form.vat_mode }}"
+          data-discount-type="{{ form.discount_type }}"
+          data-discount-value="{{ form.discount_value }}"
           data-vat-custom-rate="{{ form.vat_custom_rate }}"
           data-lookup-error="{{ t('proforma.lookup_error') }}"
           data-stock-text="{{ t('proforma.lookup_stock') }}">
@@ -216,6 +218,33 @@
                     <textarea id="pf-notes" name="notes" rows="3" maxlength="2000" class="w-full rounded-lg border-neutral-300 text-sm">{{ form.notes }}</textarea>
                     <p class="mt-1 text-xs text-neutral-400">{{ t('proforma.notes_hint') }}</p>
                 </div>
+                {# sconto sul totale merce, prima dell'IVA #}
+                <fieldset class="rounded-lg border border-neutral-200 p-4 space-y-3">
+                    <legend class="px-1 text-xs font-medium text-neutral-600">{{ t('proforma.field_discount') }}</legend>
+                    <div class="flex flex-wrap gap-x-5 gap-y-2">
+                        {% for type in ['none', 'percent', 'amount'] %}
+                            <label class="flex items-center gap-2">
+                                <input type="radio" name="discount_type" value="{{ type }}" x-model="discountType" {{ form.discount_type == type ? 'checked' }}
+                                       class="border-neutral-300 text-amber-500 focus:ring-amber-500">
+                                <span>{{ t('proforma.discount_' ~ type) }}</span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" x-show="discountType !== 'none'" {{ form.discount_type == 'none' ? 'x-cloak' }}>
+                        <div>
+                            <label for="pf-discount_value" class="block text-xs font-medium text-neutral-600 mb-1">{{ t('proforma.field_discount_value') }} <span x-text="discountType === 'percent' ? '(%)' : '(€)'"></span></label>
+                            <input id="pf-discount_value" name="discount_value" x-model="discountValue" inputmode="decimal"
+                                   :placeholder="discountType === 'percent' ? '10' : '50,00'"
+                                   class="w-full rounded-lg border-neutral-300 text-sm text-right">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label for="pf-discount_label" class="block text-xs font-medium text-neutral-600 mb-1">{{ t('proforma.field_discount_label') }}</label>
+                            <input id="pf-discount_label" name="discount_label" value="{{ form.discount_label }}" maxlength="255"
+                                   class="w-full rounded-lg border-neutral-300 text-sm">
+                        </div>
+                    </div>
+                    <p class="text-xs text-neutral-400">{{ t('proforma.discount_hint') }}</p>
+                </fieldset>
                 {# IVA: automatica come le richieste d'ordine, oppure forzata a mano #}
                 <fieldset class="rounded-lg border border-neutral-200 p-4 space-y-3">
                     <legend class="px-1 text-xs font-medium text-neutral-600">{{ t('proforma.field_vat_mode') }}</legend>
@@ -257,6 +286,7 @@
             <aside class="rounded-xl border border-neutral-200 bg-white p-5 text-sm space-y-2 lg:sticky lg:top-28">
                 <div class="flex justify-between gap-3"><span class="text-neutral-500">{{ t('proforma.preview_items') }}</span><span class="font-semibold" x-text="items"></span></div>
                 <div class="flex justify-between gap-3"><span class="text-neutral-500">{{ t('proforma.preview_net') }}</span><span class="font-semibold" x-text="eur(net)"></span></div>
+                <div class="flex justify-between gap-3" x-show="discount > 0" x-cloak><span class="text-neutral-500">{{ t('proforma.preview_discount') }}<span x-show="discountType === 'percent'"> <span x-text="rateLabel(parseFloat(String(discountValue).replace(',', '.')) || 0)"></span>%</span></span><span class="font-semibold" x-text="'−' + eur(discount)"></span></div>
                 <div class="flex justify-between gap-3 border-t border-neutral-200 pt-2"><span class="text-neutral-500">{{ t('proforma.preview_total') }}</span><strong class="text-base whitespace-nowrap" x-text="eur(total)"></strong></div>
                 <p class="text-xs text-neutral-400" x-show="vatMode === 'auto'">{{ t('proforma.preview_vat') }}</p>
                 <template x-if="vatMode !== 'auto'">

@@ -111,13 +111,22 @@
             <td class="muted">{{ t('receipt.total_goods') }}</td>
             <td class="right">{{ order.total_amount|eur }}</td>
         </tr>
+        {# sconto (solo pro-forma manuali): sulla merce, prima dell'IVA #}
+        {% if (order.discount_amount ?? 0) > 0 %}
+            <tr>
+                <td class="muted">
+                    {{ t('receipt.discount') }}{% if order.discount_type == 'percent' %} {{ order.discount_value|rate }}%{% endif %}{% if order.discount_label %} — {{ order.discount_label }}{% endif %}
+                </td>
+                <td class="right">−{{ order.discount_amount|eur }}</td>
+            </tr>
+        {% endif %}
         <tr>
             <td class="muted">{{ t('email.shipping') }}</td>
             <td class="right">{{ (order.shipping_amount ?? 0) > 0 ? (order.shipping_amount|eur) : t('cart.shipping_free') }}</td>
         </tr>
-        {# imponibile esplicito: merce + spedizione, la base su cui si calcola l'IVA #}
+        {# imponibile esplicito: merce (− sconto) + spedizione, la base dell'IVA #}
         <tr>
-            <td class="muted">{{ t('receipt.taxable') }}</td>
+            <td class="muted">{{ t((order.discount_amount ?? 0) > 0 ? 'receipt.taxable_discounted' : 'receipt.taxable') }}</td>
             <td class="right">{{ taxable|eur }}</td>
         </tr>
         <tr>
@@ -147,6 +156,8 @@
                 {{ t('receipt.vat_manual', {
                     rate: vat_rate_label,
                     taxable: taxable|eur,
+                    base: t((order.discount_amount ?? 0) > 0 ? 'receipt.base_discounted' : 'receipt.base_plain'),
+                base: t((order.discount_amount ?? 0) > 0 ? 'receipt.base_discounted' : 'receipt.base_plain'),
                     vat: (order.vat_amount ?? '0.00')|eur,
                     total: ((order.total_gross is defined and order.total_gross > 0) ? order.total_gross : order.total_amount)|eur,
                 }) }}
@@ -173,6 +184,7 @@
                 rate: vat_rate_label,
                 country: t('country.' ~ (order.country_code ?? 'IT')),
                 taxable: taxable|eur,
+                base: t((order.discount_amount ?? 0) > 0 ? 'receipt.base_discounted' : 'receipt.base_plain'),
                 vat: (order.vat_amount ?? '0.00')|eur,
                 total: ((order.total_gross is defined and order.total_gross > 0) ? order.total_gross : order.total_amount)|eur,
             }) }}

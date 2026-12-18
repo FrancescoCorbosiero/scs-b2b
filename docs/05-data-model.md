@@ -165,6 +165,11 @@ Schema indicativo: rifinire in fase di implementazione mantenendo nomi e semanti
   (imponibile righe), `shipping_amount`, `total_gross` — stessi significati e
   calcoli di `order_requests`; in più `vat_scheme = 'manual'` quando l'admin
   forza l'IVA a mano (0% o aliquota personalizzata, migrazione 0020)
+- `discount_type` ('none'|'percent'|'amount'), `discount_value` (10 = 10% o
+  10,00 €), `discount_amount` (euro, mai oltre la merce), `discount_label`
+  NULL — sconto sul totale merce prima dell'IVA (migrazione 0021);
+  `total_amount` resta il totale righe PRIMA dello sconto e l'imponibile è
+  `total_amount − discount_amount + shipping_amount`
 - `vat_reason` VARCHAR(500) NULL — dicitura IVA facoltativa delle scelte
   manuali, stampata sul PDF
 - `lines_json` MEDIUMTEXT — righe `{sku, name, size_eu, size_us, barcode, qty,

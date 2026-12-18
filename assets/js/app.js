@@ -60,6 +60,9 @@
                 // 'custom' sono forzate dall'admin e l'anteprima le mostra
                 vatMode: 'auto',
                 vatCustomRate: '',
+                // sconto sul totale merce, prima dell'IVA (come il server)
+                discountType: 'none',
+                discountValue: '',
                 lookupError: '',
                 stockText: '',
                 init: function () {
@@ -72,6 +75,8 @@
                     this.shipping = this.$el.getAttribute('data-shipping') || '';
                     this.vatMode = this.$el.getAttribute('data-vat-mode') || 'auto';
                     this.vatCustomRate = this.$el.getAttribute('data-vat-custom-rate') || '';
+                    this.discountType = this.$el.getAttribute('data-discount-type') || 'none';
+                    this.discountValue = this.$el.getAttribute('data-discount-value') || '';
                     this.lookupError = this.$el.getAttribute('data-lookup-error') || '';
                     this.stockText = this.$el.getAttribute('data-stock-text') || '';
                     for (var i = 0; i < initial.length; i++) this.lines.push(this.blank(initial[i]));
@@ -108,8 +113,15 @@
                     var self = this;
                     return this.lines.reduce(function (sum, l) { return sum + (self.filled(l) ? self.subtotal(l) : 0); }, 0);
                 },
+                get discount() {
+                    var netCents = Math.round(this.net * 100);
+                    var v = parseAmount(String(this.discountValue).replace('%', ''));
+                    if (this.discountType === 'none' || v <= 0) return 0;
+                    var cents = this.discountType === 'percent' ? Math.round(netCents * Math.min(v, 100) / 100) : Math.round(v * 100);
+                    return Math.min(cents, netCents) / 100;
+                },
                 get total() {
-                    return this.net + parseAmount(this.shipping);
+                    return this.net - this.discount + parseAmount(this.shipping);
                 },
                 get vatRate() {
                     return this.vatMode === 'custom' ? parseAmount(String(this.vatCustomRate).replace('%', '')) : 0;

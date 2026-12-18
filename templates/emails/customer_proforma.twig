@@ -13,19 +13,26 @@
             <td align="right"><strong>{{ doc.total_items }}</strong></td>
         </tr>
         <tr>
-            <td style="color: #525252;">{{ t('email.total_net') }}</td>
+            <td style="color: #525252;">{{ t('receipt.total_goods') }}</td>
             <td align="right"><strong>{{ doc.total_amount|eur }}</strong></td>
         </tr>
+        {% if (doc.discount_amount ?? 0) > 0 %}
+            <tr>
+                <td style="color: #525252;">{{ t('receipt.discount') }}{% if doc.discount_type == 'percent' %} {{ doc.discount_value|rate }}%{% endif %}{% if doc.discount_label %} — {{ doc.discount_label }}{% endif %}</td>
+                <td align="right">−{{ doc.discount_amount|eur }}</td>
+            </tr>
+        {% endif %}
         <tr>
             <td style="color: #525252;">{{ t('email.shipping') }}</td>
             <td align="right">{{ (doc.shipping_amount ?? 0) > 0 ? (doc.shipping_amount|eur) : t('cart.shipping_free') }}</td>
         </tr>
         <tr>
             <td style="color: #525252;">
-                {% if doc.vat_scheme == 'reverse_charge' %}{{ t('vat.label_reverse') }}
+                {% if doc.vat_scheme == 'manual' %}{{ t('vat.label_rate', {rate: doc.vat_rate|rate}) }}
+                {% elseif doc.vat_scheme == 'reverse_charge' %}{{ t('vat.label_reverse') }}
                 {% elseif doc.vat_scheme == 'export' %}{{ t('vat.label_export') }}
                 {% elseif (doc.vat_rate ?? 0) == 0 %}{{ t('vat.label_not_charged') }}
-                {% else %}{{ t('vat.label_rate', {rate: doc.vat_rate}) }}{% endif %}
+                {% else %}{{ t('vat.label_rate', {rate: doc.vat_rate|rate}) }}{% endif %}
             </td>
             <td align="right">{{ doc.vat_amount|eur }}</td>
         </tr>

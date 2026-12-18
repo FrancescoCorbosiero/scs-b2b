@@ -136,6 +136,7 @@ final class VatService
 
         // imponibile = merce + spedizione, come alla richiesta (OrderService)
         $taxableCents = (int) round((float) ($order['total_amount'] ?? 0) * 100)
+            - (int) round((float) ($order['discount_amount'] ?? 0) * 100)
             + (int) round((float) ($order['shipping_amount'] ?? 0) * 100);
         $taxable = sprintf('%d.%02d', intdiv($taxableCents, 100), $taxableCents % 100);
         $vatAmount = self::vatAmount($taxable, $rate);

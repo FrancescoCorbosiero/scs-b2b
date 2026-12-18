@@ -113,11 +113,17 @@
 
             <section class="bg-white rounded-xl border border-neutral-200 p-5 text-sm space-y-1.5">
                 <div class="flex justify-between gap-3"><span class="text-neutral-500">{{ t('proforma.preview_items') }}</span><span>{{ receipt.total_items }}</span></div>
-                <div class="flex justify-between gap-3"><span class="text-neutral-500">{{ t('email.total_net') }}</span><span>{{ receipt.total_amount|eur }}</span></div>
+                <div class="flex justify-between gap-3"><span class="text-neutral-500">{{ t('receipt.total_goods') }}</span><span>{{ receipt.total_amount|eur }}</span></div>
+                {% if receipt.discount_amount > 0 %}
+                    <div class="flex justify-between gap-3">
+                        <span class="text-neutral-500">{{ t('receipt.discount') }}{% if receipt.discount_type == 'percent' %} {{ receipt.discount_value|rate }}%{% endif %}{% if receipt.discount_label %} — {{ receipt.discount_label }}{% endif %}</span>
+                        <span class="whitespace-nowrap">−{{ receipt.discount_amount|eur }}</span>
+                    </div>
+                {% endif %}
                 <div class="flex justify-between gap-3"><span class="text-neutral-500">{{ t('email.shipping') }}</span><span>{{ receipt.shipping_amount > 0 ? receipt.shipping_amount|eur : t('cart.shipping_free') }}</span></div>
                 <div class="flex justify-between gap-3">
                     <span class="text-neutral-500">
-                        {{ t('vat.scheme_short.' ~ receipt.vat_scheme) }}{% if receipt.vat_rate > 0 or receipt.vat_scheme == 'manual' %} ({{ receipt.vat_rate + 0 }}%){% endif %}
+                        {{ t('vat.scheme_short.' ~ receipt.vat_scheme) }}{% if receipt.vat_rate > 0 or receipt.vat_scheme == 'manual' %} ({{ receipt.vat_rate|rate }}%){% endif %}
                     </span>
                     <span>{{ receipt.vat_amount|eur }}</span>
                 </div>

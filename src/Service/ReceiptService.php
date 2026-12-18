@@ -130,6 +130,7 @@ final class ReceiptService
         // IVA addebitata (VAT_ON_ORDER=1): imponibile = merce + spedizione,
         // come al calcolo della richiesta (OrderService / ManualReceiptService)
         $taxableCents = (int) round((float) ($order['total_amount'] ?? 0) * 100)
+            - (int) round((float) ($order['discount_amount'] ?? 0) * 100)
             + (int) round((float) ($order['shipping_amount'] ?? 0) * 100);
         $vatCharged = (float) ($order['vat_amount'] ?? 0) > 0;
 

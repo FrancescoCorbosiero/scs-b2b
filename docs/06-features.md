@@ -376,6 +376,12 @@ Minimale, server-rendered (sempre in italiano):
     (`VatService`), aliquota azzerata con `VAT_ON_ORDER=0`, imponibile =
     righe + spedizione; con l'IVA non addebitata il PDF porta la Nota IVA
     indicativa "di questo documento".
+  - **Sconto** (12/2026, richiesta del titolare): nessuno, percentuale
+    (0–100%) o importo fisso in euro, con descrizione facoltativa. Si applica
+    al totale merce prima dell'IVA (riduce l'imponibile, come uno sconto in
+    fattura); la spedizione resta fuori; mai oltre il totale righe. Riga
+    "Sconto 10% — descrizione −xx €" su PDF, email al cliente e dettaglio
+    admin; l'anteprima del form la ricalcola dal vivo.
   - **Regime IVA a mano** (12/2026, "massima flessibilità" chiesta dal
     titolare): oltre ad *Automatico* (sopra), *IVA 0%* e *Aliquota
     personalizzata* (0–100%, decimali con la virgola) ignorano paese e P.IVA

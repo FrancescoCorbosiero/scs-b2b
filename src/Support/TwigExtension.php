@@ -29,6 +29,7 @@ final class TwigExtension extends AbstractExtension
         return [
             new TwigFilter('eur', self::formatEur(...)),
             new TwigFilter('when', self::formatWhen(...)),
+            new TwigFilter('rate', self::formatRate(...)),
         ];
     }
 
@@ -89,5 +90,11 @@ final class TwigExtension extends AbstractExtension
 
         return $date->setTimezone(new \DateTimeZone(date_default_timezone_get()))
             ->format($dateOnly ? 'd/m/Y' : 'd/m/Y H:i');
+    }
+
+    /** Percentuale in formato italiano senza zeri inutili: 22.00 → "22", 4.50 → "4,5". */
+    public static function formatRate(mixed $rate): string
+    {
+        return rtrim(rtrim(number_format((float) $rate, 2, ',', ''), '0'), ',');
     }
 }
