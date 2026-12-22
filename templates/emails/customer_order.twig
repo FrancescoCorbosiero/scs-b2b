@@ -99,6 +99,8 @@
         <p style="color: #525252; font-size: 12px;">{{ t('email.customer_vat_disclaimer', {country: t('country.' ~ order.country_code)}) }}</p>
     {% endif %}
 
+    {% if terms_url %}<p style="font-size: 12px;"><a href="{{ terms_url }}" style="color: #525252;">{{ t('legal.terms') }}</a></p>{% endif %}
+
     <p style="margin-top: 18px;">{{ t('email.customer_closing') }}</p>
     <p style="margin: 4px 0;"><strong>{{ company_name }}</strong>{% if company_owner %}<br><span style="color: #525252; font-size: 13px;">{{ t('legal.owner_line', {owner: company_owner}) }}</span>{% endif %}</p>
 

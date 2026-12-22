@@ -124,7 +124,8 @@ final class TestDb
             recipient_phone TEXT NULL,
             client_provides_label INTEGER NOT NULL DEFAULT 0,
             ip_address TEXT NOT NULL,
-            user_agent TEXT NULL
+            user_agent TEXT NULL,
+            terms_version TEXT NULL
         )');
 
         $pdo->exec('CREATE TABLE account_requests (

@@ -7,6 +7,7 @@ namespace App\Support;
 use App\Repository\AccountRequestRepository;
 use App\Repository\UserRepository;
 use App\Repository\VatRateRepository;
+use App\Service\LegalPages;
 use Psr\Http\Message\ResponseInterface as Response;
 use Twig\Environment;
 
@@ -70,6 +71,9 @@ final class View
                 'vat' => $this->config->str('CONTACT_VAT'),
                 'main_site' => $this->config->str('MAIN_SITE_URL'),
             ],
+            // pagine legali (docs/12): in bozza le vede solo l'admin
+            'legal_published' => LegalPages::isPublished($this->config),
+            'legal_visible' => LegalPages::isPublished($this->config) || $this->session->isAdminAuthed(),
             // bonifico bancario: unico canale di pagamento (docs/06)
             'bank' => $this->config->bankDetails(),
         ];

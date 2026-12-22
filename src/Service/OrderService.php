@@ -105,6 +105,12 @@ final class OrderService
             $errors[] = $this->lang->t($vatNumberRaw === '' ? 'order.error_vat_required' : 'order.error_vat_number');
         }
 
+        // condizioni di vendita: obbligatorie solo quando sono pubblicate (docs/12)
+        $termsRequired = LegalPages::isPublished($this->config);
+        if ($termsRequired && ($input['terms'] ?? '') !== '1') {
+            $errors[] = $this->lang->t('legal.error_terms');
+        }
+
         // dropshipping: consegna al cliente finale del rivenditore (docs/09).
         // Con ship_to=customer il destinatario è obbligatorio per intero; la
         // scelta etichetta vale solo in questo scenario.
@@ -192,6 +198,7 @@ final class OrderService
             'client_provides_label' => $clientProvidesLabel ? 1 : 0,
             'ip_address' => $ip,
             'user_agent' => $userAgent !== '' ? mb_substr($userAgent, 0, 255) : null,
+            'terms_version' => $termsRequired ? LegalPages::VERSION : null,
         ]);
 
         $order = [

@@ -11,6 +11,7 @@ use App\Repository\OrderRequestRepository;
 use App\Repository\ProductRepository;
 use App\Service\CartService;
 use App\Service\DropshipOrderService;
+use App\Service\LegalPages;
 use App\Service\OrderMailer;
 use App\Service\OrderService;
 use App\Service\ReceiptService;
@@ -45,12 +46,18 @@ final class OrderLifecycleTest extends TestCase
 
     protected function setUp(): void
     {
+        $this->build();
+    }
+
+    /** @param array<string, string> $env configurazione aggiuntiva */
+    private function build(array $env = []): void
+    {
         $_SESSION = [];
         $this->pdo = TestDb::create();
         $root = dirname(__DIR__, 2);
         // SMTP volutamente NON configurato: l'invio email fallisce ma il flusso
         // deve completarsi comunque (come in produzione con SMTP giù)
-        $config = new Config([
+        $config = new Config($env + [
             'ROOT_PATH' => $root,
             'DROPSHIP_ENABLED' => '1',
             'DROPSHIP_MODE' => 'simulation',
@@ -122,6 +129,28 @@ final class OrderLifecycleTest extends TestCase
             'country' => 'IT',
             'vat_number' => 'IT01234567890',
         ];
+    }
+
+    /** Condizioni pubblicate (docs/12): si accettano per forza e resta la versione. */
+    public function testPublishedTermsMustBeAcceptedAndAreRecorded(): void
+    {
+        $this->build(['LEGAL_PUBLISHED' => '1']);
+        $this->seedCart();
+        $refused = $this->service->submit($this->orderInput(), '10.0.0.1', 'test');
+        self::assertFalse($refused['ok']);
+        self::assertStringContainsString('condizioni di vendita', implode(' ', $refused['errors']));
+
+        $accepted = $this->service->submit($this->orderInput(['terms' => '1']), '10.0.0.1', 'test');
+        self::assertTrue($accepted['ok']);
+        self::assertSame(LegalPages::VERSION, $this->orders->find((int) $accepted['order_id'])['terms_version']);
+    }
+
+    public function testDraftTermsAreNotRequired(): void
+    {
+        $this->seedCart();
+        $result = $this->service->submit($this->orderInput(), '10.0.0.1', 'test');
+        self::assertTrue($result['ok']);
+        self::assertNull($this->orders->find((int) $result['order_id'])['terms_version']);
     }
 
     /**
