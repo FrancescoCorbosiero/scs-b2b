@@ -145,6 +145,8 @@
                     <h2 class="font-bold mb-2">{{ t('newsletter.summary_title') }}</h2>
                     <p class="text-neutral-500">{{ t('newsletter.subject') }}</p>
                     <p class="font-semibold mb-3">{{ campaign.subject_it }}</p>
+                    <p class="text-neutral-500">{{ t('newsletter.template_label') }}</p>
+                    <p class="font-semibold mb-3">{{ t('newsletter.template_' ~ template) }}</p>
                     {% if products %}
                         <p class="text-neutral-500 mb-1">{{ t('newsletter.step_products') }}</p>
                         <ul class="mb-3 space-y-1">{% for p in products %}<li>{{ p.name }} <span class="text-neutral-400">· {{ p.sku }}</span></li>{% endfor %}</ul>

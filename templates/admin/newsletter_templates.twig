@@ -1,0 +1,29 @@
+{% extends 'layout.twig' %}
+
+{# Scelta del modello (docs/11): primo passo di "Nuova newsletter". #}
+
+{% block title %}{{ t('newsletter.templates_title') }} — {{ t('admin.title') }}{% endblock %}
+
+{% block content %}
+    <a href="/admin/newsletter" class="text-sm underline text-neutral-500 hover:text-neutral-900">← {{ t('newsletter.back') }}</a>
+    <h1 class="text-2xl font-bold mt-2">{{ t('newsletter.templates_title') }}</h1>
+    <p class="mt-1 mb-6 max-w-3xl text-sm text-neutral-500">{{ t('newsletter.templates_intro') }}</p>
+
+    <ul class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        {% for key in templates %}
+            <li class="flex flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white">
+                <a href="/admin/newsletter/nuova?modello={{ key }}" tabindex="-1" aria-hidden="true" class="block border-b border-neutral-200">
+                    <img src="/img/newsletter/modello-{{ key }}.png" alt="" width="600" height="750" class="block h-auto w-full">
+                </a>
+                <div class="flex grow flex-col p-5">
+                    <h2 class="text-lg font-bold">{{ t('newsletter.template_' ~ key) }}</h2>
+                    <p class="mt-1 mb-4 text-sm text-neutral-600">{{ t('newsletter.template_' ~ key ~ '_text') }}</p>
+                    <div class="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+                        <a href="/admin/newsletter/nuova?modello={{ key }}" class="rounded-lg bg-neutral-900 px-4 py-2 font-semibold text-white hover:bg-neutral-700">{{ t('newsletter.template_use') }}</a>
+                        <a href="/admin/newsletter/modelli/{{ key }}" target="_blank" rel="noopener" class="underline">{{ t('newsletter.template_example') }}</a>
+                    </div>
+                </div>
+            </li>
+        {% endfor %}
+    </ul>
+{% endblock %}

@@ -1,0 +1,34 @@
+{# Ultimi pezzi: ogni scheda è l'etichetta sul lato della scatola di scarpe. #}
+{% extends 'emails/newsletter/_base.twig' %}
+{% import 'emails/newsletter/_parts.twig' as parts %}
+
+{% block content %}
+    <tr>
+        <td class="px" bgcolor="#141414" style="background:#141414;padding:44px 32px 36px;">
+            {{ parts.title(title, '#ffffff', 62) }}
+            <div style="padding-top:20px;font-size:18px;line-height:1.6;color:#DDD9CF;">{{ body_html|raw }}</div>
+        </td>
+    </tr>
+    {% for d in dates %}
+        <tr>
+            <td class="px" bgcolor="#F5B400" style="background:#F5B400;padding:16px 32px;font-size:18px;line-height:1.35;color:#141414;">{{ d.label }} <strong>{{ d.weekday }} {{ d.day }} {{ d.month }}</strong></td>
+        </tr>
+    {% endfor %}
+    <tr><td style="font-size:0;line-height:0;height:28px;">&nbsp;</td></tr>
+    {% for p in products %}
+        <tr>
+            <td class="px" style="padding:0 32px 14px;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="background:#ffffff;border:1px solid #DDD9CF;border-radius:10px;border-collapse:separate;">
+                    <tr>
+                        <td class="stack" width="42%" valign="middle" style="padding:12px;">{{ parts.photo(p, 230) }}</td>
+                        <td class="stack" width="58%" valign="middle" style="padding:18px 20px;">
+                            {{ parts.details(p, t('newsletter_tpl.ultimi-pezzi.product_cta'), 19) }}
+                            <img src="{{ art_url }}/codice-a-barre.png" alt="" width="180" height="34" style="display:block;width:180px;height:34px;border:0;margin-top:18px;">
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    {% endfor %}
+    <tr><td class="px" style="padding:18px 32px 44px;">{{ parts.button(catalog_url, t('newsletter_tpl.ultimi-pezzi.cta')) }}</td></tr>
+{% endblock %}

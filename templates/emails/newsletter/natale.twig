@@ -1,0 +1,29 @@
+{# Natale: la scatola di scarpe diventa il pacco regalo, nei colori del sito. #}
+{% extends 'emails/newsletter/_base.twig' %}
+{% import 'emails/newsletter/_parts.twig' as parts %}
+
+{% block content %}
+    <tr>
+        <td bgcolor="#141414" style="background:#141414;">
+            <img src="{{ art_url }}/natale.jpg" alt="" width="640" style="display:block;width:100%;max-width:640px;height:auto;border:0;">
+        </td>
+    </tr>
+    <tr>
+        <td class="px" bgcolor="#141414" style="background:#141414;padding:20px 32px 40px;">
+            {{ parts.title(title, '#F5B400', 56) }}
+            <div style="padding:22px 0 12px;font-size:18px;line-height:1.6;color:#DDD9CF;">{{ body_html|raw }}</div>
+            {{ parts.button(catalog_url, t('newsletter_tpl.natale.cta')) }}
+        </td>
+    </tr>
+    {% if products %}
+        <tr><td class="px" style="padding:28px 26px {{ dates ? '8px' : '28px' }};">{{ parts.grid(products, t('newsletter_email.product_cta')) }}</td></tr>
+    {% endif %}
+    {% if dates %}
+        <tr>
+            <td class="px-cal" style="padding:28px 26px 38px;">
+                <p class="cal-head" style="margin:0 6px 18px;font-family:'Archivo Variable',Arial,sans-serif;font-stretch:112%;font-size:22px;font-weight:bold;letter-spacing:-0.02em;line-height:1.3;">{{ t('newsletter_email.dates_holidays') }}</p>
+                {{ parts.calendar(dates) }}
+            </td>
+        </tr>
+    {% endif %}
+{% endblock %}

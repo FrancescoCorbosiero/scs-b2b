@@ -1,0 +1,12 @@
+{# Orari e chiusure: le date prima di tutto, si capisce in un colpo d'occhio. #}
+{% extends 'emails/newsletter/_base.twig' %}
+{% import 'emails/newsletter/_parts.twig' as parts %}
+
+{% block content %}
+    <tr><td class="px" bgcolor="#141414" style="background:#141414;padding:44px 32px 14px;">{{ parts.title(title, '#ffffff', 50) }}</td></tr>
+    {% if dates %}
+        <tr><td class="px-cal" bgcolor="#141414" style="background:#141414;padding:24px 26px 44px;">{{ parts.calendar(dates) }}</td></tr>
+    {% endif %}
+    <tr><td class="px" style="padding:38px 32px 12px;font-size:18px;line-height:1.6;">{{ body_html|raw }}</td></tr>
+    <tr><td class="px" style="padding:8px 32px 44px;">{{ parts.button(catalog_url, t('newsletter_tpl.orari.cta')) }}</td></tr>
+{% endblock %}

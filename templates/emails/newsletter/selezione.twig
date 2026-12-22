@@ -1,0 +1,34 @@
+{# Selezione: come una rivista, foto e testo alternati, un prodotto per riga. #}
+{% extends 'emails/newsletter/_base.twig' %}
+{% import 'emails/newsletter/_parts.twig' as parts %}
+
+{% block content %}
+    <tr>
+        <td class="px" style="padding:48px 32px 24px;">
+            {{ parts.title(title, '#141414', 50) }}
+            <div style="padding-top:22px;font-size:18px;line-height:1.6;color:#45433E;">{{ body_html|raw }}</div>
+        </td>
+    </tr>
+    {% for p in products %}
+        {% set flip = loop.index is even %}
+        <tr>
+            <td class="px" style="padding:0 32px 16px;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="{{ flip ? 'rtl' : 'ltr' }}" bgcolor="{{ flip ? '#F5B400' : '#ffffff' }}" style="background:{{ flip ? '#F5B400' : '#ffffff' }};border:1px solid {{ flip ? '#F5B400' : '#DDD9CF' }};border-radius:10px;border-collapse:separate;">
+                    <tr>
+                        <td class="stack" dir="ltr" width="56%" valign="middle" style="padding:12px;">
+                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:6px;padding:8px;">{{ parts.photo(p, 320) }}</td></tr></table>
+                        </td>
+                        <td class="stack" dir="ltr" width="44%" valign="middle" style="padding:20px;">
+                            <span style="font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:0.025em;color:{{ flip ? '#141414' : '#6F6C66' }};">{{ p.brand }}</span><br>
+                            <a href="{{ p.url }}" style="font-family:'Archivo Variable',Arial,sans-serif;font-stretch:112%;font-size:22px;line-height:1.22;font-weight:bold;letter-spacing:-0.02em;color:#141414;text-decoration:none;">{{ p.name }}</a>
+                            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:18px;"><tr>
+                                <td bgcolor="#141414" style="background:#141414;border-radius:6px;"><a href="{{ p.url }}" style="display:inline-block;padding:11px 16px;font-size:14px;font-weight:bold;line-height:1.2;color:#ffffff;text-decoration:none;">{{ t('newsletter_email.product_cta') }}</a></td>
+                            </tr></table>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    {% endfor %}
+    <tr><td class="px" style="padding:16px 32px 44px;">{{ parts.button(catalog_url, t('newsletter_tpl.selezione.cta')) }}</td></tr>
+{% endblock %}

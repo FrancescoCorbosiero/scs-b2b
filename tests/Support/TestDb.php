@@ -303,6 +303,8 @@ final class TestDb
         $pdo->exec('CREATE TABLE newsletter_campaigns (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             kind TEXT NOT NULL DEFAULT "newsletter",
+            template TEXT NOT NULL DEFAULT "personalizzato",
+            params TEXT NULL,
             status TEXT NOT NULL DEFAULT "draft",
             subject_it TEXT NOT NULL,
             body_it TEXT NOT NULL,

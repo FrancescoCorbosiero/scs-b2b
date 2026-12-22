@@ -408,7 +408,8 @@ Minimale, server-rendered (sempre in italiano):
     dettaglio ricorda di inviarla di nuovo. **Annullata**: non si modifica né
     si invia, il PDF è marcato "Documento annullato" e il numero resta
     occupato (mai cancellata).
-- **/admin/newsletter — Newsletter** (docs/11): editor semplice (oggetto,
+- **/admin/newsletter — Newsletter** (docs/11): scelta tra modelli
+  grafici pronti (Natale, nuovi arrivi, …) e testo libero, editor semplice (oggetto,
   testo con formattazione minima, fino a 6 prodotti in evidenza senza prezzo,
   bottone, inglese facoltativo), anteprima, email di prova (anche a più indirizzi), invio agli
   iscritti a blocchi dal cron con avanzamento, ferma/riprova, duplica; invito

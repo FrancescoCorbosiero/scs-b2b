@@ -1,0 +1,87 @@
+{# Pezzi comuni delle newsletter, gli stessi del sito: titolo, bottone
+   principale, scheda prodotto del catalogo, calendario. #}
+
+{# Archivo largo e pesante, come i titoli della home. #}
+{% macro title(text, color, size) %}
+    <h1 class="h1" style="margin:0;font-family:'Archivo Variable','Arial Black',Arial,sans-serif;font-stretch:125%;font-size:{{ size|default(50) }}px;line-height:1.04;font-weight:900;letter-spacing:-0.02em;color:{{ color|default('#141414') }};">{{ text }}</h1>
+{% endmacro %}
+
+{# Bottone principale: pillola ambra. Il colore sta sulla cella (Outlook). #}
+{% macro button(url, label) %}
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+            <td align="center" bgcolor="#F5B400" style="background:#F5B400;border-radius:999px;">
+                <a href="{{ url }}" style="display:inline-block;padding:16px 30px;font-size:16px;font-weight:bold;line-height:1.2;color:#141414;text-decoration:none;">{{ label }}&nbsp; &rarr;</a>
+            </td>
+        </tr>
+    </table>
+{% endmacro %}
+
+{% macro photo(p, width) %}
+    <a href="{{ p.url }}" style="display:block;text-decoration:none;color:#141414;">
+        {% if p.image %}<img src="{{ p.image }}" alt="{{ p.name }}" width="{{ width }}" style="display:block;width:100%;max-width:{{ width }}px;height:auto;border:0;margin:0 auto;color:#141414;font-size:13px;">{% else %}<span style="display:block;padding:48px 12px;text-align:center;font-size:14px;">{{ p.name }}</span>{% endif %}
+    </a>
+{% endmacro %}
+
+{# Testi della scheda: brand e SKU, nome, bottone nero come "Taglie". #}
+{% macro details(p, label, size) %}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+            <td style="font-size:11px;font-weight:bold;line-height:1.4;text-transform:uppercase;letter-spacing:0.025em;color:#6F6C66;">{{ p.brand }}</td>
+            <td align="right" style="font-family:Menlo,Consolas,'Courier New',monospace;font-size:11px;line-height:1.4;color:#6F6C66;">{{ p.sku }}</td>
+        </tr>
+        <tr>
+            <td colspan="2" valign="top" height="{{ (size * 2.6)|round }}" style="padding:6px 0 14px;height:{{ (size * 2.6)|round }}px;">
+                <a href="{{ p.url }}" style="font-family:'Archivo Variable',Arial,sans-serif;font-stretch:112%;font-size:{{ size }}px;line-height:1.28;font-weight:600;letter-spacing:-0.02em;color:#141414;text-decoration:none;">{{ p.name }}</a>
+            </td>
+        </tr>
+        <tr>
+            <td colspan="2">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+                    <td bgcolor="#141414" style="background:#141414;border-radius:6px;"><a href="{{ p.url }}" style="display:inline-block;padding:11px 16px;font-size:14px;font-weight:bold;line-height:1.2;color:#ffffff;text-decoration:none;">{{ label }}</a></td>
+                </tr></table>
+            </td>
+        </tr>
+    </table>
+{% endmacro %}
+
+{# Scheda del catalogo: foto sopra, testi sotto. #}
+{% macro card(p, label, width, size) %}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="background:#ffffff;border:1px solid #DDD9CF;border-radius:10px;border-collapse:separate;">
+        <tr><td style="padding:12px 12px 0;">{{ _self.photo(p, width) }}</td></tr>
+        <tr><td style="padding:14px 16px 16px;">{{ _self.details(p, label, size) }}</td></tr>
+    </table>
+{% endmacro %}
+
+{# Schede a due colonne; l'ultima da sola prende tutta la riga. #}
+{% macro grid(products, label) %}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        {% for row in products|batch(2) %}
+            <tr>
+                {% for p in row %}
+                    <td class="stack cell" {{ row|length == 1 ? 'colspan="2" width="100%"' : 'width="50%"' }} valign="top" style="padding:6px;">{{ _self.card(p, label, row|length == 1 ? 400 : 260, 16) }}</td>
+                {% endfor %}
+            </tr>
+        {% endfor %}
+    </table>
+{% endmacro %}
+
+{# Foglietti di calendario, uno per data. #}
+{% macro calendar(dates) %}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+            {% for d in dates %}
+                <td class="cal" width="{{ (100 / dates|length)|round(0, 'floor') }}%" align="center" valign="top" style="padding:0 6px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="max-width:200px;margin:0 auto;background:#ffffff;border:1px solid #DDD9CF;border-radius:10px;border-collapse:separate;">
+                        <tr><td class="cal-text" align="center" bgcolor="#F5B400" style="background:#F5B400;border-radius:9px 9px 0 0;color:#141414;padding:10px 4px;font-size:13px;font-weight:bold;line-height:1.3;">{{ d.label }}</td></tr>
+                        <tr><td align="center" style="color:#141414;padding:16px 4px 18px;">
+                            <span class="cal-text" style="display:block;font-size:13px;line-height:1.3;color:#6F6C66;">{{ d.weekday }}</span>
+                            <span class="cal-day" style="display:block;font-family:'Archivo Variable','Arial Black',Arial,sans-serif;font-stretch:125%;font-size:52px;font-weight:900;line-height:1.2;letter-spacing:-0.02em;">{{ d.day }}</span>
+                            <span class="cal-text" style="display:block;font-size:13px;font-weight:bold;line-height:1.3;">{{ d.month }}</span>
+                        </td></tr>
+                    </table>
+                </td>
+            {% endfor %}
+        </tr>
+    </table>
+{% endmacro %}

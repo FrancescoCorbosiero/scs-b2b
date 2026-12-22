@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Service\NewsletterTemplates;
 use PDO;
 
 /**
@@ -26,7 +27,7 @@ final class NewsletterRepository
     /** Colonne della campagna scritte da insert/update (dati validati da NewsletterService). */
     private const FIELDS = [
         'subject_it', 'body_it', 'subject_en', 'body_en', 'product_skus',
-        'button_label_it', 'button_label_en', 'button_url',
+        'button_label_it', 'button_label_en', 'button_url', 'template', 'params',
     ];
 
     public function __construct(private readonly PDO $pdo)
@@ -423,6 +424,21 @@ final class NewsletterRepository
     }
 
     /**
+     * Prodotti più disponibili, per gli esempi dei modelli.
+     *
+     * @return list<array{sku: string, name: string, brand: string, image_url: string, total_quantity: int}>
+     */
+    public function topProducts(int $limit): array
+    {
+        $stmt = $this->pdo->query(
+            'SELECT sku, name, brand, image_url, total_quantity FROM products
+             WHERE is_active = 1 ORDER BY total_quantity DESC, sku LIMIT ' . max(1, $limit)
+        );
+
+        return array_map(self::castProduct(...), $stmt === false ? [] : $stmt->fetchAll());
+    }
+
+    /**
      * Prodotti attivi per SKU, nell'ordine dato (gli SKU non più a catalogo
      * spariscono dall'email invece di mostrare una scheda vuota).
      *
@@ -500,6 +516,8 @@ final class NewsletterRepository
      */
     private function values(array $data): array
     {
+        $data['template'] ??= NewsletterTemplates::CUSTOM;
+
         return array_map(static fn (string $f): ?string => $data[$f] ?? null, self::FIELDS);
     }
 }

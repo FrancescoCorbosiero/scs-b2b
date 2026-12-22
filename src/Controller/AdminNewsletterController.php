@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Repository\NewsletterRepository;
 use App\Service\NewsletterService;
+use App\Service\NewsletterTemplates;
 use App\Support\Config;
 use App\Support\Http;
 use App\Support\Lang;
@@ -45,7 +46,14 @@ final class AdminNewsletterController
 
     public function createForm(Request $request, Response $response): Response
     {
-        return $this->renderForm($response, $this->newsletter->emptyForm(), [], null);
+        $template = $request->getQueryParams()['modello'] ?? null;
+        if (!is_string($template) || !NewsletterTemplates::exists($template)) {
+            return $this->view->render($response, 'admin/newsletter_templates.twig', [
+                'templates' => NewsletterTemplates::keys(),
+            ]);
+        }
+
+        return $this->renderForm($response, $this->newsletter->newForm($template), [], null);
     }
 
     public function create(Request $request, Response $response): Response
@@ -81,7 +89,8 @@ final class AdminNewsletterController
             'audience' => $audience,
             'will_receive' => $isInvite ? $audience['invitable'] : $audience['subscribed'],
             'products' => $this->newsletter->productsFor((string) ($campaign['product_skus'] ?? '')),
-            'has_english' => trim((string) ($campaign['subject_en'] ?? '')) !== '',
+            'template' => NewsletterTemplates::normalize((string) ($campaign['template'] ?? '')),
+            'has_english' => $this->newsletter->hasEnglish($campaign),
             'problems' => $this->repository->problemSends($campaign['id']),
             'test_emails' => is_string($retryEmails) ? $retryEmails : (SmtpMailer::recipients($this->config->str('ADMIN_EMAIL'))[0] ?? ''),
             'per_minute' => $this->perMinute(),
@@ -130,13 +139,34 @@ final class AdminNewsletterController
             return $this->notFound($response);
         }
         $locale = ($request->getQueryParams()['lingua'] ?? 'it') === 'en' ? 'en' : 'it';
-        $message = $this->newsletter->render($campaign, $locale, $this->lang->tIn($locale, 'newsletter_email.sample_name'), null);
-        $response->getBody()->write($message['html']);
+
+        return $this->emailPage($response, $this->newsletter->render($campaign, $locale, $this->lang->tIn($locale, 'newsletter_email.sample_name'), null)['html']);
+    }
+
+    /**
+     * Esempio di un modello, dalla pagina in cui si sceglie.
+     *
+     * @param array<string, string> $args
+     */
+    public function templatePreview(Request $request, Response $response, array $args): Response
+    {
+        $template = (string) ($args['modello'] ?? '');
+        if (!NewsletterTemplates::exists($template)) {
+            return $this->notFound($response);
+        }
+        $locale = ($request->getQueryParams()['lingua'] ?? 'it') === 'en' ? 'en' : 'it';
+
+        return $this->emailPage($response, $this->newsletter->renderSample($template, $locale)['html']);
+    }
+
+    private function emailPage(Response $response, string $html): Response
+    {
+        $response->getBody()->write($html);
 
         return $response
             ->withHeader('Content-Type', 'text/html; charset=utf-8')
             ->withHeader('X-Robots-Tag', 'noindex, nofollow')
-            ->withHeader('Content-Security-Policy', "default-src 'none'; img-src 'self' https: data:; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'none'");
+            ->withHeader('Content-Security-Policy', "default-src 'none'; img-src 'self' https: data:; style-src 'unsafe-inline'; font-src 'self'; frame-ancestors 'none'; form-action 'none'");
     }
 
     /** @param array<string, string> $args */
@@ -255,6 +285,12 @@ final class AdminNewsletterController
             'campaign' => $campaign,
             'selected_products' => $this->newsletter->productsFor($form['product_skus']),
             'max_products' => NewsletterService::MAX_PRODUCTS,
+            'template' => NewsletterTemplates::get($form['template']),
+            'english_defaults' => $form['template'] === NewsletterTemplates::CUSTOM ? [] : [
+                'subject' => $this->newsletter->templateText($form['template'], 'subject', 'en'),
+                'title' => $this->newsletter->templateText($form['template'], 'title', 'en'),
+                'message' => $this->newsletter->templateText($form['template'], 'message', 'en'),
+            ],
         ]);
     }
 

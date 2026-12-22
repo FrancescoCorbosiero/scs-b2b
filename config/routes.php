@@ -186,6 +186,7 @@ return static function (App $app): void {
         $group->get('/newsletter', [AdminNewsletterController::class, 'index']);
         $group->get('/newsletter/nuova', [AdminNewsletterController::class, 'createForm']);
         $group->post('/newsletter', [AdminNewsletterController::class, 'create']);
+        $group->get('/newsletter/modelli/{modello:[a-z-]+}', [AdminNewsletterController::class, 'templatePreview']);
         $group->get('/newsletter/prodotti', [AdminNewsletterController::class, 'products']);
         $group->post('/newsletter/invito', [AdminNewsletterController::class, 'invite']);
         $group->get('/newsletter/{id:[0-9]+}', [AdminNewsletterController::class, 'show']);

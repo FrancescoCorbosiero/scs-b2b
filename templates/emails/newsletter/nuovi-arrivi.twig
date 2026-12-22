@@ -1,0 +1,19 @@
+{# Nuovi arrivi: fascia ambra come nella home, il primo prodotto in grande. #}
+{% extends 'emails/newsletter/_base.twig' %}
+{% import 'emails/newsletter/_parts.twig' as parts %}
+
+{% block content %}
+    <tr>
+        <td class="px" bgcolor="#F5B400" style="background:#F5B400;padding:44px 32px 36px;">
+            {{ parts.title(title, '#141414', 62) }}
+            <div style="padding-top:20px;font-size:18px;line-height:1.6;color:#141414;">{{ body_html|raw }}</div>
+        </td>
+    </tr>
+    {% if products %}
+        <tr><td class="px" style="padding:28px 32px {{ products|length > 1 ? '6px' : '10px' }};">{{ parts.card(products|first, t('newsletter_email.product_cta'), 540, 26) }}</td></tr>
+    {% endif %}
+    {% if products|length > 1 %}
+        <tr><td class="px" style="padding:6px 26px 10px;">{{ parts.grid(products|slice(1), t('newsletter_email.product_cta')) }}</td></tr>
+    {% endif %}
+    <tr><td class="px" style="padding:20px 32px 44px;">{{ parts.button(catalog_url, t('newsletter_tpl.nuovi-arrivi.cta')) }}</td></tr>
+{% endblock %}
