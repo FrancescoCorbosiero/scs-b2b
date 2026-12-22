@@ -1,54 +1,34 @@
-{# Ultimi pezzi: l'etichetta sul lato corto della scatola di scarpe. #}
+{# Ultimi pezzi: ogni scheda è l'etichetta sul lato della scatola di scarpe. #}
 {% extends 'emails/newsletter/_base.twig' %}
 {% import 'emails/newsletter/_parts.twig' as parts %}
-{% set sans = "Arial,Helvetica,sans-serif" %}
-{% set mono = "'Courier New',Courier,monospace" %}
-{% set font = sans %}
-{% set outer_bg = '#f0ded6' %}{% set card_bg = '#e2401b' %}{% set head_bg = '#141414' %}
-{% set ink = '#141414' %}{% set foot_bg = '#141414' %}{% set foot_ink = '#b5b1a8' %}
-{% set title_mobile = '54px' %}
 
 {% block content %}
     <tr>
-        <td class="px" style="padding:44px 32px 26px;">
-            <h1 class="h1" style="margin:0 0 20px;font-size:84px;line-height:1.02;font-weight:900;letter-spacing:-2px;color:#ffffff;">{{ title }}</h1>
-            <div style="font-size:18px;line-height:1.6;color:#ffffff;">{{ body_html|raw }}</div>
+        <td class="px" bgcolor="#141414" style="background:#141414;padding:44px 32px 36px;">
+            {{ parts.title(title, '#ffffff', 62) }}
+            <div style="padding-top:20px;font-size:18px;line-height:1.6;color:#DDD9CF;">{{ body_html|raw }}</div>
         </td>
     </tr>
     {% for d in dates %}
         <tr>
-            <td bgcolor="#141414" class="px" style="background:#141414;padding:18px 32px;color:#ffffff;font-size:20px;line-height:1.35;">
-                {{ d.label }} <strong style="color:#ffcc3d;">{{ d.weekday }} {{ d.day }} {{ d.month }}</strong>
-            </td>
+            <td class="px" bgcolor="#F5B400" style="background:#F5B400;padding:16px 32px;font-size:18px;line-height:1.35;color:#141414;">{{ d.label }} <strong>{{ d.weekday }} {{ d.day }} {{ d.month }}</strong></td>
         </tr>
-        <tr><td style="font-size:0;line-height:0;height:26px;">&nbsp;</td></tr>
     {% endfor %}
+    <tr><td style="font-size:0;line-height:0;height:28px;">&nbsp;</td></tr>
     {% for p in products %}
         <tr>
-            <td class="px" style="padding:0 32px 18px;">
-                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="background:#ffffff;border:2px solid #141414;">
+            <td class="px" style="padding:0 32px 14px;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="background:#ffffff;border:1px solid #DDD9CF;border-radius:10px;border-collapse:separate;">
                     <tr>
-                        <td class="stack" width="42%" valign="middle" style="padding:12px;">{{ parts.photo(p, 220) }}</td>
-                        <td class="stack label-side" width="58%" valign="top" style="border-left:2px solid #141414;">
-                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                                <tr><td style="padding:16px 18px 14px;border-bottom:2px solid #141414;">
-                                    <a href="{{ p.url }}" style="color:#141414;text-decoration:none;font-size:21px;line-height:1.2;font-weight:900;">{{ p.name }}</a>
-                                </td></tr>
-                                <tr><td style="padding:12px 18px;font-family:{{ mono|raw }};font-size:14px;line-height:1.5;">
-                                    {{ p.brand }}<br>{{ p.sku }}
-                                    <img src="{{ art_url }}/codice-a-barre.png" alt="" width="180" height="34" style="display:block;width:180px;height:34px;border:0;margin-top:8px;">
-                                </td></tr>
-                                <tr><td bgcolor="#ffcc3d" style="background:#ffcc3d;border-top:2px solid #141414;">
-                                    <a href="{{ p.url }}" style="display:block;padding:12px 18px;color:#141414;text-decoration:none;font-size:15px;font-weight:bold;">{{ t('newsletter_tpl.ultimi-pezzi.product_cta') }}</a>
-                                </td></tr>
-                            </table>
+                        <td class="stack" width="42%" valign="middle" style="padding:12px;">{{ parts.photo(p, 230) }}</td>
+                        <td class="stack" width="58%" valign="middle" style="padding:18px 20px;">
+                            {{ parts.details(p, t('newsletter_tpl.ultimi-pezzi.product_cta'), 19) }}
+                            <img src="{{ art_url }}/codice-a-barre.png" alt="" width="180" height="34" style="display:block;width:180px;height:34px;border:0;margin-top:18px;">
                         </td>
                     </tr>
                 </table>
             </td>
         </tr>
     {% endfor %}
-    <tr>
-        <td class="px" align="center" style="padding:18px 32px 46px;">{{ parts.button(catalog_url, t('newsletter_tpl.ultimi-pezzi.cta'), '#141414', '#ffffff', '0', sans) }}</td>
-    </tr>
+    <tr><td class="px" style="padding:18px 32px 44px;">{{ parts.button(catalog_url, t('newsletter_tpl.ultimi-pezzi.cta')) }}</td></tr>
 {% endblock %}

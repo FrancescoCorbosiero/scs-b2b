@@ -166,7 +166,7 @@ final class AdminNewsletterController
         return $response
             ->withHeader('Content-Type', 'text/html; charset=utf-8')
             ->withHeader('X-Robots-Tag', 'noindex, nofollow')
-            ->withHeader('Content-Security-Policy', "default-src 'none'; img-src 'self' https: data:; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'none'");
+            ->withHeader('Content-Security-Policy', "default-src 'none'; img-src 'self' https: data:; style-src 'unsafe-inline'; font-src 'self'; frame-ancestors 'none'; form-action 'none'");
     }
 
     /** @param array<string, string> $args */

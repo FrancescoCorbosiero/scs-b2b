@@ -1595,7 +1595,7 @@ return [
     'newsletter.template_change' => 'Scegli un altro modello',
     'newsletter.template_label' => 'Modello',
     'newsletter.template_natale' => 'Natale',
-    'newsletter.template_natale_text' => 'Auguri in verde e oro, con prodotti e date delle feste.',
+    'newsletter.template_natale_text' => 'Un pacco regalo nei colori del sito, con prodotti e date delle feste.',
     'newsletter.template_nuovi-arrivi' => 'Nuovi arrivi',
     'newsletter.template_nuovi-arrivi_text' => 'Il primo prodotto in grande, gli altri sotto.',
     'newsletter.template_selezione' => 'Selezione',

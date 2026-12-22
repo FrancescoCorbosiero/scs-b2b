@@ -79,6 +79,13 @@ modello non si cambia dopo il primo salvataggio.
   coi prodotti più disponibili del catalogo.
 - Email a tabelle con stili inline; il testo non sta mai dentro le immagini, così
   si legge anche a immagini bloccate. Il logo va su fondo scuro.
+- **Stile del sito**: ogni modello usa i colori di `tailwind.config.js` (inchiostro,
+  carta, ambra), i titoli in Archivo e i testi in Inter, la pillola ambra come
+  bottone principale e la scheda prodotto del catalogo. I pezzi comuni sono in
+  `templates/emails/newsletter/_parts.twig`: se cambia il sito si aggiornano lì.
+- I caratteri arrivano da `/assets/fonts/` (con `Access-Control-Allow-Origin`,
+  vedi `docker/nginx/default.conf`). Dove il programma di posta non li carica,
+  come Gmail e Outlook, i titoli passano ad Arial Black o Arial.
 
 **Aggiungere un modello**: una voce in `NewsletterTemplates`, il file
 `templates/emails/newsletter/{chiave}.twig` (estende `_base.twig`), i testi in

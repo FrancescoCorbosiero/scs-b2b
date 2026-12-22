@@ -406,7 +406,6 @@ final class NewsletterService
             $view = "emails/newsletter/{$template}.twig";
             $extra = [
                 'title' => $personal($text['title']),
-                'preheader' => mb_strimwidth(trim((string) preg_replace('/\s+/', ' ', strip_tags(str_replace('<', ' <', $bodyHtml)))), 0, 140, '…'),
                 'dates' => $this->calendar($form, $locale),
                 'art_url' => $base . '/img/newsletter',
             ];
@@ -435,6 +434,8 @@ final class NewsletterService
                 'subject' => $subject,
                 'name' => $name,
                 'body_html' => $bodyHtml,
+                // riga grigia accanto all'oggetto, nell'elenco delle email
+                'preheader' => mb_strimwidth(trim((string) preg_replace('/\s+/', ' ', html_entity_decode(strip_tags(str_replace('<', ' <', $bodyHtml)), ENT_QUOTES, 'UTF-8'))), 0, 140, '…'),
                 'button' => $button,
                 'products' => $products,
                 'company_name' => $company,
@@ -513,7 +514,7 @@ final class NewsletterService
                 $trimmed = ltrim($line);
                 if (str_starts_with($trimmed, '# ')) {
                     $flush();
-                    $out[] = '<h2 style="font-size:20px;line-height:1.3;margin:24px 0 8px;color:#171717;">' . $inline(substr($trimmed, 2)) . '</h2>';
+                    $out[] = '<h2 style="font-family:\'Archivo Variable\',Arial,sans-serif;font-stretch:112%;font-size:24px;line-height:1.25;letter-spacing:-0.02em;margin:8px 0 12px;">' . $inline(substr($trimmed, 2)) . '</h2>';
                 } elseif (str_starts_with($trimmed, '- ')) {
                     if ($paragraph !== []) {
                         $flush();
