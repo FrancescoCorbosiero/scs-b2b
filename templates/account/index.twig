@@ -90,6 +90,9 @@
                        class="mt-0.5 rounded border-neutral-300 text-amber-500 focus:ring-amber-500">
                 <span>{{ t('account.newsletter_label') }}</span>
             </label>
+            {% if user.newsletter_opt_in and user.newsletter_opt_in_source == 'admin' %}
+                <p class="text-xs text-neutral-700">{{ t('account.newsletter_declared', {date: user.newsletter_opt_in_at|date('d/m/Y')}) }}</p>
+            {% endif %}
             <p class="text-xs text-neutral-500">{{ t('account.newsletter_hint') }}</p>
             <button type="submit" class="w-full rounded-lg border border-neutral-300 py-2 font-semibold hover:border-neutral-900">
                 {{ t('account.newsletter_save') }}

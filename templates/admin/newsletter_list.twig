@@ -31,6 +31,42 @@
         {% endif %}
     </div>
 
+    {# ── Clienti di prima della newsletter: consenso raccolto fuori dal sito ── #}
+    {% if existing %}
+        {% set from_signup = existing|filter(c => c.from_signup)|length %}
+        <details class="mb-6 rounded-xl border border-neutral-200 bg-white">
+            <summary class="cursor-pointer px-5 py-4 font-bold">{{ t('newsletter.enroll_title', {count: existing|length}) }}</summary>
+            <form method="post" action="/admin/newsletter/iscrivi-registrati" class="space-y-4 border-t border-neutral-100 p-5 text-sm"
+                  data-confirm="{{ t('newsletter.enroll_confirm')|e('html_attr') }}">
+                <p class="max-w-3xl text-neutral-600">{{ t('newsletter.enroll_text', {date: started_at|date('d/m/Y')}) }}</p>
+                {% if from_signup > 0 %}
+                    <p class="max-w-3xl rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">{{ t('newsletter.enroll_signup_warning', {count: from_signup}) }}</p>
+                {% endif %}
+                <ul class="max-h-80 divide-y divide-neutral-100 overflow-y-auto rounded-lg border border-neutral-200">
+                    {% for c in existing %}
+                        <li>
+                            <label class="flex items-start gap-3 px-4 py-2.5 hover:bg-neutral-50">
+                                <input type="checkbox" name="users[]" value="{{ c.id }}" checked class="mt-0.5 rounded border-neutral-300 text-amber-500 focus:ring-amber-500">
+                                <span class="min-w-0">
+                                    <span class="font-semibold">{{ c.name }}</span>{% if c.company %} · {{ c.company }}{% endif %}
+                                    <span class="block break-words text-xs text-neutral-500">{{ c.email }} · {{ c.registered_at|date('d/m/Y') }}, {{ t(c.from_signup ? 'newsletter.enroll_from_signup' : 'newsletter.enroll_from_admin') }}</span>
+                                </span>
+                            </label>
+                        </li>
+                    {% endfor %}
+                </ul>
+                <div class="max-w-xl">
+                    <label for="enroll-note" class="mb-1 block font-medium">{{ t('newsletter.enroll_note') }}</label>
+                    <input type="text" id="enroll-note" name="note" required maxlength="500" placeholder="{{ t('newsletter.enroll_note_placeholder') }}"
+                           class="w-full rounded-lg border-neutral-300 text-sm">
+                    <p class="mt-1 text-xs text-neutral-500">{{ t('newsletter.enroll_note_hint') }}</p>
+                </div>
+                <button type="submit" class="rounded-lg bg-neutral-900 px-4 py-2 font-semibold text-white hover:bg-neutral-700">{{ t('newsletter.enroll_button') }}</button>
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+            </form>
+        </details>
+    {% endif %}
+
     {# ── Campagne ── #}
     <div class="bg-white rounded-xl border border-neutral-200 overflow-x-auto">
         <table class="w-full text-sm">

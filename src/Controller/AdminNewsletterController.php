@@ -41,6 +41,8 @@ final class AdminNewsletterController
         return $this->view->render($response, 'admin/newsletter_list.twig', [
             'campaigns' => $this->repository->listCampaigns(),
             'audience' => $this->repository->audienceCounts(),
+            'existing' => $this->repository->customersBeforeNewsletter(),
+            'started_at' => $this->repository->startedAt(),
         ]);
     }
 
@@ -212,6 +214,22 @@ final class AdminNewsletterController
         $result = $this->newsletter->startInvite();
         if ($result['ok']) {
             $this->session->flash('success', $this->lang->t('newsletter.invite_started', ['count' => (string) $result['count']]));
+        } else {
+            $this->session->flash('error', (string) $result['error']);
+        }
+
+        return Http::redirect($response, '/admin/newsletter');
+    }
+
+    /** Clienti di prima della newsletter: consenso dichiarato dal titolare (docs/11). */
+    public function enroll(Request $request, Response $response): Response
+    {
+        $body = (array) ($request->getParsedBody() ?? []);
+        $ids = array_map('intval', array_filter((array) ($body['users'] ?? []), 'is_numeric'));
+        $note = $body['note'] ?? '';
+        $result = $this->newsletter->enrollExisting(array_values($ids), is_string($note) ? $note : '');
+        if ($result['ok']) {
+            $this->session->flash('success', $this->lang->t('newsletter.enrolled', ['count' => (string) $result['count']]));
         } else {
             $this->session->flash('error', (string) $result['error']);
         }

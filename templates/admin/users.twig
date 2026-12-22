@@ -57,7 +57,7 @@
                     {{ u.country_code }} · {{ u.locale|upper }}{% if u.vat_number %} · {{ u.vat_number }}{% endif %}
                     · {{ u.orders_count }} {{ t('admin.orders')|lower }}
                     · {{ t('users.col_last_login') }}: {{ u.last_login_at|when }}
-                    {% if u.newsletter_opt_in %}· {{ t('newsletter.title') }}: <span class="font-semibold text-emerald-700">✓ {{ t('users.newsletter_yes') }}</span>{% endif %}
+                    {% if u.newsletter_opt_in %}· {{ t('newsletter.title') }}: <span class="font-semibold text-emerald-700">✓ {{ t('users.newsletter_yes') }}</span>{% if u.newsletter_opt_in_source == 'admin' %} <span class="font-normal text-neutral-500" title="{{ u.newsletter_opt_in_note|e('html_attr') }}">({{ t('users.newsletter_declared', {date: u.newsletter_opt_in_at|date('d/m/Y')}) }})</span>{% endif %}{% endif %}
                 </p>
                 <div class="mt-2.5 pt-2.5 border-t border-neutral-100">{{ _self.actions(u, csrf_token) }}</div>
             </li>
@@ -93,9 +93,9 @@
                                 {{ _self.status_badge(u) }}
                             </td>
                             <td class="px-4 py-2.5 whitespace-nowrap text-xs text-neutral-500">{{ u.last_login_at|when }}</td>
-                            {# consenso newsletter: solo lettura, lo cambia il cliente (docs/11) #}
+                            {# consenso newsletter: solo lettura (docs/11) #}
                             <td class="px-4 py-2.5 whitespace-nowrap text-xs">
-                                {% if u.newsletter_opt_in %}<span class="text-emerald-700 font-semibold">✓ {{ t('users.newsletter_yes') }}</span>{% else %}<span class="text-neutral-400">—</span>{% endif %}
+                                {% if u.newsletter_opt_in %}<span class="text-emerald-700 font-semibold">✓ {{ t('users.newsletter_yes') }}</span>{% if u.newsletter_opt_in_source == 'admin' %} <span class="block font-normal text-neutral-500" title="{{ u.newsletter_opt_in_note|e('html_attr') }}">({{ t('users.newsletter_declared', {date: u.newsletter_opt_in_at|date('d/m/Y')}) }})</span>{% endif %}{% else %}<span class="text-neutral-400">—</span>{% endif %}
                             </td>
                             <td class="px-4 py-2.5 text-right">{{ u.orders_count }}</td>
                             <td class="px-4 py-2.5">
