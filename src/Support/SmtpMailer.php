@@ -39,9 +39,20 @@ final class SmtpMailer
         return array_values(array_unique($list));
     }
 
-    /** @param array{content: string, name: string}|null $attachment */
-    public function send(string $to, string $subject, string $html, ?string $replyTo = null, ?array $attachment = null): void
+    /**
+     * @param array{content: string, name: string}|null $attachment
+     * @param array<string, string> $headers header aggiuntivi (es. List-Unsubscribe della newsletter)
+     */
+    public function send(string $to, string $subject, string $html, ?string $replyTo = null, ?array $attachment = null, array $headers = []): void
     {
+        // solo sviluppo/test: MAIL_TRANSPORT=file salva le email in var/mail
+        // invece di spedirle (in produzione l'opzione è ignorata)
+        if ($this->config->str('MAIL_TRANSPORT') === 'file' && !$this->config->isProduction()) {
+            $this->writeToFile($to, $subject, $html, $headers);
+
+            return;
+        }
+
         $host = $this->config->str('SMTP_HOST');
         if ($host === '') {
             throw new \RuntimeException('SMTP non configurato (SMTP_HOST vuoto)');
@@ -82,10 +93,28 @@ final class SmtpMailer
         if ($attachment !== null) {
             $mailer->addStringAttachment($attachment['content'], $attachment['name'], PHPMailer::ENCODING_BASE64, 'application/pdf');
         }
+        foreach ($headers as $name => $value) {
+            $mailer->addCustomHeader($name, $value);
+        }
         $mailer->isHTML(true);
         $mailer->Subject = $subject;
         $mailer->Body = $html;
         $mailer->AltBody = trim((string) preg_replace('/\s+/', ' ', strip_tags($html)));
         $mailer->send();
+    }
+
+    /** @param array<string, string> $headers */
+    private function writeToFile(string $to, string $subject, string $html, array $headers): void
+    {
+        $dir = $this->config->rootPath() . '/var/mail';
+        if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+            throw new \RuntimeException("Impossibile creare {$dir}");
+        }
+        $meta = ['To: ' . $to, 'Subject: ' . $subject];
+        foreach ($headers as $name => $value) {
+            $meta[] = $name . ': ' . $value;
+        }
+        $file = sprintf('%s/%s-%s.html', $dir, date('Ymd-His'), bin2hex(random_bytes(4)));
+        file_put_contents($file, '<!--' . "\n" . implode("\n", $meta) . "\n-->\n" . $html);
     }
 }

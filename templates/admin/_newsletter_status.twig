@@ -1,0 +1,8 @@
+{# Badge di stato di una newsletter: draft | sending | sent | cancelled #}
+{% set styles = {
+    draft: 'bg-neutral-100 border-neutral-200 text-neutral-600',
+    sending: 'bg-sky-50 border-sky-200 text-sky-700',
+    sent: 'bg-emerald-50 border-emerald-200 text-emerald-700',
+    cancelled: 'bg-red-50 border-red-200 text-red-700',
+} %}
+<span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase border {{ styles[status] ?? styles.draft }}">{{ t('newsletter.status_' ~ status) }}</span>
