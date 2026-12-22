@@ -663,6 +663,33 @@ final class NewsletterService
     }
 
     /**
+     * Iscrive i clienti registrati prima della newsletter il cui consenso è
+     * stato raccolto fuori dal sito: lo dichiara il titolare, scrivendo come.
+     *
+     * @param list<int> $userIds scelti nell'elenco; chi non ne fa più parte si ignora
+     * @return array{ok: bool, error: string|null, count: int}
+     */
+    public function enrollExisting(array $userIds, string $note): array
+    {
+        $note = trim((string) preg_replace('/\s+/u', ' ', $note));
+        if ($note === '') {
+            return ['ok' => false, 'error' => $this->lang->t('newsletter.error_enroll_note'), 'count' => 0];
+        }
+        $eligible = array_column($this->newsletters->customersBeforeNewsletter(), 'id');
+        $chosen = array_values(array_intersect($eligible, $userIds));
+        if ($chosen === []) {
+            return ['ok' => false, 'error' => $this->lang->t('newsletter.error_enroll_none'), 'count' => 0];
+        }
+        $count = 0;
+        foreach ($chosen as $userId) {
+            $count += $this->newsletters->declareOptIn($userId, mb_substr($note, 0, 500)) ? 1 : 0;
+        }
+        $this->logger->info('Newsletter: consenso dichiarato dal titolare', ['users' => $chosen, 'note' => $note]);
+
+        return ['ok' => true, 'error' => null, 'count' => $count];
+    }
+
+    /**
      * Un giro del cron: spedisce al massimo $limit email in coda.
      *
      * @return array{sent: int, failed: int, skipped: int}
@@ -746,7 +773,7 @@ final class NewsletterService
     {
         $user = $this->newsletters->findUserByToken($token);
         if ($user !== null && (bool) $user['is_active']) {
-            $this->newsletters->setOptIn((int) $user['id'], true);
+            $this->newsletters->setOptIn((int) $user['id'], true, null, NewsletterRepository::SOURCE_LINK);
             $this->logger->info('Newsletter: iscrizione da link', ['user_id' => $user['id']]);
 
             return $user;

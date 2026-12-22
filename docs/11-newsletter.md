@@ -9,7 +9,9 @@ sviluppatore.
 
 - **Consenso esplicito (opt-in)**: casella facoltativa e NON spuntata di
   default al form `/richiedi-accesso` e nell'area personale `/account`.
-  L'admin non può iscrivere nessuno.
+  Unica eccezione, decisa dal titolare il 22/12/2026: i clienti registrati
+  prima della newsletter che gli hanno già dato il consenso fuori dal sito
+  (vedi § Clienti registrati prima della newsletter).
 - **Nessun prezzo** nelle email: un'email esce dal login e può essere
   inoltrata (Regole d'oro 1 e 2). I prodotti in evidenza portano a
   `/vetrina?q=SKU`, che con l'accesso fatto rimanda al catalogo coi prezzi.
@@ -24,7 +26,9 @@ Colonne su `users` (migrazione `0022_newsletter.sql`):
 |---|---|
 | `newsletter_opt_in` | 1 = iscritto |
 | `newsletter_opt_in_at` | quando ha dato il consenso (per le richieste di profilo: la data della richiesta) |
-| `newsletter_opt_out_at` | quando si è disiscritto (chi si è disiscritto non riceve l'invito) |
+| `newsletter_opt_in_source` | da dove viene: `signup`, `account`, `link` (scelte del cliente), `admin` (dichiarato dal titolare); NULL = iscrizione precedente alla migrazione 0024 |
+| `newsletter_opt_in_note` | solo per `admin`: come è stato raccolto il consenso |
+| `newsletter_opt_out_at` | quando ha detto di no: disiscrizione, oppure casella vuota salvata in `/account`. Non riceve più l'invito e l'admin non può iscriverlo |
 | `newsletter_invited_at` | quando ha ricevuto l'invito una tantum |
 | `newsletter_token` | segreto casuale (32 hex) dei link nelle email, generato al primo invio |
 
@@ -40,6 +44,28 @@ Dove si cambia:
   (`List-Unsubscribe` + `List-Unsubscribe-Post`, RFC 8058, richiesto da
   Gmail/Yahoo per gli invii massivi). Per questo i due percorsi sono esclusi
   dal CSRF: li autentica il token. Pagine `noindex` e `Disallow: /newsletter`.
+
+### Clienti registrati prima della newsletter
+
+Dal riquadro "Iscrivi i clienti che ti hanno già dato il consenso" in
+`/admin/newsletter` (`POST /admin/newsletter/iscrivi-registrati`). Non parte da
+solo e non invia email: il titolare spunta i clienti e scrive **come** ha
+raccolto il consenso (obbligatorio).
+
+- Compaiono solo gli account attivi registrati prima della newsletter, cioè
+  prima della data in cui è stata applicata la migrazione 0022 (tabella
+  `migrations`). Per chi arriva dal form conta la data della richiesta.
+- Mai chi è già iscritto, ha detto di no o ha già ricevuto l'invito.
+- Si registra quello che è: origine `admin`, data dell'operazione e nota. Non
+  risulta una casella spuntata dal cliente né una data passata. In `/admin/clienti`
+  si legge "consenso dichiarato il…", in `/account` il cliente legge che è stato
+  iscritto da noi e può togliersi.
+
+> ⚠ Dal 31/07/2026 fino alla pubblicazione della newsletter (22/12/2026) il form
+> `/richiedi-accesso` diceva, in italiano e in inglese: "Usiamo questi dati solo
+> per attivare il profilo e gestire i tuoi ordini. **Nessuna newsletter**, nessuna
+> condivisione con terzi." La registrazione da sola non vale quindi come consenso:
+> l'elenco segnala chi arriva dal form.
 
 ### Invito una tantum
 

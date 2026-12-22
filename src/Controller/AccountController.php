@@ -134,7 +134,7 @@ final class AccountController
         }
         $body = (array) ($request->getParsedBody() ?? []);
         $optIn = ($body['newsletter'] ?? '') === '1';
-        $this->newsletter->setOptIn((int) $user['id'], $optIn);
+        $this->newsletter->setOptIn((int) $user['id'], $optIn, null, NewsletterRepository::SOURCE_ACCOUNT);
         $this->session->flash('success', $this->lang->t($optIn ? 'account.newsletter_on' : 'account.newsletter_off'));
 
         return Http::redirect($response, '/account');

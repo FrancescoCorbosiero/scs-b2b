@@ -19,6 +19,15 @@ final class NewsletterRepository
     public const KIND_NEWSLETTER = 'newsletter';
     public const KIND_INVITE = 'invite';
 
+    /** Da dove viene il consenso (users.newsletter_opt_in_source, docs/11). */
+    public const SOURCE_SIGNUP = 'signup';
+    public const SOURCE_ACCOUNT = 'account';
+    public const SOURCE_LINK = 'link';
+    public const SOURCE_ADMIN = 'admin';
+
+    /** Migrazione che ha introdotto la newsletter: la sua data separa i clienti "di prima". */
+    private const FIRST_MIGRATION = '0022_newsletter.sql';
+
     public const STATUS_DRAFT = 'draft';
     public const STATUS_SENDING = 'sending';
     public const STATUS_SENT = 'sent';
@@ -374,22 +383,96 @@ final class NewsletterRepository
         return $token;
     }
 
-    /** $at: quando è stato dato il consenso (default adesso). */
-    public function setOptIn(int $userId, bool $optIn, ?string $at = null): void
+    /**
+     * Scelta fatta dal cliente. $at: quando ha dato il consenso (default adesso).
+     * Il "no" si registra anche se non era iscritto: così non viene più
+     * invitato né iscritto dall'admin.
+     */
+    public function setOptIn(int $userId, bool $optIn, ?string $at = null, ?string $source = null): void
     {
         $now = date('Y-m-d H:i:s');
         if ($optIn) {
             $stmt = $this->pdo->prepare(
-                'UPDATE users SET newsletter_opt_in = 1, newsletter_opt_in_at = ?, newsletter_opt_out_at = NULL, updated_at = ?
+                'UPDATE users SET newsletter_opt_in = 1, newsletter_opt_in_at = ?, newsletter_opt_in_source = ?,
+                    newsletter_opt_in_note = NULL, newsletter_opt_out_at = NULL, updated_at = ?
                  WHERE id = ? AND newsletter_opt_in = 0'
             );
+            $stmt->execute([$at !== null && $at !== '' ? $at : $now, $source, $now, $userId]);
         } else {
             $stmt = $this->pdo->prepare(
                 'UPDATE users SET newsletter_opt_in = 0, newsletter_opt_out_at = ?, updated_at = ?
-                 WHERE id = ? AND newsletter_opt_in = 1'
+                 WHERE id = ? AND (newsletter_opt_in = 1 OR newsletter_opt_out_at IS NULL)'
             );
+            $stmt->execute([$now, $now, $userId]);
         }
-        $stmt->execute([$optIn && $at !== null && $at !== '' ? $at : $now, $now, $userId]);
+    }
+
+    /** Da quando esiste la newsletter in questa installazione (null = non si sa). */
+    public function startedAt(): ?string
+    {
+        try {
+            $stmt = $this->pdo->prepare('SELECT applied_at FROM migrations WHERE filename = ?');
+            $stmt->execute([self::FIRST_MIGRATION]);
+        } catch (\PDOException) {
+            return null; // database creato senza bin/migrate.php (sviluppo)
+        }
+        $at = $stmt->fetchColumn();
+
+        return is_string($at) && $at !== '' ? $at : null;
+    }
+
+    /**
+     * Clienti attivi registrati prima della newsletter e che non hanno mai
+     * risposto: né iscritti, né disiscritti, né già invitati (chi ha ignorato
+     * l'invito non viene iscritto). Per chi arriva dal form conta la data
+     * della richiesta, non quella dell'approvazione.
+     *
+     * @return list<array{id: int, name: string, company: string, email: string, registered_at: string, from_signup: bool}>
+     */
+    public function customersBeforeNewsletter(): array
+    {
+        $startedAt = $this->startedAt();
+        if ($startedAt === null) {
+            return [];
+        }
+        $stmt = $this->pdo->prepare(
+            'SELECT u.id, u.name, u.company, u.email, u.created_at,
+                (SELECT MIN(r.created_at) FROM account_requests r WHERE r.user_id = u.id) AS requested_at
+             FROM users u
+             WHERE u.is_active = 1 AND u.newsletter_opt_in = 0
+                AND u.newsletter_opt_out_at IS NULL AND u.newsletter_invited_at IS NULL
+                AND COALESCE((SELECT MIN(r.created_at) FROM account_requests r WHERE r.user_id = u.id), u.created_at) < ?
+             ORDER BY u.name, u.id'
+        );
+        $stmt->execute([$startedAt]);
+
+        return array_map(static fn (array $r): array => [
+            'id' => (int) $r['id'],
+            'name' => (string) $r['name'],
+            'company' => (string) ($r['company'] ?? ''),
+            'email' => (string) $r['email'],
+            'registered_at' => (string) ($r['requested_at'] ?? $r['created_at']),
+            'from_signup' => $r['requested_at'] !== null,
+        ], $stmt->fetchAll());
+    }
+
+    /**
+     * Consenso raccolto fuori dal sito e dichiarato dal titolare: data di
+     * adesso e origine "admin", mai spacciato per una casella del cliente.
+     * Un "no" arrivato nel frattempo vince.
+     */
+    public function declareOptIn(int $userId, string $note): bool
+    {
+        $now = date('Y-m-d H:i:s');
+        $stmt = $this->pdo->prepare(
+            'UPDATE users SET newsletter_opt_in = 1, newsletter_opt_in_at = ?, newsletter_opt_in_source = ?,
+                newsletter_opt_in_note = ?, updated_at = ?
+             WHERE id = ? AND is_active = 1 AND newsletter_opt_in = 0
+                AND newsletter_opt_out_at IS NULL AND newsletter_invited_at IS NULL'
+        );
+        $stmt->execute([$now, self::SOURCE_ADMIN, $note, $now, $userId]);
+
+        return $stmt->rowCount() > 0;
     }
 
     public function markInvited(int $userId): void
