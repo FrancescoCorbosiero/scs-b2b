@@ -25,8 +25,8 @@ final class AccountRequestRepository
     {
         $stmt = $this->pdo->prepare(
             "INSERT INTO account_requests (created_at, status, company, vat_number, name, email, phone,
-                address_street, address_city, address_zip, country_code, locale, notes, ip_address, user_agent)
-             VALUES (?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                address_street, address_city, address_zip, country_code, locale, notes, ip_address, user_agent, newsletter_opt_in)
+             VALUES (?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         );
         $stmt->execute([
             date('Y-m-d H:i:s'),
@@ -43,6 +43,7 @@ final class AccountRequestRepository
             $data['notes'],
             $data['ip_address'],
             $data['user_agent'],
+            !empty($data['newsletter_opt_in']) ? 1 : 0,
         ]);
 
         return (int) $this->pdo->lastInsertId();

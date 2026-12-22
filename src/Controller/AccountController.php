@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Repository\DropshipOrderRepository;
+use App\Repository\NewsletterRepository;
 use App\Repository\OrderRequestRepository;
 use App\Repository\UserRepository;
 use App\Repository\UserTokenRepository;
@@ -34,6 +35,7 @@ final class AccountController
         private readonly DropshipOrderRepository $dropshipOrders,
         private readonly ReceiptService $receipts,
         private readonly Lang $lang,
+        private readonly NewsletterRepository $newsletter,
     ) {
     }
 
@@ -119,6 +121,21 @@ final class AccountController
                 $this->session->flash('error', $error);
             }
         }
+
+        return Http::redirect($response, '/account');
+    }
+
+    /** Consenso alla newsletter dall'area personale: casella spuntata = iscritto. */
+    public function newsletterSave(Request $request, Response $response): Response
+    {
+        $user = $this->currentUser();
+        if ($user === null) {
+            return $this->redirectToLogin($response);
+        }
+        $body = (array) ($request->getParsedBody() ?? []);
+        $optIn = ($body['newsletter'] ?? '') === '1';
+        $this->newsletter->setOptIn((int) $user['id'], $optIn);
+        $this->session->flash('success', $this->lang->t($optIn ? 'account.newsletter_on' : 'account.newsletter_off'));
 
         return Http::redirect($response, '/account');
     }

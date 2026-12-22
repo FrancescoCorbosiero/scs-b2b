@@ -1,0 +1,166 @@
+{% extends 'layout.twig' %}
+
+{# Editor newsletter (docs/11): pensato per chi non è tecnico — si scrive come
+   una normale email, i bottoni sopra il testo aggiungono la formattazione. #}
+
+{% block title %}{{ campaign ? t('newsletter.edit_title') : t('newsletter.new') }} — {{ t('admin.title') }}{% endblock %}
+
+{% macro text_editor(name, value, id, required) %}
+    <div x-data="newsletterText">
+        <div class="flex flex-wrap items-center gap-1 rounded-t-lg border border-b-0 border-neutral-300 bg-neutral-50 px-2 py-1.5 text-xs">
+            <button type="button" x-on:click="surround('**')" class="rounded px-2 py-1 font-bold hover:bg-white">{{ t('newsletter.tool_bold') }}</button>
+            <button type="button" x-on:click="linePrefix('# ')" class="rounded px-2 py-1 font-semibold hover:bg-white">{{ t('newsletter.tool_heading') }}</button>
+            <button type="button" x-on:click="linePrefix('- ')" class="rounded px-2 py-1 hover:bg-white">• {{ t('newsletter.tool_list') }}</button>
+            <button type="button" x-on:click="insert('{nome}')" class="rounded px-2 py-1 hover:bg-white">{{ t('newsletter.tool_name') }}</button>
+        </div>
+        <textarea id="{{ id }}" name="{{ name }}" rows="12" x-ref="text" {{ required ? 'required' }} maxlength="20000"
+                  class="w-full rounded-b-lg border-neutral-300 text-sm leading-relaxed focus:border-amber-500 focus:ring-amber-500">{{ value }}</textarea>
+    </div>
+{% endmacro %}
+
+{% block content %}
+    <a href="{{ campaign ? '/admin/newsletter/' ~ campaign.id : '/admin/newsletter' }}" class="text-sm underline text-neutral-500 hover:text-neutral-900">← {{ t('newsletter.back') }}</a>
+    <h1 class="text-2xl font-bold mt-2 mb-5">{{ campaign ? t('newsletter.edit_title') : t('newsletter.new') }}</h1>
+
+    {% if errors %}
+        <div class="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <ul class="list-disc pl-5 space-y-0.5">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+        </div>
+    {% endif %}
+
+    <form method="post" action="{{ campaign ? '/admin/newsletter/' ~ campaign.id ~ '/modifica' : '/admin/newsletter' }}" class="grid gap-6 lg:grid-cols-3">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+
+        <div class="space-y-6 lg:col-span-2">
+            {# ── 1. Messaggio ── #}
+            <section class="rounded-xl border border-neutral-200 bg-white p-5 space-y-4">
+                <h2 class="font-bold">1. {{ t('newsletter.step_message') }}</h2>
+                <div>
+                    <label for="n-subject" class="block text-sm font-medium mb-1">{{ t('newsletter.subject') }} *</label>
+                    <input type="text" id="n-subject" name="subject_it" value="{{ form.subject_it }}" required maxlength="200"
+                           placeholder="{{ t('newsletter.subject_placeholder') }}"
+                           class="w-full rounded-lg border-neutral-300 focus:border-amber-500 focus:ring-amber-500">
+                    <p class="mt-1 text-xs text-neutral-400">{{ t('newsletter.subject_hint') }}</p>
+                </div>
+                <div>
+                    <label for="n-body" class="block text-sm font-medium mb-1">{{ t('newsletter.body') }} *</label>
+                    {{ _self.text_editor('body_it', form.body_it, 'n-body', true) }}
+                </div>
+            </section>
+
+            {# ── 2. Prodotti in evidenza ── #}
+            <section class="rounded-xl border border-neutral-200 bg-white p-5 space-y-3"
+                     x-data="newsletterProducts" data-initial="{{ selected_products|json_encode|e('html_attr') }}" data-max="{{ max_products }}">
+                <h2 class="font-bold">2. {{ t('newsletter.step_products') }} <span class="font-normal text-neutral-400 text-sm">— {{ t('newsletter.optional') }}</span></h2>
+                <p class="text-sm text-neutral-500">{{ t('newsletter.products_hint', {max: max_products}) }}</p>
+                <textarea name="product_skus" class="hidden" x-bind:value="skus">{{ form.product_skus }}</textarea>
+
+                <div class="grid gap-2 sm:grid-cols-2" x-show="selected.length" x-cloak>
+                    <template x-for="(p, i) in selected" x-bind:key="p.sku">
+                        <div class="flex items-center gap-3 rounded-lg border border-neutral-200 p-2">
+                            <img x-bind:src="p.image_url || '/placeholder.svg'" alt="" class="h-12 w-12 shrink-0 rounded object-contain bg-neutral-50">
+                            <div class="min-w-0 grow text-sm">
+                                <p class="truncate font-semibold" x-text="p.name"></p>
+                                <p class="truncate text-xs text-neutral-500" x-text="p.brand + ' · ' + p.sku"></p>
+                            </div>
+                            <button type="button" x-on:click="remove(i)" class="shrink-0 rounded px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50">{{ t('newsletter.remove') }}</button>
+                        </div>
+                    </template>
+                </div>
+
+                <div x-show="selected.length < max">
+                    <input type="search" x-model="q" x-on:input="search()" placeholder="{{ t('newsletter.products_search') }}"
+                           aria-label="{{ t('newsletter.products_search') }}"
+                           class="w-full rounded-lg border-neutral-300 text-sm focus:border-amber-500 focus:ring-amber-500">
+                    <p class="mt-2 text-xs text-neutral-400" x-show="loading" x-cloak>{{ t('newsletter.searching') }}</p>
+                    <p class="mt-2 text-xs text-neutral-400" x-show="searched && !loading && !results.length" x-cloak>{{ t('newsletter.products_none') }}</p>
+                    <div class="mt-2 divide-y divide-neutral-100 rounded-lg border border-neutral-200" x-show="results.length" x-cloak>
+                        <template x-for="p in results" x-bind:key="p.sku">
+                            <div class="flex items-center gap-3 p-2 text-sm">
+                                <img x-bind:src="p.image_url || '/placeholder.svg'" alt="" class="h-10 w-10 shrink-0 rounded object-contain bg-neutral-50">
+                                <div class="min-w-0 grow">
+                                    <p class="truncate font-semibold" x-text="p.name"></p>
+                                    <p class="truncate text-xs text-neutral-500" x-text="p.brand + ' · ' + p.sku + ' · ' + p.total_quantity + ' {{ t('newsletter.pieces')|e('js') }}'"></p>
+                                </div>
+                                <button type="button" x-on:click="add(p)" x-bind:disabled="has(p.sku)"
+                                        class="shrink-0 rounded-lg border border-neutral-300 px-3 py-1 text-xs font-semibold hover:border-neutral-900 disabled:opacity-40"
+                                        x-text="has(p.sku) ? '{{ t('newsletter.added')|e('js') }}' : '+ {{ t('newsletter.add')|e('js') }}'"></button>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </section>
+
+            {# ── 3. Bottone ── #}
+            <section class="rounded-xl border border-neutral-200 bg-white p-5 space-y-3">
+                <h2 class="font-bold">3. {{ t('newsletter.step_button') }} <span class="font-normal text-neutral-400 text-sm">— {{ t('newsletter.optional') }}</span></h2>
+                <p class="text-sm text-neutral-500">{{ t('newsletter.button_hint') }}</p>
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <div>
+                        <label for="n-btn-label" class="block text-sm font-medium mb-1">{{ t('newsletter.button_label') }}</label>
+                        <input type="text" id="n-btn-label" name="button_label_it" value="{{ form.button_label_it }}" maxlength="60"
+                               placeholder="{{ t('newsletter.button_label_placeholder') }}"
+                               class="w-full rounded-lg border-neutral-300 focus:border-amber-500 focus:ring-amber-500">
+                    </div>
+                    <div>
+                        <label for="n-btn-url" class="block text-sm font-medium mb-1">{{ t('newsletter.button_url') }}</label>
+                        <input type="text" id="n-btn-url" name="button_url" value="{{ form.button_url }}" maxlength="500" list="n-btn-presets"
+                               placeholder="/catalogo"
+                               class="w-full rounded-lg border-neutral-300 focus:border-amber-500 focus:ring-amber-500">
+                        <datalist id="n-btn-presets">
+                            <option value="/catalogo">{{ t('newsletter.preset_catalog') }}</option>
+                            <option value="/vetrina">{{ t('newsletter.preset_showcase') }}</option>
+                            <option value="/contatti">{{ t('newsletter.preset_contacts') }}</option>
+                        </datalist>
+                        <p class="mt-1 text-xs text-neutral-400">{{ t('newsletter.button_url_hint') }}</p>
+                    </div>
+                </div>
+            </section>
+
+            {# ── 4. Inglese (facoltativo) ── #}
+            <details class="rounded-xl border border-neutral-200 bg-white p-5" {{ form.subject_en or form.body_en ? 'open' }}>
+                <summary class="cursor-pointer font-bold">4. {{ t('newsletter.step_english') }} <span class="font-normal text-neutral-400 text-sm">— {{ t('newsletter.optional') }}</span></summary>
+                <p class="mt-2 text-sm text-neutral-500">{{ t('newsletter.english_hint') }}</p>
+                <div class="mt-4 space-y-4">
+                    <div>
+                        <label for="n-subject-en" class="block text-sm font-medium mb-1">{{ t('newsletter.subject') }} (EN)</label>
+                        <input type="text" id="n-subject-en" name="subject_en" value="{{ form.subject_en }}" maxlength="200"
+                               class="w-full rounded-lg border-neutral-300 focus:border-amber-500 focus:ring-amber-500">
+                    </div>
+                    <div>
+                        <label for="n-body-en" class="block text-sm font-medium mb-1">{{ t('newsletter.body') }} (EN)</label>
+                        {{ _self.text_editor('body_en', form.body_en, 'n-body-en', false) }}
+                    </div>
+                    <div>
+                        <label for="n-btn-label-en" class="block text-sm font-medium mb-1">{{ t('newsletter.button_label') }} (EN)</label>
+                        <input type="text" id="n-btn-label-en" name="button_label_en" value="{{ form.button_label_en }}" maxlength="60"
+                               class="w-full rounded-lg border-neutral-300 focus:border-amber-500 focus:ring-amber-500">
+                    </div>
+                </div>
+            </details>
+
+            <div class="flex flex-wrap items-center gap-3">
+                <button type="submit" class="rounded-lg bg-neutral-900 text-white px-6 py-2.5 font-semibold hover:bg-neutral-700">{{ t('newsletter.save') }}</button>
+                <p class="text-sm text-neutral-500">{{ t('newsletter.save_hint') }}</p>
+            </div>
+        </div>
+
+        {# ── Guida rapida ── #}
+        <aside class="space-y-4 text-sm lg:sticky lg:top-28 lg:self-start">
+            <div class="rounded-xl border border-neutral-200 bg-white p-5">
+                <h2 class="font-bold mb-2">{{ t('newsletter.help_title') }}</h2>
+                <ul class="space-y-2 text-neutral-600">
+                    <li>{{ t('newsletter.help_paragraph') }}</li>
+                    <li><code class="rounded bg-neutral-100 px-1">**{{ t('newsletter.help_word') }}**</code> → <strong>{{ t('newsletter.help_word') }}</strong></li>
+                    <li><code class="rounded bg-neutral-100 px-1"># {{ t('newsletter.help_heading_example') }}</code> → {{ t('newsletter.help_heading') }}</li>
+                    <li><code class="rounded bg-neutral-100 px-1">- …</code> → {{ t('newsletter.help_list') }}</li>
+                    <li><code class="rounded bg-neutral-100 px-1">{nome}</code> → {{ t('newsletter.help_name') }}</li>
+                    <li>{{ t('newsletter.help_links') }}</li>
+                </ul>
+            </div>
+            <div class="rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-900">
+                {{ t('newsletter.help_no_prices') }}
+            </div>
+        </aside>
+    </form>
+{% endblock %}

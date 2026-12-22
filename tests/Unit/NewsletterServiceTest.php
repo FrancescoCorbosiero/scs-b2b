@@ -1,0 +1,408 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Unit;
+
+use App\Repository\NewsletterRepository;
+use App\Repository\UserRepository;
+use App\Service\NewsletterService;
+use App\Support\Config;
+use App\Support\Lang;
+use App\Support\SmtpMailer;
+use App\Support\TwigExtension;
+use App\Tests\Support\TestDb;
+use PDO;
+use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
+use Twig\Environment;
+use Twig\Loader\FilesystemLoader;
+
+/**
+ * Newsletter (docs/11): formattazione del testo, validazione dell'editor,
+ * destinatari solo con consenso, coda a blocchi, disiscrizione dai link e
+ * nessun prezzo nelle email.
+ *
+ * Le email vanno su file (MAIL_TRANSPORT=file in una cartella temporanea).
+ */
+final class NewsletterServiceTest extends TestCase
+{
+    private PDO $pdo;
+    private string $root;
+    private NewsletterRepository $repository;
+    private NewsletterService $service;
+
+    protected function setUp(): void
+    {
+        $this->pdo = TestDb::create();
+        $this->root = sys_get_temp_dir() . '/scs-newsletter-' . bin2hex(random_bytes(4));
+        mkdir($this->root);
+        $this->service = $this->makeService(['MAIL_TRANSPORT' => 'file']);
+        $this->repository = new NewsletterRepository($this->pdo);
+    }
+
+    protected function tearDown(): void
+    {
+        foreach ($this->mails() as $file) {
+            unlink($file);
+        }
+        @rmdir($this->root . '/var/mail');
+        @rmdir($this->root . '/var');
+        @rmdir($this->root);
+    }
+
+    /** @param array<string, string> $env */
+    private function makeService(array $env): NewsletterService
+    {
+        $templatesRoot = dirname(__DIR__, 2);
+        $config = new Config($env + [
+            'ROOT_PATH' => $this->root,
+            'APP_ENV' => 'testing',
+            'APP_URL' => 'https://b2b.example.test',
+            'CONTACT_COMPANY_NAME' => 'SHOES & CLOTHING RESELLING',
+        ]);
+        $lang = new Lang($templatesRoot);
+        $twig = new Environment(new FilesystemLoader($templatesRoot . '/templates'), ['autoescape' => 'html', 'strict_variables' => false]);
+        $twig->addExtension(new TwigExtension($lang));
+
+        return new NewsletterService(
+            new NewsletterRepository($this->pdo),
+            new UserRepository($this->pdo),
+            new SmtpMailer($config),
+            $twig,
+            $lang,
+            $config,
+            new NullLogger(),
+        );
+    }
+
+    // ── Testo → HTML ─────────────────────────────────────────────────
+
+    public function testBodyIsEscapedAndFormatted(): void
+    {
+        $html = NewsletterService::formatBody(
+            "# Nuovi arrivi\n\nCiao {nome}, guarda **questi** modelli:\n- Uno\n- Due\n\nhttps://b2b.example.test/catalogo\n\n<script>alert(1)</script>",
+            'Anna <b>',
+        );
+
+        self::assertStringContainsString('<h2', $html);
+        self::assertStringContainsString('Nuovi arrivi</h2>', $html);
+        self::assertStringContainsString('Ciao Anna &lt;b&gt;, guarda <strong>questi</strong> modelli:', $html);
+        self::assertStringContainsString('<ul', $html);
+        self::assertStringContainsString('>Due</li>', $html);
+        self::assertStringContainsString('<a href="https://b2b.example.test/catalogo"', $html);
+        self::assertStringNotContainsString('<script>', $html);
+        self::assertStringContainsString('&lt;script&gt;', $html);
+    }
+
+    public function testLinkDoesNotSwallowTrailingPunctuation(): void
+    {
+        $html = NewsletterService::formatBody('Vai su https://example.com/pagina.');
+
+        self::assertStringContainsString('href="https://example.com/pagina"', $html);
+    }
+
+    // ── Editor ───────────────────────────────────────────────────────
+
+    public function testValidationRequiresSubjectAndBody(): void
+    {
+        $result = $this->service->validate([]);
+
+        self::assertFalse($result['ok']);
+        self::assertCount(2, $result['errors']);
+    }
+
+    public function testEnglishMustBeCompleteOrEmpty(): void
+    {
+        $result = $this->service->validate(['subject_it' => 'Ciao', 'body_it' => 'Testo', 'subject_en' => 'Hi']);
+
+        self::assertFalse($result['ok']);
+    }
+
+    public function testButtonLinkMustBeASitePathOrHttpUrl(): void
+    {
+        $base = ['subject_it' => 'Ciao', 'body_it' => 'Testo', 'button_label_it' => 'Vai'];
+
+        self::assertFalse($this->service->validate($base + ['button_url' => 'javascript:alert(1)'])['ok']);
+        self::assertFalse($this->service->validate($base + ['button_url' => '//evil.example'])['ok']);
+        self::assertTrue($this->service->validate($base + ['button_url' => '/catalogo'])['ok']);
+        self::assertTrue($this->service->validate($base + ['button_url' => 'https://shoesclothingstore.com/'])['ok']);
+    }
+
+    public function testAtMostSixProducts(): void
+    {
+        $result = $this->service->validate([
+            'subject_it' => 'Ciao', 'body_it' => 'Testo', 'product_skus' => "A1\nA2\nA3\nA4\nA5\nA6\nA7",
+        ]);
+
+        self::assertFalse($result['ok']);
+    }
+
+    // ── Destinatari: solo con consenso ───────────────────────────────
+
+    public function testOnlyActiveSubscribersAreQueued(): void
+    {
+        $this->user('iscritto@example.com', optIn: true);
+        $this->user('non-iscritto@example.com', optIn: false);
+        $this->user('disattivato@example.com', optIn: true, active: false);
+        $id = $this->campaign();
+
+        $result = $this->service->start($id);
+
+        self::assertTrue($result['ok']);
+        self::assertSame(1, $result['count']);
+        self::assertSame(['iscritto@example.com'], array_column($this->sends($id), 'email'));
+        // un secondo "Invia" non accoda di nuovo
+        self::assertFalse($this->service->start($id)['ok']);
+    }
+
+    public function testNoSubscribersMeansNothingToSend(): void
+    {
+        $this->user('non-iscritto@example.com', optIn: false);
+
+        self::assertFalse($this->service->start($this->campaign())['ok']);
+    }
+
+    // ── Coda ─────────────────────────────────────────────────────────
+
+    public function testQueueIsSentInBatchesWithUnsubscribeHeader(): void
+    {
+        $this->user('a@example.com', optIn: true);
+        $this->user('b@example.com', optIn: true);
+        $this->user('c@example.com', optIn: true);
+        $id = $this->campaign();
+        $this->service->start($id);
+
+        $first = $this->service->processQueue(2);
+        self::assertSame(2, $first['sent']);
+        self::assertSame('sending', $this->repository->findCampaign($id)['status']);
+
+        $second = $this->service->processQueue(2);
+        self::assertSame(1, $second['sent']);
+        self::assertSame('sent', $this->repository->findCampaign($id)['status']);
+
+        $mails = $this->mails();
+        self::assertCount(3, $mails);
+        $mail = (string) file_get_contents($mails[0]);
+        self::assertMatchesRegularExpression('~List-Unsubscribe: <https://b2b\.example\.test/newsletter/disiscrivi/[a-f0-9]{32}>~', $mail);
+        self::assertStringContainsString('List-Unsubscribe-Post: List-Unsubscribe=One-Click', $mail);
+    }
+
+    public function testUnsubscribedWhileQueuedIsSkipped(): void
+    {
+        $userId = $this->user('a@example.com', optIn: true);
+        $id = $this->campaign();
+        $this->service->start($id);
+        $this->repository->setOptIn($userId, false);
+
+        $result = $this->service->processQueue(10);
+
+        self::assertSame(['sent' => 0, 'failed' => 0, 'skipped' => 1], $result);
+        self::assertSame([], $this->mails());
+    }
+
+    public function testSmtpFailureIsRecordedAndCanBeRetried(): void
+    {
+        $this->user('a@example.com', optIn: true);
+        // SMTP non configurato e niente MAIL_TRANSPORT=file: l'invio fallisce
+        $failing = $this->makeService([]);
+        $id = $this->campaign();
+        $failing->start($id);
+
+        self::assertSame(1, $failing->processQueue(10)['failed']);
+        self::assertSame('sent', $this->repository->findCampaign($id)['status']);
+        self::assertSame('failed', $this->sends($id)[0]['status']);
+
+        self::assertSame(1, $this->repository->retryFailed($id));
+        self::assertSame('sending', $this->repository->findCampaign($id)['status']);
+        self::assertSame(1, $this->service->processQueue(10)['sent']);
+    }
+
+    public function testStopSkipsWhoHasNotReceivedItYet(): void
+    {
+        $this->user('a@example.com', optIn: true);
+        $this->user('b@example.com', optIn: true);
+        $id = $this->campaign();
+        $this->service->start($id);
+        $this->service->processQueue(1);
+
+        self::assertTrue($this->repository->cancel($id));
+        self::assertSame(0, $this->service->processQueue(10)['sent']);
+        self::assertSame(['sent', 'skipped'], array_column($this->sends($id), 'status'));
+    }
+
+    public function testInterruptedRowsAreMarkedFailedNotResent(): void
+    {
+        $this->user('a@example.com', optIn: true);
+        $id = $this->campaign();
+        $this->service->start($id);
+        $this->repository->claim($this->sends($id)[0]['id']);
+
+        self::assertSame(1, $this->repository->failInterrupted());
+        self::assertSame(0, $this->service->processQueue(10)['sent']);
+        self::assertSame('failed', $this->sends($id)[0]['status']);
+    }
+
+    // ── Contenuto: lingua, prodotti, MAI prezzi ──────────────────────
+
+    public function testEmailUsesCustomerLanguageAndNeverShowsPrices(): void
+    {
+        $this->product('NK1001', 'Nike Dunk Low Panda', offerPrice: '4321.98', price: '8765.43');
+        $this->user('it@example.com', optIn: true, locale: 'it', name: 'Mario');
+        $this->user('en@example.com', optIn: true, locale: 'en', name: 'John');
+        $id = $this->campaign([
+            'subject_en' => 'New arrivals', 'body_en' => 'Hello {nome}!',
+            'product_skus' => "NK1001\nNON-ESISTE",
+        ]);
+        $this->service->start($id);
+        $this->service->processQueue(10);
+
+        $mails = array_map(static fn (string $f): string => (string) file_get_contents($f), $this->mails());
+        $byRecipient = [];
+        foreach ($mails as $mail) {
+            preg_match('/^To: (.+)$/m', $mail, $m);
+            $byRecipient[$m[1]] = $mail;
+        }
+
+        self::assertStringContainsString('Subject: Nuovi arrivi', $byRecipient['it@example.com']);
+        self::assertStringContainsString('Ciao Mario', $byRecipient['it@example.com']);
+        self::assertStringContainsString('Subject: New arrivals', $byRecipient['en@example.com']);
+        self::assertStringContainsString('Hello John!', $byRecipient['en@example.com']);
+        foreach ($byRecipient as $mail) {
+            self::assertStringContainsString('Nike Dunk Low Panda', $mail);
+            self::assertStringContainsString('/vetrina?q=NK1001', $mail);
+            self::assertStringNotContainsString('NON-ESISTE', $mail);
+            self::assertStringNotContainsString('4321', $mail, 'offer_price nell\'email');
+            self::assertStringNotContainsString('8765', $mail, 'prezzo di listino nell\'email');
+            self::assertStringNotContainsString('€', $mail);
+        }
+    }
+
+    public function testEnglishCustomersGetItalianWhenNoTranslation(): void
+    {
+        $this->user('en@example.com', optIn: true, locale: 'en', name: 'John');
+        $id = $this->campaign();
+        $this->service->start($id);
+        $this->service->processQueue(10);
+
+        $mail = (string) file_get_contents($this->mails()[0]);
+        self::assertStringContainsString('Subject: Nuovi arrivi', $mail);
+        // il resto dell'email (piè di pagina) resta nella lingua del cliente
+        self::assertStringContainsString('I no longer want to receive these emails', $mail);
+    }
+
+    public function testProductSearchNeverReturnsPrices(): void
+    {
+        $this->product('NK1001', 'Nike Dunk Low Panda', offerPrice: '4321.98', price: '8765.43');
+
+        $found = $this->repository->searchProducts('dunk');
+
+        self::assertCount(1, $found);
+        self::assertSame(['sku', 'name', 'brand', 'image_url', 'total_quantity'], array_keys($found[0]));
+    }
+
+    // ── Invito una tantum e link ─────────────────────────────────────
+
+    public function testInviteGoesOnlyOnceToCustomersWhoHaveNotChosen(): void
+    {
+        $this->user('iscritto@example.com', optIn: true);
+        $invitable = $this->user('nuovo@example.com', optIn: false);
+        $optedOut = $this->user('uscito@example.com', optIn: true);
+        $this->repository->setOptIn($optedOut, false);
+
+        $result = $this->service->startInvite();
+        self::assertTrue($result['ok']);
+        self::assertSame(1, $result['count']);
+        $this->service->processQueue(10);
+
+        $mail = (string) file_get_contents($this->mails()[0]);
+        self::assertStringContainsString('To: nuovo@example.com', $mail);
+        self::assertMatchesRegularExpression('~/newsletter/iscriviti/[a-f0-9]{32}~', $mail);
+        self::assertStringNotContainsString('List-Unsubscribe', $mail);
+        self::assertNotNull((new UserRepository($this->pdo))->find($invitable)['newsletter_invited_at']);
+
+        // chi è già stato invitato non lo è di nuovo
+        self::assertFalse($this->service->startInvite()['ok']);
+    }
+
+    public function testLinksSubscribeAndUnsubscribeByToken(): void
+    {
+        $userId = $this->user('a@example.com', optIn: false);
+        $token = $this->repository->tokenFor($userId);
+        self::assertSame($token, $this->repository->tokenFor($userId), 'Il token non cambia');
+
+        self::assertNotNull($this->service->subscribe($token));
+        self::assertSame(1, (int) (new UserRepository($this->pdo))->find($userId)['newsletter_opt_in']);
+
+        self::assertNotNull($this->service->unsubscribe($token));
+        $user = (new UserRepository($this->pdo))->find($userId);
+        self::assertSame(0, (int) $user['newsletter_opt_in']);
+        self::assertNotNull($user['newsletter_opt_out_at']);
+
+        self::assertNull($this->service->unsubscribe(str_repeat('0', 32)));
+        self::assertNull($this->service->unsubscribe('non-un-token'));
+    }
+
+    // ── Helper ───────────────────────────────────────────────────────
+
+    private function user(string $email, bool $optIn, bool $active = true, string $locale = 'it', string $name = 'Cliente'): int
+    {
+        $users = new UserRepository($this->pdo);
+        $id = $users->insert([
+            'email' => $email, 'name' => $name, 'company' => null, 'phone' => null,
+            'vat_number' => 'IT01234567890', 'country_code' => 'IT', 'locale' => $locale,
+        ]);
+        if ($optIn) {
+            $this->repository->setOptIn($id, true);
+        }
+        if (!$active) {
+            $users->setActive($id, false);
+        }
+
+        return $id;
+    }
+
+    /** @param array<string, string> $overrides */
+    private function campaign(array $overrides = []): int
+    {
+        $result = $this->service->validate($overrides + ['subject_it' => 'Nuovi arrivi', 'body_it' => 'Ciao {nome}, ecco le novità.']);
+        self::assertTrue($result['ok'], implode(' ', $result['errors']));
+
+        return $this->repository->insertCampaign((array) $result['data']);
+    }
+
+    private function product(string $sku, string $name, string $offerPrice, string $price): void
+    {
+        $now = date('Y-m-d H:i:s');
+        $this->pdo->prepare(
+            'INSERT INTO products (sku, name, brand, image_url, total_quantity, min_price, created_at, updated_at)
+             VALUES (?, ?, ?, ?, 10, ?, ?, ?)'
+        )->execute([$sku, $name, 'Nike', 'https://www.goldensneakers.net/img/' . $sku . '.jpg', $price, $now, $now]);
+        $productId = (int) $this->pdo->lastInsertId();
+        $this->pdo->prepare(
+            'INSERT INTO product_sizes (product_id, size_eu, quantity, offer_price, price) VALUES (?, ?, 10, ?, ?)'
+        )->execute([$productId, '42', $offerPrice, $price]);
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function sends(int $campaignId): array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM newsletter_sends WHERE campaign_id = ? ORDER BY id');
+        $stmt->execute([$campaignId]);
+
+        return array_map(static function (array $r): array {
+            $r['id'] = (int) $r['id'];
+
+            return $r;
+        }, $stmt->fetchAll());
+    }
+
+    /** @return list<string> */
+    private function mails(): array
+    {
+        $files = glob($this->root . '/var/mail/*.html') ?: [];
+        sort($files);
+
+        return $files;
+    }
+}
