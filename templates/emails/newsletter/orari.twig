@@ -1,0 +1,29 @@
+{# Orari e chiusure: le date prima di tutto, si capisce in un colpo d'occhio. #}
+{% extends 'emails/newsletter/_base.twig' %}
+{% import 'emails/newsletter/_parts.twig' as parts %}
+{% set sans = "'Helvetica Neue',Helvetica,Arial,sans-serif" %}
+{% set font = sans %}
+{% set outer_bg = '#cfdcec' %}{% set card_bg = '#ffffff' %}{% set head_bg = '#12264a' %}
+{% set ink = '#12264a' %}{% set foot_bg = '#12264a' %}{% set foot_ink = '#b4c3da' %}
+{% set title_mobile = '36px' %}
+
+{% block content %}
+    <tr>
+        <td class="px" align="center" bgcolor="#12264a" style="background:#12264a;padding:22px 40px 40px;">
+            <h1 class="h1" style="margin:0;font-size:46px;line-height:1.08;font-weight:bold;letter-spacing:-1px;color:#ffffff;">{{ title }}</h1>
+        </td>
+    </tr>
+    {% if dates %}
+        <tr>
+            <td class="px" bgcolor="#cfdcec" style="background:#cfdcec;padding:38px 28px;">
+                {{ parts.calendar(dates, {border: '#12264a', head: '#d8352a', head_ink: '#ffffff', bg: '#ffffff', ink: '#12264a'}) }}
+            </td>
+        </tr>
+    {% endif %}
+    <tr>
+        <td class="px" style="padding:38px 56px 12px;font-size:18px;line-height:1.65;">{{ body_html|raw }}</td>
+    </tr>
+    <tr>
+        <td class="px" align="center" style="padding:12px 40px 48px;">{{ parts.button(catalog_url, t('newsletter_tpl.orari.cta'), '#12264a', '#ffffff', '8px', sans) }}</td>
+    </tr>
+{% endblock %}

@@ -1,0 +1,56 @@
+{# Natale: verde abete e oro, la scatola di scarpe diventa il pacco regalo. #}
+{% extends 'emails/newsletter/_base.twig' %}
+{% import 'emails/newsletter/_parts.twig' as parts %}
+{% set serif = "Georgia,'Times New Roman',serif" %}
+{% set font = serif %}
+{% set outer_bg = '#e9e4d8' %}{% set card_bg = '#0f2e23' %}{% set head_bg = '#0f2e23' %}
+{% set ink = '#f6efdf' %}{% set foot_bg = '#0a2119' %}{% set foot_ink = '#b9c7bb' %}
+{% set title_mobile = '40px' %}
+
+{% block content %}
+    <tr>
+        <td bgcolor="#0f2e23" style="background:#0f2e23;">
+            <img src="{{ art_url }}/natale.jpg" alt="" width="640" style="display:block;width:100%;max-width:640px;height:auto;border:0;">
+        </td>
+    </tr>
+    <tr>
+        <td class="px" align="center" style="padding:26px 56px 8px;">
+            <h1 class="h1" style="margin:0 0 20px;font-size:54px;line-height:1.08;font-weight:normal;color:#e3bd74;">{{ title }}</h1>
+            <div style="font-size:18px;line-height:1.65;color:#f6efdf;">{{ body_html|raw }}</div>
+        </td>
+    </tr>
+    {% if products %}
+        <tr>
+            <td class="px" style="padding:18px 32px 6px;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                    {% for row in products|batch(2) %}
+                        <tr>
+                            {% for p in row %}
+                                <td class="stack stack-gap" {{ row|length == 1 ? 'colspan="2" width="100%"' : 'width="50%"' }} valign="top" style="padding:8px;">
+                                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="background:#ffffff;border:3px solid #e3bd74;">
+                                        <tr><td style="padding:10px;">{{ parts.photo(p, row|length == 1 ? 560 : 260) }}</td></tr>
+                                        <tr><td align="center" style="padding:4px 14px 18px;color:#0f2e23;">
+                                            <a href="{{ p.url }}" style="color:#0f2e23;text-decoration:none;font-size:17px;line-height:1.35;">{{ p.name }}</a><br>
+                                            <a href="{{ p.url }}" style="color:#a3301f;font-size:14px;">{{ t('newsletter_email.product_cta') }}</a>
+                                        </td></tr>
+                                    </table>
+                                </td>
+                            {% endfor %}
+                        </tr>
+                    {% endfor %}
+                </table>
+            </td>
+        </tr>
+    {% endif %}
+    <tr>
+        <td class="px" align="center" style="padding:24px 40px 44px;">{{ parts.button(catalog_url, t('newsletter_tpl.natale.cta'), '#e3bd74', '#0f2e23', '2px', serif) }}</td>
+    </tr>
+    {% if dates %}
+        <tr>
+            <td class="px" bgcolor="#a3301f" style="background:#a3301f;padding:32px 32px 36px;">
+                <p style="margin:0 0 20px;text-align:center;font-size:21px;line-height:1.3;color:#fff7e6;">{{ t('newsletter_email.dates_holidays') }}</p>
+                {{ parts.calendar(dates, {border: '#e3bd74', head: '#e3bd74', head_ink: '#0f2e23', bg: '#fff9ec', ink: '#0f2e23'}) }}
+            </td>
+        </tr>
+    {% endif %}
+{% endblock %}

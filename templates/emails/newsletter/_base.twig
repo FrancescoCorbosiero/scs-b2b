@@ -1,0 +1,56 @@
+{# Struttura comune dei modelli grafici della newsletter (docs/11).
+   Tabelle e stili inline: è quello che i programmi di posta leggono. Il <style>
+   serve solo al telefono: dove viene tolto l'email resta leggibile. Ogni testo è
+   testo vero (mai dentro un'immagine), così si legge anche a immagini bloccate.
+   MAI prezzi. Il logo è fatto per i fondi scuri: la testata resta scura.
+   Ogni modello imposta i colori con "set" e riempie i blocchi. #}
+<!DOCTYPE html>
+<html lang="{{ locale }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light only">
+    <meta name="supported-color-schemes" content="light only">
+    <title>{{ subject }}</title>
+    <style>
+        @media (max-width: 600px) {
+            .outer { padding: 0 !important; }
+            .px { padding-left: 22px !important; padding-right: 22px !important; }
+            .h1 { font-size: {{ title_mobile|default('36px') }} !important; }
+            .stack { display: block !important; width: 100% !important; box-sizing: border-box !important; }
+            .stack-gap { padding: 0 0 18px !important; }
+            .label-side { border-left: 0 !important; border-top: 2px solid #141414 !important; }
+            .cal { padding: 0 4px !important; }
+            .cal-day { font-size: 38px !important; }
+            .cal-text { font-size: 11px !important; }
+        }
+    </style>
+</head>
+<body style="margin:0;padding:0;background:{{ outer_bg }};">
+<div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:{{ outer_bg }};">{{ preheader }}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{{ outer_bg }}" style="background:{{ outer_bg }};">
+    <tr>
+        <td align="center" class="outer" style="padding:28px 12px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{{ card_bg }}" style="max-width:640px;background:{{ card_bg }};font-family:{{ font|raw }};color:{{ ink }};font-size:16px;line-height:1.6;">
+                <tr>
+                    <td align="center" bgcolor="{{ head_bg }}" style="background:{{ head_bg }};padding:24px;">
+                        <a href="{{ app_url }}" style="text-decoration:none;color:#ffffff;">
+                            <img src="{{ logo_url }}" alt="{{ company_name }}" width="140" style="display:block;border:0;width:140px;max-width:140px;height:auto;color:#ffffff;font-size:16px;font-weight:bold;">
+                        </a>
+                    </td>
+                </tr>
+                {% block content %}{% endblock %}
+                <tr>
+                    <td class="px" align="center" bgcolor="{{ foot_bg }}" style="background:{{ foot_bg }};padding:26px 40px 30px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:{{ foot_ink }};">
+                        {{ t('newsletter_email.prices_note') }}<br><br>
+                        <strong>{{ company_name }}</strong>{% if contact_address %} · {{ contact_address }}{% endif %}{% if contact_email %} · {{ contact_email }}{% endif %}<br>
+                        {{ t('newsletter_email.footer_reason') }}<br>
+                        <a href="{{ unsubscribe_url }}" style="color:{{ foot_ink }};text-decoration:underline;">{{ t('newsletter_email.unsubscribe') }}</a>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+</body>
+</html>

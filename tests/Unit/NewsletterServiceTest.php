@@ -7,6 +7,7 @@ namespace App\Tests\Unit;
 use App\Repository\NewsletterRepository;
 use App\Repository\UserRepository;
 use App\Service\NewsletterService;
+use App\Service\NewsletterTemplates;
 use App\Support\Config;
 use App\Support\Lang;
 use App\Support\SmtpMailer;
@@ -161,6 +162,116 @@ final class NewsletterServiceTest extends TestCase
         $this->user('non-iscritto@example.com', optIn: false);
 
         self::assertFalse($this->service->start($this->campaign())['ok']);
+    }
+
+    // ── Modelli grafici ──────────────────────────────────────────────
+
+    public function testEveryTemplateRendersInBothLanguagesWithoutPrices(): void
+    {
+        foreach (['A1', 'A2', 'A3'] as $sku) {
+            $this->product($sku, 'Modello ' . $sku, offerPrice: '4321.98', price: '8765.43');
+        }
+
+        foreach (NewsletterTemplates::keys() as $key) {
+            foreach (['it' => 'Non voglio più ricevere', 'en' => 'I no longer want to receive'] as $locale => $unsubscribe) {
+                $message = $this->service->renderSample($key, $locale);
+                $html = $message['html'];
+                self::assertNotSame('', $message['subject']);
+                self::assertStringContainsString($unsubscribe, $html, $key);
+                self::assertStringContainsString('/newsletter/disiscrivi/anteprima', $html, $key);
+                self::assertStringNotContainsString('newsletter_', strip_tags($html), "Testo mancante in {$key} {$locale}");
+                self::assertStringNotContainsString('{nome}', $html . $message['subject'], $key);
+                self::assertStringNotContainsString('4321', $html, $key);
+                self::assertStringNotContainsString('8765', $html, $key);
+                self::assertStringNotContainsString('€', $html, $key);
+                self::assertSame(NewsletterTemplates::get($key)['products'] !== NewsletterTemplates::PRODUCTS_NONE, str_contains($html, 'Modello A1'), $key);
+            }
+        }
+    }
+
+    public function testTemplateImagesExist(): void
+    {
+        $dir = dirname(__DIR__, 2) . '/public/img/newsletter/';
+        foreach (NewsletterTemplates::keys() as $key) {
+            self::assertFileExists($dir . "modello-{$key}.png");
+            preg_match_all('~/img/newsletter/([\w.-]+)~', $this->service->renderSample($key, 'it')['html'], $m);
+            foreach ($m[1] as $file) {
+                self::assertFileExists($dir . $file);
+            }
+        }
+    }
+
+    public function testTemplateIsReadyToSendWithItsOwnTexts(): void
+    {
+        $this->user('it@example.com', optIn: true, locale: 'it', name: 'Mario <b>');
+        $this->user('en@example.com', optIn: true, locale: 'en', name: 'John');
+        $id = $this->campaign(['closed_from' => '2026-12-24', 'reopen_on' => '2027-01-07'] + $this->service->newForm('natale'));
+        self::assertTrue($this->service->hasEnglish((array) $this->repository->findCampaign($id)));
+
+        $this->service->start($id);
+        $this->service->processQueue(10);
+
+        $mails = $this->mailsByRecipient();
+        self::assertStringContainsString('Subject: Buone feste, Mario', $mails['it@example.com']);
+        self::assertStringContainsString('Ciao Mario &lt;b&gt;', $mails['it@example.com']);
+        self::assertStringContainsString('giovedì', $mails['it@example.com']);
+        self::assertStringContainsString('gennaio', $mails['it@example.com']);
+        self::assertStringNotContainsString('Ultime spedizioni', $mails['it@example.com']);
+        self::assertStringContainsString('Subject: Happy holidays, John', $mails['en@example.com']);
+        self::assertStringContainsString('January', $mails['en@example.com']);
+        self::assertStringContainsString('We reopen', $mails['en@example.com']);
+    }
+
+    public function testChangedItalianTextWithoutTranslationGoesOutAllInItalian(): void
+    {
+        $form = ['closed_from' => '2026-12-24', 'title_it' => 'Chiusi per inventario'] + $this->service->newForm('orari');
+        $campaign = (array) $this->repository->findCampaign($this->campaign($form));
+
+        self::assertFalse($this->service->hasEnglish($campaign));
+        $html = $this->service->render($campaign, 'en', 'John', null)['html'];
+        self::assertStringContainsString('Chiusi per inventario', $html);
+        self::assertStringContainsString('dicembre', $html);
+        self::assertStringNotContainsString('December', $html);
+
+        $translated = (array) $this->repository->findCampaign($this->campaign(['title_en' => 'Closed for stocktaking'] + $form));
+        self::assertTrue($this->service->hasEnglish($translated));
+        self::assertStringContainsString('Closed for stocktaking', $this->service->render($translated, 'en', 'John', null)['html']);
+    }
+
+    public function testTemplateParametersAreValidated(): void
+    {
+        $holidays = $this->service->newForm('orari');
+        self::assertFalse($this->service->validate($holidays)['ok'], 'Serve almeno una data');
+        self::assertFalse($this->service->validate(['closed_from' => '2026-02-31'] + $holidays)['ok']);
+        self::assertFalse($this->service->validate(['closed_from' => '2026-12-24', 'reopen_on' => '2026-12-24'] + $holidays)['ok']);
+        self::assertTrue($this->service->validate(['last_shipping' => '2026-12-22'] + $holidays)['ok']);
+
+        $arrivals = $this->service->newForm('nuovi-arrivi');
+        self::assertFalse($this->service->validate($arrivals)['ok'], 'Serve almeno un prodotto');
+        self::assertFalse($this->service->validate(['title_it' => '', 'product_skus' => 'A1'] + $arrivals)['ok']);
+        // i campi che il modello non prevede si ignorano
+        $result = $this->service->validate(['product_skus' => 'A1', 'closed_from' => 'boh', 'button_url' => 'javascript:x'] + $arrivals);
+        self::assertTrue($result['ok']);
+        self::assertSame(['title_it' => 'Appena arrivate'], json_decode((string) ($result['data']['params'] ?? ''), true));
+    }
+
+    public function testDuplicateKeepsTemplateAndParameters(): void
+    {
+        $id = $this->campaign(['last_shipping' => '2026-12-22', 'title_it' => 'Date'] + $this->service->newForm('orari'));
+
+        $copy = (array) $this->repository->findCampaign((int) $this->service->duplicate($id));
+
+        self::assertSame('orari', $copy['template']);
+        self::assertSame('2026-12-22', $this->service->formFromCampaign($copy)['last_shipping']);
+        self::assertSame('Date', $this->service->formFromCampaign($copy)['title_it']);
+    }
+
+    public function testUnknownTemplateFallsBackToCustom(): void
+    {
+        $campaign = (array) $this->repository->findCampaign($this->campaign(['template' => '../../etc/passwd']));
+
+        self::assertSame(NewsletterTemplates::CUSTOM, $campaign['template']);
+        self::assertStringContainsString('ecco le novità', $this->service->render($campaign, 'it', 'Mario', null)['html']);
     }
 
     // ── Prova ────────────────────────────────────────────────────────

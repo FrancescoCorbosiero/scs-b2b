@@ -1,0 +1,57 @@
+{# Nuovi arrivi: nero e ambra, il primo prodotto a tutta larghezza. #}
+{% extends 'emails/newsletter/_base.twig' %}
+{% import 'emails/newsletter/_parts.twig' as parts %}
+{% set sans = "'Helvetica Neue',Helvetica,Arial,sans-serif" %}
+{% set font = sans %}
+{% set outer_bg = '#dedbd2' %}{% set card_bg = '#0b0b0b' %}{% set head_bg = '#0b0b0b' %}
+{% set ink = '#ffffff' %}{% set foot_bg = '#0b0b0b' %}{% set foot_ink = '#a5a198' %}
+{% set title_mobile = '50px' %}
+
+{% block content %}
+    {% set first = products|first %}
+    <tr>
+        <td class="px" bgcolor="#f5b400" style="background:#f5b400;padding:40px 36px 34px;color:#0b0b0b;">
+            <h1 class="h1" style="margin:0;font-size:80px;line-height:1.04;font-weight:900;letter-spacing:-2px;color:#0b0b0b;">{{ title }}</h1>
+        </td>
+    </tr>
+    {% if first %}
+        <tr><td bgcolor="#ffffff" style="background:#ffffff;">{{ parts.photo(first, 640) }}</td></tr>
+        <tr>
+            <td class="px" bgcolor="#ffffff" style="background:#ffffff;padding:6px 36px 30px;color:#0b0b0b;">
+                <a href="{{ first.url }}" style="color:#0b0b0b;text-decoration:none;font-size:28px;line-height:1.15;font-weight:900;letter-spacing:-0.5px;">{{ first.name }}</a><br>
+                <a href="{{ first.url }}" style="color:#0b0b0b;font-size:15px;font-weight:bold;">{{ t('newsletter_email.product_cta') }}</a>
+            </td>
+        </tr>
+    {% endif %}
+    <tr>
+        <td class="px" style="padding:34px 36px 14px;font-size:18px;line-height:1.6;color:#ffffff;">{{ body_html|raw }}</td>
+    </tr>
+    {% if products|length > 1 %}
+        <tr>
+            <td class="px" style="padding:0 28px 12px;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                    {% for row in products|slice(1)|batch(2) %}
+                        <tr>
+                            {% for p in row %}
+                                <td class="stack stack-gap" {{ row|length == 1 ? 'colspan="2" width="100%"' : 'width="50%"' }} valign="top" style="padding:8px 8px 20px;">
+                                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                                        <tr><td bgcolor="#ffffff" style="background:#ffffff;">{{ parts.photo(p, row|length == 1 ? 560 : 290) }}</td></tr>
+                                        <tr><td style="padding:14px 0 0;border-top:6px solid #f5b400;">
+                                            <a href="{{ p.url }}" style="color:#ffffff;text-decoration:none;font-size:18px;line-height:1.25;font-weight:bold;">{{ p.name }}</a><br>
+                                            <a href="{{ p.url }}" style="color:#f5b400;font-size:14px;font-weight:bold;">{{ t('newsletter_email.product_cta') }}</a>
+                                        </td></tr>
+                                    </table>
+                                </td>
+                            {% endfor %}
+                        </tr>
+                    {% endfor %}
+                </table>
+            </td>
+        </tr>
+    {% endif %}
+    <tr>
+        <td style="padding:12px 0 0;">
+            <a href="{{ catalog_url }}" style="display:block;background:#f5b400;color:#0b0b0b;text-decoration:none;text-align:center;padding:26px 20px;font-size:22px;font-weight:900;letter-spacing:-0.5px;">{{ t('newsletter_tpl.nuovi-arrivi.cta') }}</a>
+        </td>
+    </tr>
+{% endblock %}

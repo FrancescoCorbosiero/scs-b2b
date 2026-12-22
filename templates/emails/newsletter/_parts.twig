@@ -1,0 +1,39 @@
+{# Pezzi comuni dei modelli grafici. #}
+
+{# Bottone "a prova di Outlook": il colore sta sulla cella. #}
+{% macro button(url, label, bg, ink, radius, font) %}
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;">
+        <tr>
+            <td align="center" bgcolor="{{ bg }}" style="background:{{ bg }};border-radius:{{ radius }};">
+                <a href="{{ url }}" style="display:inline-block;padding:16px 38px;font-family:{{ font|raw }};font-size:15px;font-weight:bold;line-height:1.2;color:{{ ink }};text-decoration:none;">{{ label }}</a>
+            </td>
+        </tr>
+    </table>
+{% endmacro %}
+
+{# Foto su fondo bianco: quelle del feed lo hanno quasi sempre. #}
+{% macro photo(p, width) %}
+    <a href="{{ p.url }}" style="display:block;text-decoration:none;color:#141414;background:#ffffff;">
+        {% if p.image %}<img src="{{ p.image }}" alt="{{ p.name }}" width="{{ width }}" style="display:block;width:100%;max-width:{{ width }}px;height:auto;border:0;margin:0 auto;background:#ffffff;color:#141414;font-size:13px;">{% else %}<span style="display:block;padding:48px 12px;text-align:center;font-size:14px;">{{ p.name }}</span>{% endif %}
+    </a>
+{% endmacro %}
+
+{# Foglietti di calendario, uno per data. #}
+{% macro calendar(dates, c) %}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+            {% for d in dates %}
+                <td class="cal" width="{{ (100 / dates|length)|round(0, 'floor') }}%" align="center" valign="top" style="padding:0 8px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:190px;margin:0 auto;border:1px solid {{ c.border }};">
+                        <tr><td class="cal-text" align="center" bgcolor="{{ c.head }}" style="background:{{ c.head }};color:{{ c.head_ink }};padding:9px 4px;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:bold;line-height:1.3;">{{ d.label }}</td></tr>
+                        <tr><td align="center" bgcolor="{{ c.bg }}" style="background:{{ c.bg }};color:{{ c.ink }};padding:14px 4px 16px;">
+                            <span class="cal-text" style="display:block;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.3;">{{ d.weekday }}</span>
+                            <span class="cal-day" style="display:block;font-size:54px;font-weight:bold;line-height:1.1;">{{ d.day }}</span>
+                            <span class="cal-text" style="display:block;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:bold;line-height:1.3;">{{ d.month }}</span>
+                        </td></tr>
+                    </table>
+                </td>
+            {% endfor %}
+        </tr>
+    </table>
+{% endmacro %}

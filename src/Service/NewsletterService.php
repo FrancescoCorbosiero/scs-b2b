@@ -27,6 +27,11 @@ final class NewsletterService
 {
     public const MAX_PRODUCTS = 6;
 
+    /** Campi di testo dei modelli grafici => testo pronto in lang (newsletter_tpl.*). */
+    private const TEXT_FIELDS = ['subject' => 'subject', 'title' => 'title', 'body' => 'message'];
+    /** Campi salvati nel JSON newsletter_campaigns.params. */
+    private const PARAM_FIELDS = ['title_it', 'title_en', ...NewsletterTemplates::DATE_FIELDS];
+
     public function __construct(
         private readonly NewsletterRepository $newsletters,
         private readonly UserRepository $users,
@@ -46,7 +51,33 @@ final class NewsletterService
         return [
             'subject_it' => '', 'body_it' => '', 'subject_en' => '', 'body_en' => '',
             'product_skus' => '', 'button_label_it' => '', 'button_label_en' => '', 'button_url' => '',
-        ];
+            'template' => NewsletterTemplates::CUSTOM, 'title_it' => '', 'title_en' => '',
+        ] + array_fill_keys(NewsletterTemplates::DATE_FIELDS, '');
+    }
+
+    /**
+     * Form di una nuova newsletter: i modelli grafici partono coi testi già
+     * pronti in italiano. L'inglese resta vuoto: finché l'italiano non cambia
+     * vale il testo inglese del modello (vedi content()).
+     *
+     * @return array<string, string>
+     */
+    public function newForm(string $template): array
+    {
+        $form = ['template' => NewsletterTemplates::normalize($template)] + $this->emptyForm();
+        if ($form['template'] !== NewsletterTemplates::CUSTOM) {
+            foreach (self::TEXT_FIELDS as $field => $text) {
+                $form[$field . '_it'] = $this->templateText($form['template'], $text, 'it');
+            }
+        }
+
+        return $form;
+    }
+
+    /** Testo pronto di un modello: subject | title | message. */
+    public function templateText(string $template, string $text, string $locale): string
+    {
+        return $this->lang->tIn($locale, "newsletter_tpl.{$template}.{$text}");
     }
 
     /**
@@ -59,8 +90,9 @@ final class NewsletterService
         foreach (array_keys($this->emptyForm()) as $field) {
             $form[$field] = (string) ($campaign[$field] ?? '');
         }
+        $form['template'] = NewsletterTemplates::normalize($form['template']);
 
-        return $form;
+        return array_merge($form, self::params($campaign));
     }
 
     /**
@@ -83,9 +115,26 @@ final class NewsletterService
             'button_label_it' => $str('button_label_it', 60),
             'button_label_en' => $str('button_label_en', 60),
             'button_url' => $str('button_url', 500),
+            'template' => NewsletterTemplates::normalize($str('template', 32)),
+            'title_it' => $str('title_it', 120),
+            'title_en' => $str('title_en', 120),
         ];
+        $template = NewsletterTemplates::get($form['template']);
+        $isCustom = $template['key'] === NewsletterTemplates::CUSTOM;
+        foreach (NewsletterTemplates::DATE_FIELDS as $field) {
+            $form[$field] = in_array($field, $template['dates'], true) ? $str($field, 10) : '';
+        }
+        if ($isCustom) {
+            $form['title_it'] = $form['title_en'] = '';
+        } else {
+            // nei modelli grafici il bottone è fisso
+            $form['button_label_it'] = $form['button_label_en'] = $form['button_url'] = '';
+            if ($template['products'] === NewsletterTemplates::PRODUCTS_NONE) {
+                $form['product_skus'] = '';
+            }
+        }
 
-        $errors = [];
+        $errors = $isCustom ? [] : $this->templateErrors($template, $form);
         if ($form['subject_it'] === '') {
             $errors[] = $this->lang->t('newsletter.error_subject');
         }
@@ -93,7 +142,7 @@ final class NewsletterService
             $errors[] = $this->lang->t('newsletter.error_body');
         }
         // inglese: o tutto o niente, per non mandare email a metà
-        if (($form['subject_en'] === '') !== ($form['body_en'] === '')) {
+        if ($isCustom && ($form['subject_en'] === '') !== ($form['body_en'] === '')) {
             $errors[] = $this->lang->t('newsletter.error_english_incomplete');
         }
         if ($form['button_url'] !== '' && $this->absoluteUrl($form['button_url']) === null) {
@@ -109,9 +158,7 @@ final class NewsletterService
             return ['ok' => false, 'data' => null, 'errors' => $errors, 'form' => $form];
         }
 
-        $data = array_map(static fn (string $v): ?string => $v === '' ? null : $v, $form);
-        $data['subject_it'] = $form['subject_it'];
-        $data['body_it'] = $form['body_it'];
+        $data = self::toRow($form);
         if ($form['button_url'] === '') {
             // niente link → niente bottone, anche se è rimasta l'etichetta
             $data['button_label_it'] = null;
@@ -128,12 +175,85 @@ final class NewsletterService
         if ($campaign === null || $campaign['kind'] !== NewsletterRepository::KIND_NEWSLETTER) {
             return null;
         }
-        $data = [];
-        foreach ($this->formFromCampaign($campaign) as $field => $value) {
-            $data[$field] = $value === '' ? null : $value;
+
+        return $this->newsletters->insertCampaign(self::toRow($this->formFromCampaign($campaign)));
+    }
+
+    /**
+     * Form → colonne della campagna: i vuoti diventano NULL, titolo e date
+     * finiscono nel JSON params.
+     *
+     * @param array<string, string> $form
+     * @return array<string, string|null>
+     */
+    private static function toRow(array $form): array
+    {
+        $params = [];
+        foreach (self::PARAM_FIELDS as $field) {
+            if (($form[$field] ?? '') !== '') {
+                $params[$field] = $form[$field];
+            }
+        }
+        $row = array_map(static fn (string $v): ?string => $v === '' ? null : $v, array_diff_key($form, array_flip(self::PARAM_FIELDS)));
+        $row['subject_it'] = $form['subject_it'];
+        $row['body_it'] = $form['body_it'];
+        $row['params'] = $params === [] ? null : json_encode($params, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+
+        return $row;
+    }
+
+    /**
+     * @param array<string, mixed> $campaign
+     * @return array<string, string> solo i parametri conosciuti
+     */
+    private static function params(array $campaign): array
+    {
+        $decoded = json_decode((string) ($campaign['params'] ?? ''), true);
+        $params = [];
+        foreach (self::PARAM_FIELDS as $field) {
+            $params[$field] = is_array($decoded) && is_string($decoded[$field] ?? null) ? $decoded[$field] : '';
         }
 
-        return $this->newsletters->insertCampaign($data);
+        return $params;
+    }
+
+    /**
+     * Controlli dei modelli grafici: titolo, prodotti e date.
+     *
+     * @param array{key: string, products: string, dates: list<string>, date_required: bool} $template
+     * @param array<string, string> $form
+     * @return list<string>
+     */
+    private function templateErrors(array $template, array $form): array
+    {
+        $errors = [];
+        if ($form['title_it'] === '') {
+            $errors[] = $this->lang->t('newsletter.error_title');
+        }
+        if ($template['products'] === NewsletterTemplates::PRODUCTS_REQUIRED && $form['product_skus'] === '') {
+            $errors[] = $this->lang->t('newsletter.error_products_required');
+        }
+        $filled = array_filter(array_intersect_key($form, array_flip($template['dates'])), static fn (string $d): bool => $d !== '');
+        foreach ($filled as $field => $date) {
+            if (self::parseDate($date) === null) {
+                $errors[] = $this->lang->t('newsletter.error_date', ['field' => $this->lang->t('newsletter.date_' . $field)]);
+            }
+        }
+        if ($template['date_required'] && $filled === []) {
+            $errors[] = $this->lang->t('newsletter.error_date_required');
+        }
+        if ($form['closed_from'] !== '' && $form['reopen_on'] !== '' && $form['reopen_on'] <= $form['closed_from']) {
+            $errors[] = $this->lang->t('newsletter.error_date_order');
+        }
+
+        return $errors;
+    }
+
+    private static function parseDate(string $date): ?\DateTimeImmutable
+    {
+        $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+
+        return $parsed !== false && $parsed->format('Y-m-d') === $date ? $parsed : null;
     }
 
     /** @return list<array{sku: string, name: string, brand: string, image_url: string, total_quantity: int}> */
@@ -143,6 +263,109 @@ final class NewsletterService
     }
 
     // ── Rendering ────────────────────────────────────────────────────
+
+    /**
+     * I clienti EN ricevono l'inglese? Testo libero: solo se è stato scritto.
+     * Modelli grafici: se ogni testo ha il suo inglese, scritto a mano o quello
+     * pronto del modello (che vale solo finché l'italiano è rimasto quello
+     * pronto). Altrimenti tutto in italiano: mai un'email mezza e mezza.
+     *
+     * @param array<string, mixed> $campaign
+     */
+    public function hasEnglish(array $campaign): bool
+    {
+        if (NewsletterTemplates::normalize((string) ($campaign['template'] ?? '')) === NewsletterTemplates::CUSTOM) {
+            return trim((string) ($campaign['subject_en'] ?? '')) !== '';
+        }
+
+        return $this->englishTexts($campaign) !== null;
+    }
+
+    /**
+     * @param array<string, mixed> $campaign
+     * @return array{subject: string, title: string, body: string}|null
+     */
+    private function englishTexts(array $campaign): ?array
+    {
+        $form = $this->formFromCampaign($campaign);
+        $texts = [];
+        foreach (self::TEXT_FIELDS as $field => $text) {
+            if ($form[$field . '_en'] !== '') {
+                $texts[$field] = $form[$field . '_en'];
+            } elseif ($form[$field . '_it'] === $this->templateText($form['template'], $text, 'it')) {
+                $texts[$field] = $this->templateText($form['template'], $text, 'en');
+            } else {
+                return null;
+            }
+        }
+
+        return ['subject' => $texts['subject'], 'title' => $texts['title'], 'body' => $texts['body']];
+    }
+
+    /**
+     * Anteprima di un modello prima di sceglierlo: testi pronti, prodotti del
+     * catalogo e date d'esempio.
+     *
+     * @return array{subject: string, html: string}
+     */
+    public function renderSample(string $template, string $locale): array
+    {
+        $form = $this->newForm($template);
+        if ($form['template'] === NewsletterTemplates::CUSTOM) {
+            foreach (['subject_it', 'body_it', 'subject_en', 'body_en'] as $field) {
+                [$text, $textLocale] = explode('_', $field);
+                $form[$field] = $this->templateText($form['template'], $text === 'body' ? 'message' : 'subject', $textLocale);
+            }
+        }
+        $year = (int) date('Y');
+        $sampleDates = [
+            'last_shipping' => $year . '-12-22',
+            'closed_from' => $year . '-12-24',
+            'reopen_on' => ($year + 1) . '-01-07',
+            'deadline' => date('Y-m-d', strtotime('+7 days')),
+        ];
+        foreach (NewsletterTemplates::get($form['template'])['dates'] as $field) {
+            $form[$field] = $sampleDates[$field];
+        }
+        if (NewsletterTemplates::get($form['template'])['products'] !== NewsletterTemplates::PRODUCTS_NONE) {
+            $form['product_skus'] = implode("\n", array_column($this->newsletters->topProducts(4), 'sku'));
+        }
+
+        return $this->render(self::toRow($form), $locale, $this->lang->tIn($locale, 'newsletter_email.sample_name'), null);
+    }
+
+    /**
+     * Date del modello nella lingua del cliente, per i "foglietti" di calendario.
+     *
+     * @param array<string, string> $form
+     * @return list<array{field: string, label: string, day: string, month: string, weekday: string}>
+     */
+    private function calendar(array $form, string $locale): array
+    {
+        $format = static fn (\DateTimeImmutable $date, string $pattern): string => (string) (new \IntlDateFormatter(
+            $locale,
+            \IntlDateFormatter::NONE,
+            \IntlDateFormatter::NONE,
+            $date->getTimezone(),
+            null,
+            $pattern,
+        ))->format($date);
+        $dates = [];
+        foreach (NewsletterTemplates::get($form['template'])['dates'] as $field) {
+            $date = self::parseDate($form[$field]);
+            if ($date !== null) {
+                $dates[] = [
+                    'field' => $field,
+                    'label' => $this->lang->tIn($locale, 'newsletter_email.date_' . $field),
+                    'day' => $date->format('j'),
+                    'month' => $format($date, 'LLLL'),
+                    'weekday' => $format($date, 'EEEE'),
+                ];
+            }
+        }
+
+        return $dates;
+    }
 
     /**
      * Email pronta per un destinatario: oggetto e HTML nel suo locale.
@@ -155,6 +378,9 @@ final class NewsletterService
     {
         $locale = in_array($locale, Lang::LOCALES, true) ? $locale : 'it';
         $isInvite = ($campaign['kind'] ?? '') === NewsletterRepository::KIND_INVITE;
+        $template = $isInvite ? NewsletterTemplates::CUSTOM : NewsletterTemplates::normalize((string) ($campaign['template'] ?? ''));
+        $view = 'emails/newsletter.twig';
+        $extra = [];
         $company = $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING');
         $base = $this->appUrl();
         $unsubscribeUrl = $base . '/newsletter/disiscrivi/' . ($token ?? 'anteprima');
@@ -165,6 +391,25 @@ final class NewsletterService
             $bodyHtml = '';
             $button = ['label' => $this->lang->tIn($locale, 'newsletter_email.invite_cta'), 'url' => $subscribeUrl];
             $products = [];
+        } elseif ($template !== NewsletterTemplates::CUSTOM) {
+            $form = $this->formFromCampaign($campaign);
+            $english = $locale === 'en' ? $this->englishTexts($campaign) : null;
+            $textLocale = $english !== null ? 'en' : 'it';
+            // testata, date e piè di pagina seguono la lingua dei testi
+            $locale = $textLocale;
+            $text = $english ?? ['subject' => $form['subject_it'], 'title' => $form['title_it'], 'body' => $form['body_it']];
+            $personal = static fn (string $s): string => str_replace(['{nome}', '{name}'], $name, $s);
+            $subject = $personal($text['subject']);
+            $bodyHtml = self::formatBody($text['body'], $name, 'inherit');
+            $button = null;
+            $products = $this->emailProducts($form['product_skus']);
+            $view = "emails/newsletter/{$template}.twig";
+            $extra = [
+                'title' => $personal($text['title']),
+                'preheader' => mb_strimwidth(trim((string) preg_replace('/\s+/', ' ', strip_tags(str_replace('<', ' <', $bodyHtml)))), 0, 140, '…'),
+                'dates' => $this->calendar($form, $locale),
+                'art_url' => $base . '/img/newsletter',
+            ];
         } else {
             // inglese facoltativo: senza, anche i clienti EN ricevono l'italiano
             $useEn = $locale === 'en' && trim((string) ($campaign['subject_en'] ?? '')) !== '';
@@ -179,16 +424,13 @@ final class NewsletterService
                     $button = ['label' => $label, 'url' => $buttonUrl];
                 }
             }
-            $products = array_map(fn (array $p): array => $p + [
-                'url' => $base . '/vetrina?q=' . rawurlencode($p['sku']),
-                'image' => str_starts_with($p['image_url'], 'https://') ? $p['image_url'] : '',
-            ], $this->productsFor((string) ($campaign['product_skus'] ?? '')));
+            $products = $this->emailProducts((string) ($campaign['product_skus'] ?? ''));
         }
 
         $previous = $this->lang->locale();
         $this->lang->setLocale($locale);
         try {
-            $html = $this->twig->render('emails/newsletter.twig', [
+            $html = $this->twig->render($view, $extra + [
                 'is_invite' => $isInvite,
                 'subject' => $subject,
                 'name' => $name,
@@ -211,23 +453,34 @@ final class NewsletterService
         return ['subject' => $subject, 'html' => $html];
     }
 
+    /** @return list<array<string, mixed>> prodotti col link alla vetrina e l'immagine, mai prezzi */
+    private function emailProducts(string $productSkus): array
+    {
+        $base = $this->appUrl();
+
+        return array_map(static fn (array $p): array => $p + [
+            'url' => $base . '/vetrina?q=' . rawurlencode($p['sku']),
+            'image' => str_starts_with($p['image_url'], 'https://') ? $p['image_url'] : '',
+        ], $this->productsFor($productSkus));
+    }
+
     /**
      * Testo semplice → HTML sicuro per email (stili inline). Vedi l'intestazione
      * della classe per le regole; nessun HTML scritto a mano passa.
      */
-    public static function formatBody(string $text, string $name = ''): string
+    public static function formatBody(string $text, string $name = '', string $linkColor = '#b45309'): string
     {
         $text = trim(str_replace("\r\n", "\n", $text));
         if ($text === '') {
             return '';
         }
         $safeName = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
-        $inline = static function (string $line) use ($safeName): string {
+        $inline = static function (string $line) use ($safeName, $linkColor): string {
             $html = htmlspecialchars($line, ENT_QUOTES, 'UTF-8');
             $html = (string) preg_replace('/\*\*(.+?)\*\*/u', '<strong>$1</strong>', $html);
             $html = (string) preg_replace_callback(
                 '~\bhttps?://[^\s<]+[^\s<.,;:!?)\]\'"]~u',
-                static fn (array $m): string => '<a href="' . $m[0] . '" style="color:#b45309;text-decoration:underline;">' . $m[0] . '</a>',
+                static fn (array $m): string => '<a href="' . $m[0] . '" style="color:' . $linkColor . ';text-decoration:underline;">' . $m[0] . '</a>',
                 $html,
             );
 

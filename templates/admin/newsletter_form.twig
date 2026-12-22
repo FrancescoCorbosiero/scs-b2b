@@ -18,7 +18,29 @@
     </div>
 {% endmacro %}
 
+{# Oggetto, titolo e messaggio di un modello grafico, in una lingua. In inglese
+   sono facoltativi e mostrano in grigio il testo già pronto. #}
+{% macro template_texts(form, lang, placeholders) %}
+    {% set suffix = lang == 'en' ? ' (EN)' : ' *' %}
+    <div>
+        <label for="n-subject-{{ lang }}" class="block text-sm font-medium mb-1">{{ t('newsletter.subject') }}{{ suffix }}</label>
+        <input type="text" id="n-subject-{{ lang }}" name="subject_{{ lang }}" value="{{ form['subject_' ~ lang] }}" {{ lang == 'it' ? 'required' }} maxlength="200" placeholder="{{ placeholders.subject ?? '' }}"
+               class="w-full rounded-lg border-neutral-300 focus:border-amber-500 focus:ring-amber-500">
+    </div>
+    <div>
+        <label for="n-title-{{ lang }}" class="block text-sm font-medium mb-1">{{ t('newsletter.field_title') }}{{ suffix }}</label>
+        <input type="text" id="n-title-{{ lang }}" name="title_{{ lang }}" value="{{ form['title_' ~ lang] }}" {{ lang == 'it' ? 'required' }} maxlength="120" placeholder="{{ placeholders.title ?? '' }}"
+               class="w-full rounded-lg border-neutral-300 focus:border-amber-500 focus:ring-amber-500">
+    </div>
+    <div>
+        <label for="n-body-{{ lang }}" class="block text-sm font-medium mb-1">{{ t('newsletter.field_message') }}{{ suffix }}</label>
+        <textarea id="n-body-{{ lang }}" name="body_{{ lang }}" rows="6" {{ lang == 'it' ? 'required' }} maxlength="20000" placeholder="{{ placeholders.message ?? '' }}"
+                  class="w-full rounded-lg border-neutral-300 text-sm leading-relaxed focus:border-amber-500 focus:ring-amber-500">{{ form['body_' ~ lang] }}</textarea>
+    </div>
+{% endmacro %}
+
 {% block content %}
+    {% set custom = template.key == 'personalizzato' %}
     <a href="{{ campaign ? '/admin/newsletter/' ~ campaign.id : '/admin/newsletter' }}" class="text-sm underline text-neutral-500 hover:text-neutral-900">← {{ t('newsletter.back') }}</a>
     <h1 class="text-2xl font-bold mt-2 mb-5">{{ campaign ? t('newsletter.edit_title') : t('newsletter.new') }}</h1>
 
@@ -32,6 +54,8 @@
         <input type="hidden" name="_csrf" value="{{ csrf_token }}">
 
         <div class="space-y-6 lg:col-span-2">
+            <input type="hidden" name="template" value="{{ template.key }}">
+            {% if custom %}
             {# ── 1. Messaggio ── #}
             <section class="rounded-xl border border-neutral-200 bg-white p-5 space-y-4">
                 <h2 class="font-bold">1. {{ t('newsletter.step_message') }}</h2>
@@ -48,11 +72,38 @@
                 </div>
             </section>
 
+            {% else %}
+            {# ── Modello grafico: testi già pronti, date, prodotti ── #}
+            <section class="rounded-xl border border-neutral-200 bg-white p-5 space-y-4">
+                <div>
+                    <h2 class="font-bold">1. {{ t('newsletter.step_texts') }}</h2>
+                    <p class="mt-1 text-sm text-neutral-500">{{ t('newsletter.texts_hint') }}</p>
+                </div>
+                {{ _self.template_texts(form, 'it', {}) }}
+            </section>
+
+            {% if template.dates %}
+                <section class="rounded-xl border border-neutral-200 bg-white p-5 space-y-3">
+                    <h2 class="font-bold">2. {{ t('newsletter.step_dates') }}{% if not template.date_required %} <span class="font-normal text-neutral-400 text-sm">— {{ t('newsletter.optional') }}</span>{% endif %}</h2>
+                    <p class="text-sm text-neutral-500">{{ t('newsletter.dates_hint') }}</p>
+                    <div class="grid gap-3 sm:grid-cols-3">
+                        {% for field in template.dates %}
+                            <div>
+                                <label for="n-{{ field }}" class="block text-sm font-medium mb-1">{{ t('newsletter.date_' ~ field) }}</label>
+                                <input type="date" id="n-{{ field }}" name="{{ field }}" value="{{ form[field] }}" class="w-full rounded-lg border-neutral-300 focus:border-amber-500 focus:ring-amber-500">
+                            </div>
+                        {% endfor %}
+                    </div>
+                </section>
+            {% endif %}
+            {% endif %}
+
+            {% if template.products != 'none' %}
             {# ── 2. Prodotti in evidenza ── #}
             <section class="rounded-xl border border-neutral-200 bg-white p-5 space-y-3"
                      x-data="newsletterProducts" data-initial="{{ selected_products|json_encode|e('html_attr') }}" data-max="{{ max_products }}">
-                <h2 class="font-bold">2. {{ t('newsletter.step_products') }} <span class="font-normal text-neutral-400 text-sm">— {{ t('newsletter.optional') }}</span></h2>
-                <p class="text-sm text-neutral-500">{{ t('newsletter.products_hint', {max: max_products}) }}</p>
+                <h2 class="font-bold">{{ template.dates ? 3 : 2 }}. {{ t('newsletter.step_products') }}{% if template.products != 'required' %} <span class="font-normal text-neutral-400 text-sm">— {{ t('newsletter.optional') }}</span>{% endif %}</h2>
+                <p class="text-sm text-neutral-500">{{ t('newsletter.products_hint', {max: max_products}) }}{% if template.key == 'nuovi-arrivi' %} {{ t('newsletter.products_hint_first') }}{% endif %}</p>
                 <textarea name="product_skus" class="hidden" x-bind:value="skus">{{ form.product_skus }}</textarea>
 
                 <div class="grid gap-2 sm:grid-cols-2" x-show="selected.length" x-cloak>
@@ -90,7 +141,9 @@
                     </div>
                 </div>
             </section>
+            {% endif %}
 
+            {% if custom %}
             {# ── 3. Bottone ── #}
             <section class="rounded-xl border border-neutral-200 bg-white p-5 space-y-3">
                 <h2 class="font-bold">3. {{ t('newsletter.step_button') }} <span class="font-normal text-neutral-400 text-sm">— {{ t('newsletter.optional') }}</span></h2>
@@ -138,6 +191,14 @@
                     </div>
                 </div>
             </details>
+            {% else %}
+            {% set step_en = 2 + (template.dates ? 1 : 0) + (template.products != 'none' ? 1 : 0) %}
+            <details class="rounded-xl border border-neutral-200 bg-white p-5" {{ form.subject_en or form.title_en or form.body_en ? 'open' }}>
+                <summary class="cursor-pointer font-bold">{{ step_en }}. {{ t('newsletter.step_english') }} <span class="font-normal text-neutral-400 text-sm">— {{ t('newsletter.optional') }}</span></summary>
+                <p class="mt-2 mb-4 text-sm text-neutral-500">{{ t('newsletter.template_english_hint') }}</p>
+                <div class="space-y-4">{{ _self.template_texts(form, 'en', english_defaults) }}</div>
+            </details>
+            {% endif %}
 
             <div class="flex flex-wrap items-center gap-3">
                 <button type="submit" class="rounded-lg bg-neutral-900 text-white px-6 py-2.5 font-semibold hover:bg-neutral-700">{{ t('newsletter.save') }}</button>
@@ -147,6 +208,18 @@
 
         {# ── Guida rapida ── #}
         <aside class="space-y-4 text-sm lg:sticky lg:top-28 lg:self-start">
+            <div class="overflow-hidden rounded-xl border border-neutral-200 bg-white">
+                {% if not custom %}<img src="/img/newsletter/modello-{{ template.key }}.png" alt="" width="600" height="750" class="block h-auto w-full border-b border-neutral-200">{% endif %}
+                <div class="p-5">
+                    <p class="text-neutral-500">{{ t('newsletter.template_label') }}</p>
+                    <p class="font-bold">{{ t('newsletter.template_' ~ template.key) }}</p>
+                    <p class="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+                        <a href="/admin/newsletter/modelli/{{ template.key }}" target="_blank" rel="noopener" class="underline">{{ t('newsletter.template_example') }}</a>
+                        {% if not campaign %}<a href="/admin/newsletter/nuova" class="underline">{{ t('newsletter.template_change') }}</a>{% endif %}
+                    </p>
+                </div>
+            </div>
+            {% if custom %}
             <div class="rounded-xl border border-neutral-200 bg-white p-5">
                 <h2 class="font-bold mb-2">{{ t('newsletter.help_title') }}</h2>
                 <ul class="space-y-2 text-neutral-600">
@@ -158,6 +231,7 @@
                     <li>{{ t('newsletter.help_links') }}</li>
                 </ul>
             </div>
+            {% endif %}
             <div class="rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-900">
                 {{ t('newsletter.help_no_prices') }}
             </div>

@@ -54,7 +54,38 @@ attivi non iscritti, mai disiscritti e mai invitati, e la ricevono una volta sol
 > esistenti a cui si propongono prodotti analoghi di norma è ammessa (con
 > possibilità di opporsi), ma è una decisione del titolare.
 
-## Editor (`/admin/newsletter/nuova`)
+## Modelli
+
+"Nuova newsletter" parte dalla scelta del modello (`/admin/newsletter/nuova`,
+poi `?modello={chiave}`). Nei modelli pronti la grafica è fissa e si cambiano
+solo i parametri; **Personalizzato** è il testo libero descritto sotto. Il
+modello non si cambia dopo il primo salvataggio.
+
+| Chiave | Per cosa | Parametri oltre a oggetto, titolo e messaggio |
+|---|---|---|
+| `natale` | auguri | prodotti e date (ultime spedizioni, chiusura, riapertura), facoltativi |
+| `nuovi-arrivi` | novità, il primo prodotto in grande | prodotti (almeno 1) |
+| `selezione` | proposte, impaginato da rivista | prodotti (almeno 1) |
+| `ultimi-pezzi` | poche paia rimaste | prodotti (almeno 1), scadenza facoltativa |
+| `orari` | chiusure e spedizioni | almeno una data |
+| `personalizzato` | qualsiasi cosa | testo libero, prodotti, bottone |
+
+- **Testi già pronti** in italiano e inglese (`newsletter_tpl.*` in `lang/`).
+  I clienti EN ricevono l'inglese se ogni testo ce l'ha: scritto a mano, oppure
+  quello pronto finché l'italiano non è stato cambiato. Se manca anche un solo
+  testo ricevono **tutto** in italiano, mai un'email mezza e mezza.
+- Date nella lingua del cliente (`IntlDateFormatter`). Nessun prezzo.
+- L'esempio di ogni modello è a `/admin/newsletter/modelli/{chiave}` (`?lingua=en`),
+  coi prodotti più disponibili del catalogo.
+- Email a tabelle con stili inline; il testo non sta mai dentro le immagini, così
+  si legge anche a immagini bloccate. Il logo va su fondo scuro.
+
+**Aggiungere un modello**: una voce in `NewsletterTemplates`, il file
+`templates/emails/newsletter/{chiave}.twig` (estende `_base.twig`), i testi in
+`lang/it.php` e `lang/en.php`, la miniatura
+`public/img/newsletter/modello-{chiave}.png` (600×750).
+
+## Editor del modello Personalizzato
 
 1. **Messaggio**: oggetto + testo. Il testo è testo semplice, convertito in
    HTML sicuro da `NewsletterService::formatBody()` (tutto il resto è escapato,
@@ -130,7 +161,8 @@ Log del cron: `logs/cron-newsletter.log`, che scrive solo quando c'è qualcosa d
 
 ## Tabelle
 
-- `newsletter_campaigns`: `kind` (newsletter | invite), `status` (draft |
+- `newsletter_campaigns`: `kind` (newsletter | invite), `template` (chiave del
+  modello) e `params` (JSON: titolo IT/EN e date; migrazione 0023), `status` (draft |
   sending | sent | cancelled), oggetti/testi IT ed EN, `product_skus` (uno per
   riga), bottone, `recipients_total`, `queued_at`, `finished_at`.
 - `newsletter_sends`: `campaign_id`, `user_id`, `email`, `locale`, `status`
