@@ -169,14 +169,12 @@
                 </button>
             </div>
 
-            {# condizioni di vendita: si accettano solo se pubblicate (docs/13) #}
-            {% if legal_published %}
-                <label class="flex items-start gap-3 text-sm">
-                    <input type="checkbox" name="terms" value="1" required class="mt-0.5 rounded border-neutral-300 text-amber-500 focus:ring-amber-500">
-                    <span>{{ t('legal.accept_before') }} <a href="/termini" target="_blank" class="font-semibold underline underline-offset-2">{{ t('legal.accept_link') }}</a>. *</span>
-                </label>
-                <p class="text-xs text-neutral-500">{{ t('legal.order_privacy') }} <a href="/privacy" target="_blank" class="underline underline-offset-2">{{ t('legal.read_privacy') }}</a></p>
-            {% endif %}
+            {# condizioni di vendita: da accettare sempre (docs/13) #}
+            <label class="flex items-start gap-3 text-sm">
+                <input type="checkbox" name="terms" value="1" required class="mt-0.5 rounded border-neutral-300 text-amber-500 focus:ring-amber-500">
+                <span>{{ t('legal.accept_before') }} <a href="/termini" target="_blank" class="font-semibold underline underline-offset-2">{{ t('legal.accept_link') }}</a>. *</span>
+            </label>
+            <p class="text-xs text-neutral-500">{{ t('legal.order_privacy') }} <a href="/privacy" target="_blank" class="underline underline-offset-2">{{ t('legal.read_privacy') }}</a></p>
 
             {# finestra di ripensamento: 15s di countdown PRIMA dell'invio reale
                (finché non scade non parte nulla: né email né ordine al fornitore) #}

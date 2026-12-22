@@ -105,9 +105,8 @@ final class OrderService
             $errors[] = $this->lang->t($vatNumberRaw === '' ? 'order.error_vat_required' : 'order.error_vat_number');
         }
 
-        // condizioni di vendita: obbligatorie solo quando sono pubblicate (docs/13)
-        $termsRequired = LegalPages::isPublished($this->config);
-        if ($termsRequired && ($input['terms'] ?? '') !== '1') {
+        // condizioni di vendita: si accettano sempre (docs/13)
+        if (($input['terms'] ?? '') !== '1') {
             $errors[] = $this->lang->t('legal.error_terms');
         }
 
@@ -198,7 +197,7 @@ final class OrderService
             'client_provides_label' => $clientProvidesLabel ? 1 : 0,
             'ip_address' => $ip,
             'user_agent' => $userAgent !== '' ? mb_substr($userAgent, 0, 255) : null,
-            'terms_version' => $termsRequired ? LegalPages::VERSION : null,
+            'terms_version' => LegalPages::VERSION,
         ]);
 
         $order = [

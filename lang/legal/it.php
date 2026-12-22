@@ -7,7 +7,8 @@ declare(strict_types=1);
  * struttura in lang/legal/en.php.
  *
  *  - `:nome` = dato preso dalla configurazione (LegalPages::values());
- *  - `[[...]]` = segnaposto da completare, evidenziato in pagina.
+ *  - `:vat_part` e `:rea_part` spariscono se il dato manca: niente segnaposto,
+ *    le pagine sono pubbliche.
  *
  * A ogni modifica sostanziale aggiornare LegalPages::VERSION.
  */
@@ -19,7 +20,7 @@ return [
             [
                 'title' => 'Titolare del trattamento',
                 'text' => [
-                    ':company, :owner, sede: :registered_office, partita IVA :vat.',
+                    ':company, :owner, sede: :registered_office:vat_part.',
                     'Per qualsiasi richiesta sui tuoi dati scrivi a :email.',
                 ],
             ],
@@ -115,7 +116,7 @@ return [
             [
                 'title' => 'Contenuti di altri siti',
                 'text' => [
-                    'Le immagini di alcuni prodotti e il marchio «Realizzato da Alpacode» arrivano da altri server (vedi l\'informativa sulla privacy). Li usiamo solo per mostrare quei contenuti, non per seguirti. Il marchio Alpacode non salva nulla nel tuo browser. Cookie dei server delle immagini: [[da verificare prima della pubblicazione]].',
+                    'Le immagini di alcuni prodotti e il marchio «Realizzato da Alpacode» arrivano da altri server (vedi l\'informativa sulla privacy). Li usiamo solo per mostrare quei contenuti, non per seguirti. Il marchio Alpacode non salva nulla nel tuo browser. I server delle immagini ricevono il tuo indirizzo IP e possono usare cookie propri, secondo le loro regole.',
                 ],
             ],
             [
@@ -134,7 +135,7 @@ return [
         'sections' => [
             [
                 'title' => 'Chi vende',
-                'text' => [':company, :owner, sede: :registered_office, partita IVA :vat, numero REA: :rea. Contatti: :email.'],
+                'text' => [':company, :owner, sede: :registered_office:vat_part:rea_part. Contatti: :email.'],
             ],
             [
                 'title' => 'A chi è riservato il servizio',

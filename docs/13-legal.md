@@ -1,16 +1,15 @@
 # 13 — Privacy, cookie e condizioni di vendita
 
-Pagine `/privacy`, `/cookie` e `/termini` (IT/EN), `noindex`.
-I testi sono **bozze**: li deve rivedere chi cura la parte legale.
+Pagine `/privacy`, `/cookie` e `/termini` (IT/EN), `noindex` e **sempre
+pubbliche** (decisione del titolare, 22/12/2026: sono obblighi di legge, non
+c'è un interruttore; un vecchio `LEGAL_PUBLISHED` nel `.env` viene ignorato).
+I testi non sono ancora stati rivisti da un legale.
 
-## Bozza e pubblicazione
+## Dove compaiono
 
-`LEGAL_PUBLISHED` nel `.env`:
-
-- `0` (default): le pagine rispondono 404 ai visitatori. Chi è entrato in
-  `/admin` le vede, con i link nel piè di pagina e i dati mancanti in giallo.
-- `1`: link nel piè di pagina per tutti, link alla privacy nei moduli,
-  casella obbligatoria "accetto le condizioni" in `/richiesta-ordine`
+- link nel piè di pagina di tutto il sito;
+- link alla privacy in `/richiedi-accesso` e `/richiesta-ordine`;
+- casella obbligatoria "accetto le condizioni" in `/richiesta-ordine`
   (controllata dal server) e link alle condizioni nell'email della richiesta.
 
 Con ogni richiesta si salva `order_requests.terms_version`
@@ -20,10 +19,10 @@ Con ogni richiesta si salva `order_requests.terms_version`
 
 - Testi: `lang/legal/it.php` (fonte) e `lang/legal/en.php` (stessa struttura,
   verificata dai test).
-- Dati del titolare: `CONTACT_*` e `LEGAL_*` nel `.env`. Un dato vuoto, o una
-  partita IVA che non passa la cifra di controllo, diventa un segnaposto.
-- Scelte da prendere (conservazione, resi, termini di pagamento...): `[[...]]`
-  dentro i testi.
+- Dati del titolare: `CONTACT_*` e `LEGAL_*` nel `.env`.
+- Nei testi pubblici niente segnaposto né note interne: un dato che manca si
+  omette (`:vat_part`, `:rea_part`) e lo segnala solo la dashboard admin
+  (`LegalPages::missing()`). La partita IVA si mostra come è configurata.
 
 ## Perché non c'è un banner cookie
 
@@ -36,8 +35,8 @@ non accetta) e aggiornare `/cookie`.
 
 Risorse di terzi caricate dal browser: immagini prodotto (fornitore e sito
 principale) e `https://alpacode.it/badge.js` (controllato il 22/12/2026: nessun
-cookie né memoria del browser). I cookie dei server delle immagini sono da
-verificare.
+cookie né memoria del browser). I cookie dei server delle immagini non sono
+stati verificati: `/cookie` dice che possono usarne di propri.
 
 ## Scelte nei testi
 
@@ -73,10 +72,8 @@ richieste di profilo rifiutate 12 mesi; prova della newsletter 24 mesi dopo la
 revoca. Per fornitore della merce e manutenzione si indicano le categorie di
 destinatari (ammesso dall'art. 13 GDPR).
 
-Restano segnaposto: **partita IVA** (quella fornita ha 12 cifre, ne servono
-11: controllare la visura o una fattura, poi `CONTACT_VAT`), **REA**
-(`LEGAL_REA`), cookie dei server delle immagini.
-
+Da completare: **partita IVA** (quella fornita ha 12 cifre, ne servono 11:
+controllare la visura o una fattura, poi `CONTACT_VAT`) e **REA** (`LEGAL_REA`).
 ## Cancellazione dei log
 
 `bin/prune-logs.php`, lanciato dal cron una volta al giorno, toglie dai file
