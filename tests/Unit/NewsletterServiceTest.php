@@ -568,6 +568,60 @@ final class NewsletterServiceTest extends TestCase
         self::assertNull($this->service->unsubscribe('non-un-token'));
     }
 
+    // ── Clienti di prima della newsletter ────────────────────────────
+
+    public function testOnlyCustomersFromBeforeTheNewsletterWhoNeverAnsweredCanBeEnrolled(): void
+    {
+        $old = $this->existing('vecchio@example.com');
+        $refused = $this->existing('rifiuta@example.com');
+        $this->repository->setOptIn($refused, false); // "no" salvato da /account senza essere iscritto
+        $left = $this->existing('uscito@example.com');
+        $this->repository->setOptIn($left, true);
+        $this->repository->setOptIn($left, false);
+        $this->repository->markInvited($this->existing('invitato@example.com'));
+        (new UserRepository($this->pdo))->setActive($this->existing('spento@example.com'), false);
+        $this->existing('nuovo@example.com', '2026-12-23 09:00:00');
+        // richiesta di prima, approvata dopo: vale la data della richiesta
+        $late = $this->existing('approvato@example.com', '2026-12-23 09:00:00');
+        $this->pdo->exec("INSERT INTO account_requests (created_at, status, company, name, email, phone, address_street, address_city, address_zip, country_code, locale, ip_address, user_id)
+            VALUES ('2026-12-01 09:00:00', 'approved', 'X', 'X', 'approvato@example.com', '1', 'v', 'c', '1', 'IT', 'it', '127.0.0.1', {$late})");
+
+        self::assertSame([], $this->repository->customersBeforeNewsletter(), 'Senza la data di arrivo non si propone nessuno');
+        $this->newsletterStarted();
+
+        $customers = array_column($this->repository->customersBeforeNewsletter(), 'from_signup', 'id');
+        ksort($customers);
+        self::assertSame([$old => false, $late => true], $customers);
+    }
+
+    public function testEnrollingRecordsOwnerDeclarationAndTodayNotAPastConsent(): void
+    {
+        $this->newsletterStarted();
+        $chosen = $this->existing('si@example.com');
+        $unchecked = $this->existing('no@example.com');
+        $refused = $this->existing('rifiuta@example.com');
+        $this->repository->setOptIn($refused, false);
+        $before = date('Y-m-d H:i:s');
+
+        self::assertFalse($this->service->enrollExisting([$chosen], '  ')['ok'], 'Serve sapere come è stato raccolto');
+        self::assertFalse($this->service->enrollExisting([$refused], 'a voce')['ok']);
+        self::assertSame([], $this->repository->subscribers());
+
+        $result = $this->service->enrollExisting([$chosen, $refused], ' A voce  in negozio ');
+
+        self::assertSame(['ok' => true, 'error' => null, 'count' => 1], $result);
+        self::assertSame([$chosen], array_column($this->repository->subscribers(), 'id'));
+        $user = (new UserRepository($this->pdo))->find($chosen);
+        self::assertSame('admin', $user['newsletter_opt_in_source']);
+        self::assertSame('A voce in negozio', $user['newsletter_opt_in_note']);
+        self::assertGreaterThanOrEqual($before, $user['newsletter_opt_in_at']);
+        self::assertSame([$unchecked], array_column($this->repository->customersBeforeNewsletter(), 'id'));
+
+        // la disiscrizione vale come per tutti e non si può annullare da qui
+        $this->service->unsubscribe($this->repository->tokenFor($chosen));
+        self::assertFalse($this->service->enrollExisting([$chosen], 'a voce')['ok']);
+    }
+
     // ── Helper ───────────────────────────────────────────────────────
 
     /** @return array{ok: bool, error: string|null, sent: list<string>, failed: list<string>} */
@@ -587,6 +641,19 @@ final class NewsletterServiceTest extends TestCase
         }
 
         return $byRecipient;
+    }
+
+    private function newsletterStarted(): void
+    {
+        $this->pdo->exec("INSERT INTO migrations (filename, applied_at) VALUES ('0022_newsletter.sql', '2026-12-22 04:00:00')");
+    }
+
+    private function existing(string $email, string $createdAt = '2026-10-01 10:00:00'): int
+    {
+        $id = $this->user($email, optIn: false);
+        $this->pdo->prepare('UPDATE users SET created_at = ? WHERE id = ?')->execute([$createdAt, $id]);
+
+        return $id;
     }
 
     private function user(string $email, bool $optIn, bool $active = true, string $locale = 'it', string $name = 'Cliente'): int

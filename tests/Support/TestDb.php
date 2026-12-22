@@ -51,6 +51,13 @@ final class TestDb
             UNIQUE (product_id, size_eu)
         )');
 
+        // la tiene bin/migrate.php
+        $pdo->exec('CREATE TABLE migrations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            filename TEXT NOT NULL UNIQUE,
+            applied_at TEXT NOT NULL
+        )');
+
         $pdo->exec('CREATE TABLE users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             email TEXT NOT NULL UNIQUE,
@@ -70,6 +77,8 @@ final class TestDb
             last_login_at TEXT NULL,
             newsletter_opt_in INTEGER NOT NULL DEFAULT 0,
             newsletter_opt_in_at TEXT NULL,
+            newsletter_opt_in_source TEXT NULL,
+            newsletter_opt_in_note TEXT NULL,
             newsletter_opt_out_at TEXT NULL,
             newsletter_invited_at TEXT NULL,
             newsletter_token TEXT NULL UNIQUE

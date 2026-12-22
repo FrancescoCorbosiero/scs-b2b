@@ -183,7 +183,7 @@ final class AccountRequestService
         $this->requests->markApproved($requestId, $result['user_id']);
         // consenso alla newsletter dato col form: vale dalla data della richiesta
         if ((bool) ($request['newsletter_opt_in'] ?? false)) {
-            $this->newsletter->setOptIn($result['user_id'], true, (string) $request['created_at']);
+            $this->newsletter->setOptIn($result['user_id'], true, (string) $request['created_at'], NewsletterRepository::SOURCE_SIGNUP);
         }
         $this->logger->info('Richiesta profilo approvata', ['request_id' => $requestId, 'user_id' => $result['user_id']]);
 

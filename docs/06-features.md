@@ -413,7 +413,8 @@ Minimale, server-rendered (sempre in italiano):
   testo con formattazione minima, fino a 6 prodotti in evidenza senza prezzo,
   bottone, inglese facoltativo), anteprima, email di prova (anche a più indirizzi), invio agli
   iscritti a blocchi dal cron con avanzamento, ferma/riprova, duplica; invito
-  una tantum ai clienti che non hanno ancora scelto.
+  una tantum ai clienti che non hanno ancora scelto; iscrizione dei clienti
+  registrati prima della newsletter col consenso dichiarato dal titolare.
 - **/admin/margini — gestione margini** (docs/04): regole per brand o
   nome-contiene (percentuale o importo fisso, priorità, attiva/disattiva,
   conteggio prodotti corrispondenti), margine di default, aliquote VAT per
