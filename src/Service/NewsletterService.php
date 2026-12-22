@@ -308,7 +308,7 @@ final class NewsletterService
      *
      * @return array{subject: string, html: string}
      */
-    public function renderSample(string $template, string $locale): array
+    public function renderSample(string $template, string $locale, ?string $name = null): array
     {
         $form = $this->newForm($template);
         if ($form['template'] === NewsletterTemplates::CUSTOM) {
@@ -331,7 +331,7 @@ final class NewsletterService
             $form['product_skus'] = implode("\n", array_column($this->newsletters->topProducts(4), 'sku'));
         }
 
-        return $this->render(self::toRow($form), $locale, $this->lang->tIn($locale, 'newsletter_email.sample_name'), null);
+        return $this->render(self::toRow($form), $locale, $name ?? $this->lang->tIn($locale, 'newsletter_email.sample_name'), null);
     }
 
     /**

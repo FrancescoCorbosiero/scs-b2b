@@ -15,6 +15,9 @@ use PHPMailer\PHPMailer\PHPMailer;
  */
 final class SmtpMailer
 {
+    /** Email trattenute da capture() (null = si spedisce davvero). @var list<array<string, mixed>>|null */
+    private ?array $captured = null;
+
     public function __construct(private readonly Config $config)
     {
     }
@@ -40,11 +43,61 @@ final class SmtpMailer
     }
 
     /**
+     * Esegue $send trattenendo le email invece di spedirle: serve alla prova
+     * email dell'admin (EmailTestService), che così mostra esattamente ciò che
+     * producono i mailer veri, senza template né testi duplicati.
+     *
+     * @param callable(): void $send
+     * @return list<array{to: string, subject: string, html: string, reply_to: string|null, attachment: array{content: string, name: string}|null}>
+     */
+    public function capture(callable $send): array
+    {
+        $previous = $this->captured;
+        $this->captured = [];
+        try {
+            $send();
+
+            /** @var list<array{to: string, subject: string, html: string, reply_to: string|null, attachment: array{content: string, name: string}|null}> */
+            return $this->captured;
+        } finally {
+            $this->captured = $previous;
+        }
+    }
+
+    /** Versione solo testo che accompagna l'HTML (senza il CSS e il titolo dell'intestazione). */
+    public static function plainText(string $html): string
+    {
+        $html = (string) preg_replace('~<(head|style|script)\b.*?</\1>~is', ' ', $html);
+
+        return trim(html_entity_decode((string) preg_replace('/\s+/', ' ', strip_tags($html)), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    }
+
+    /**
+     * Prova il collegamento al server di posta (connessione, TLS e
+     * credenziali) senza spedire nulla. Lancia un'eccezione se non riesce.
+     */
+    public function checkConnection(): void
+    {
+        $mailer = $this->connection();
+        $mailer->Timeout = 15;
+        if (!$mailer->smtpConnect()) {
+            throw new \RuntimeException($mailer->ErrorInfo !== '' ? $mailer->ErrorInfo : 'Il server SMTP non risponde');
+        }
+        $mailer->smtpClose();
+    }
+
+    /**
      * @param array{content: string, name: string}|null $attachment
      * @param array<string, string> $headers header aggiuntivi (es. List-Unsubscribe della newsletter)
      */
     public function send(string $to, string $subject, string $html, ?string $replyTo = null, ?array $attachment = null, array $headers = []): void
     {
+        if ($this->captured !== null) {
+            $this->captured[] = ['to' => $to, 'subject' => $subject, 'html' => $html, 'reply_to' => $replyTo, 'attachment' => $attachment];
+
+            return;
+        }
+
         // solo sviluppo/test: MAIL_TRANSPORT=file salva le email in var/mail
         // invece di spedirle (in produzione l'opzione è ignorata)
         if ($this->config->str('MAIL_TRANSPORT') === 'file' && !$this->config->isProduction()) {
@@ -53,28 +106,7 @@ final class SmtpMailer
             return;
         }
 
-        $host = $this->config->str('SMTP_HOST');
-        if ($host === '') {
-            throw new \RuntimeException('SMTP non configurato (SMTP_HOST vuoto)');
-        }
-
-        $mailer = new PHPMailer(true);
-        $mailer->isSMTP();
-        $mailer->Host = $host;
-        $mailer->Port = $this->config->int('SMTP_PORT', 587);
-        $mailer->SMTPAuth = $this->config->str('SMTP_USER') !== '';
-        if ($mailer->SMTPAuth) {
-            $mailer->Username = $this->config->str('SMTP_USER');
-            $mailer->Password = $this->config->str('SMTP_PASSWORD');
-        }
-        $mailer->SMTPSecure = $this->config->str('SMTP_ENCRYPTION', 'tls') === 'ssl'
-            ? PHPMailer::ENCRYPTION_SMTPS
-            : PHPMailer::ENCRYPTION_STARTTLS;
-        if (!$this->config->isProduction()) {
-            // Mailpit e simili non hanno TLS
-            $mailer->SMTPSecure = '';
-            $mailer->SMTPAutoTLS = false;
-        }
+        $mailer = $this->connection();
         $mailer->CharSet = PHPMailer::CHARSET_UTF8;
         $mailer->setFrom(
             $this->config->str('MAIL_FROM_ADDRESS', 'noreply@shoesclothingstore.com'),
@@ -99,8 +131,37 @@ final class SmtpMailer
         $mailer->isHTML(true);
         $mailer->Subject = $subject;
         $mailer->Body = $html;
-        $mailer->AltBody = trim((string) preg_replace('/\s+/', ' ', strip_tags($html)));
+        $mailer->AltBody = self::plainText($html);
         $mailer->send();
+    }
+
+    /** PHPMailer già configurato sul server del .env, senza messaggio. */
+    private function connection(): PHPMailer
+    {
+        $host = $this->config->str('SMTP_HOST');
+        if ($host === '') {
+            throw new \RuntimeException('SMTP non configurato (SMTP_HOST vuoto)');
+        }
+
+        $mailer = new PHPMailer(true);
+        $mailer->isSMTP();
+        $mailer->Host = $host;
+        $mailer->Port = $this->config->int('SMTP_PORT', 587);
+        $mailer->SMTPAuth = $this->config->str('SMTP_USER') !== '';
+        if ($mailer->SMTPAuth) {
+            $mailer->Username = $this->config->str('SMTP_USER');
+            $mailer->Password = $this->config->str('SMTP_PASSWORD');
+        }
+        $mailer->SMTPSecure = $this->config->str('SMTP_ENCRYPTION', 'tls') === 'ssl'
+            ? PHPMailer::ENCRYPTION_SMTPS
+            : PHPMailer::ENCRYPTION_STARTTLS;
+        if (!$this->config->isProduction()) {
+            // Mailpit e simili non hanno TLS
+            $mailer->SMTPSecure = '';
+            $mailer->SMTPAutoTLS = false;
+        }
+
+        return $mailer;
     }
 
     /** @param array<string, string> $headers */

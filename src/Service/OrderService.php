@@ -402,7 +402,7 @@ final class OrderService
      * Imponibile VAT = merce + spedizione (spesa accessoria alla cessione,
      * art. 12 DPR 633/72 · art. 78 Dir. 2006/112/CE: stessa aliquota dei beni).
      */
-    private static function taxableBase(string $netAmount, string $shippingAmount): string
+    public static function taxableBase(string $netAmount, string $shippingAmount): string
     {
         return CartService::money(CartService::cents($netAmount) + CartService::cents($shippingAmount));
     }

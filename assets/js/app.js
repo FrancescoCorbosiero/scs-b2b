@@ -277,6 +277,200 @@
             };
         });
 
+        // Prova email (/admin/prova-email): anteprima dell'email scelta e
+        // invio di prova. Ogni coppia email/indirizzo è una richiesta a sé:
+        // nessun tetto ai destinatari e un errore non ferma le altre.
+        window.Alpine.data('emailTest', function () {
+            var STORAGE = 'scs-email-test-recipients';
+            return {
+                types: {},
+                texts: {},
+                current: '',
+                selected: [],
+                record: { order: '', proforma: '', user: '', signup: '', newsletter: '' },
+                locale: '',
+                name: '',
+                country: 'IT',
+                pairs: 10,
+                view: 'desktop',
+                details: {},
+                loading: false,
+                previewError: '',
+                previewId: 0,
+                recipients: '',
+                prefix: true,
+                busy: false,
+                stopping: false,
+                stopped: false,
+                finished: false,
+                sent: 0,
+                done: 0,
+                total: 0,
+                failures: [],
+                problem: '',
+                checking: false,
+                serverMessage: '',
+                serverOk: false,
+                init: function () {
+                    this.types = JSON.parse(this.$el.getAttribute('data-types'));
+                    this.texts = JSON.parse(this.$el.getAttribute('data-texts'));
+                    this.recipients = this.$el.getAttribute('data-recipients') || '';
+                    try {
+                        this.recipients = window.localStorage.getItem(STORAGE) || this.recipients;
+                    } catch (e) { /* memoria del browser non disponibile */ }
+                    var first = Object.keys(this.types)[0];
+                    this.current = first;
+                    this.selected = [first];
+                    var self = this;
+                    window.addEventListener('beforeunload', function (e) {
+                        if (self.busy) e.preventDefault();
+                    });
+                    this.$nextTick(function () { self.refresh(); });
+                },
+                text: function (key, params) {
+                    var out = this.texts[key] || '';
+                    Object.keys(params || {}).forEach(function (k) {
+                        out = out.split(':' + k).join(params[k]);
+                    });
+                    return out;
+                },
+                // il campo serve a questa email? coi dati veri conta solo la newsletter (il nome)
+                uses: function (field) {
+                    var type = this.types[this.current];
+                    if (!type || type.fields.indexOf(field) === -1) return false;
+                    return type.source === 'newsletter' || !type.source || !this.record[type.source];
+                },
+                params: function (type) {
+                    var source = this.types[type].source;
+                    return new URLSearchParams({
+                        tipo: type,
+                        record: source ? this.record[source] : '',
+                        lingua: this.locale,
+                        nome: this.name,
+                        paese: this.country,
+                        paia: this.pairs
+                    });
+                },
+                url: function (action) {
+                    return this.current ? '/admin/prova-email/' + action + '?' + this.params(this.current) : '#';
+                },
+                show: function (type) {
+                    // la spunta segue l'email aperta finché se ne prova una sola
+                    if (!this.busy && this.selected.length === 1 && this.selected[0] === this.current) {
+                        this.selected = [type];
+                    }
+                    this.current = type;
+                    this.refresh();
+                },
+                selectAll: function (on) {
+                    if (!this.busy) this.selected = on ? Object.keys(this.types) : [];
+                },
+                refresh: function () {
+                    var self = this;
+                    var id = ++this.previewId;
+                    this.loading = true;
+                    this.previewError = '';
+                    // replace e non src: il tasto Indietro non deve ripassare le anteprime
+                    this.$refs.frame.contentWindow.location.replace(this.url('messaggio'));
+                    fetch(this.url('dettagli'), { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+                        .then(function (res) { return res.json(); })
+                        .then(function (data) {
+                            if (id !== self.previewId) return;
+                            self.details = data.error ? {} : data;
+                            self.previewError = data.error || '';
+                        })
+                        .catch(function () {
+                            if (id !== self.previewId) return;
+                            self.details = {};
+                            self.previewError = self.text('network_error');
+                        });
+                },
+                addresses: function () {
+                    var seen = {};
+                    return this.recipients.split(/[,;\s]+/).filter(function (email) {
+                        var key = email.toLowerCase();
+                        if (!email || seen[key]) return false;
+                        seen[key] = true;
+                        return true;
+                    });
+                },
+                get sendLabel() {
+                    if (this.busy) return this.text('sending', { done: this.done, total: this.total });
+                    var count = this.selected.length * this.addresses().length;
+                    return count === 1 ? this.text('send_one') : this.text('send_many', { count: count });
+                },
+                send: function () {
+                    if (this.busy) return;
+                    var emails = this.addresses();
+                    var invalid = emails.filter(function (e) { return !/^[^@]+@[^@]+\.[^@.]+$/.test(e); });
+                    this.finished = false;
+                    this.problem = '';
+                    if (!this.selected.length) this.problem = this.text('none_selected');
+                    else if (!emails.length) this.problem = this.text('no_recipients');
+                    else if (invalid.length) this.problem = this.text('invalid', { emails: invalid.join(', ') });
+                    if (this.problem) return;
+                    try { window.localStorage.setItem(STORAGE, emails.join(', ')); } catch (e) { /* non si ricorda */ }
+
+                    // nell'ordine dell'elenco, non in quello delle spunte
+                    var self = this, queue = [];
+                    Object.keys(this.types).forEach(function (type) {
+                        if (self.selected.indexOf(type) === -1) return;
+                        emails.forEach(function (email) { queue.push({ type: type, email: email }); });
+                    });
+                    this.run(queue);
+                },
+                retry: function () {
+                    if (!this.busy) this.run(this.failures.map(function (f) { return { type: f.type, email: f.email }; }));
+                },
+                run: function (queue) {
+                    var self = this;
+                    this.busy = true;
+                    this.stopping = this.stopped = this.finished = false;
+                    this.sent = this.done = 0;
+                    this.total = queue.length;
+                    this.failures = [];
+                    var next = function () {
+                        if (!queue.length || self.stopping) {
+                            self.stopped = queue.length > 0;
+                            self.busy = false;
+                            self.finished = true;
+                            return;
+                        }
+                        var item = queue.shift();
+                        var body = self.params(item.type);
+                        body.set('_csrf', csrfToken());
+                        body.set('email', item.email);
+                        body.set('prefisso', self.prefix ? '1' : '0');
+                        fetch('/admin/prova-email/invia', { method: 'POST', body: body, credentials: 'same-origin' })
+                            .then(function (res) { return res.json(); })
+                            .catch(function () { return { ok: false, error: self.text('network_error') }; })
+                            .then(function (data) {
+                                if (data.ok) self.sent++;
+                                else self.failures.push({ type: item.type, email: item.email, error: data.error });
+                                self.done++;
+                                next();
+                            });
+                    };
+                    next();
+                },
+                checkServer: function () {
+                    var self = this;
+                    this.checking = true;
+                    this.serverMessage = '';
+                    fetch('/admin/prova-email/collegamento', {
+                        method: 'POST', body: new URLSearchParams({ _csrf: csrfToken() }), credentials: 'same-origin'
+                    })
+                        .then(function (res) { return res.json(); })
+                        .catch(function () { return { ok: false, message: self.text('network_error') }; })
+                        .then(function (data) {
+                            self.serverOk = data.ok;
+                            self.serverMessage = data.message;
+                            self.checking = false;
+                        });
+                }
+            };
+        });
+
         // Pagina che si aggiorna da sola (avanzamento invio newsletter)
         window.Alpine.data('autoReload', function () {
             return {

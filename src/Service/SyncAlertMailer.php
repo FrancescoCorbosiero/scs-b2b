@@ -41,24 +41,48 @@ final class SyncAlertMailer
         $previous = $this->syncLogs->latestFeed($logId);
         $wasOk = $previous === null || $previous['status'] === 'ok';
         if ($status === 'ok' && !$wasOk) {
-            $this->send(
-                'Sync feed ripristinato',
-                '<p>Il download del feed GoldenSneakers è tornato a funzionare: il catalogo e i siti collegati '
-                . '(API catalogo) sono di nuovo aggiornati.</p>',
-            );
+            $this->send($this->restoredMessage());
         } elseif ($status !== 'ok' && $wasOk) {
-            $this->send(
-                'Sync feed FALLITO — catalogo non aggiornato',
-                '<p>Il download del feed GoldenSneakers è fallito. Il catalogo resta com\'era all\'ultimo sync '
-                . 'riuscito e lo stesso listino (vecchio) esce verso i siti collegati, es. ignaziodalto.</p>'
-                . '<p><strong>Errore:</strong></p><pre style="white-space:pre-wrap">'
-                . htmlspecialchars((string) $message, ENT_QUOTES, 'UTF-8') . '</pre>'
-                . '<p>Il cron riprova da solo; non arriveranno altre email finché il sync non torna a funzionare.</p>',
-            );
+            $this->send($this->failedMessage((string) $message));
         }
     }
 
-    private function send(string $subject, string $body): void
+    /** @return array{subject: string, html: string} */
+    public function restoredMessage(): array
+    {
+        return $this->message(
+            'Sync feed ripristinato',
+            '<p>Il download del feed GoldenSneakers è tornato a funzionare: il catalogo e i siti collegati '
+            . '(API catalogo) sono di nuovo aggiornati.</p>',
+        );
+    }
+
+    /** @return array{subject: string, html: string} */
+    public function failedMessage(string $error): array
+    {
+        return $this->message(
+            'Sync feed FALLITO — catalogo non aggiornato',
+            '<p>Il download del feed GoldenSneakers è fallito. Il catalogo resta com\'era all\'ultimo sync '
+            . 'riuscito e lo stesso listino (vecchio) esce verso i siti collegati, es. ignaziodalto.</p>'
+            . '<p><strong>Errore:</strong></p><pre style="white-space:pre-wrap">'
+            . htmlspecialchars($error, ENT_QUOTES, 'UTF-8') . '</pre>'
+            . '<p>Il cron riprova da solo; non arriveranno altre email finché il sync non torna a funzionare.</p>',
+        );
+    }
+
+    /** @return array{subject: string, html: string} */
+    private function message(string $subject, string $body): array
+    {
+        $url = rtrim($this->config->str('APP_URL', 'https://b2b.shoesclothingstore.com'), '/') . '/admin/sync';
+
+        return [
+            'subject' => '[B2B] ' . $subject,
+            'html' => $body . '<p><a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">Storico dei sync</a></p>',
+        ];
+    }
+
+    /** @param array{subject: string, html: string} $message */
+    private function send(array $message): void
     {
         $to = $this->config->str('SYNC_ALERT_EMAIL');
         if (strtolower($to) === 'off') {
@@ -67,11 +91,9 @@ final class SyncAlertMailer
         if ($to === '') {
             $to = $this->config->str('ADMIN_EMAIL', 'info@shoesclothingstore.com');
         }
-        $url = rtrim($this->config->str('APP_URL', 'https://b2b.shoesclothingstore.com'), '/') . '/admin/sync';
-        $html = $body . '<p><a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">Storico dei sync</a></p>';
 
         try {
-            $this->smtp->send($to, '[B2B] ' . $subject, $html);
+            $this->smtp->send($to, $message['subject'], $message['html']);
         } catch (\Throwable $e) {
             // un'email non partita non deve far fallire il sync
             $this->logger->error('Email di avviso sync non inviata', ['error' => $e->getMessage()]);

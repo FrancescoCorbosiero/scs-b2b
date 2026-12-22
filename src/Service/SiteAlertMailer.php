@@ -67,17 +67,12 @@ final class SiteAlertMailer
         if ($health['state'] === 'error' && $notified !== 'error') {
             $this->sites->setAlertState($id, 'error');
 
-            return $this->send($site, 'Sito collegato FERMO: ' . $site['name'], $this->downBody($site, $health));
+            return $this->send($site, $this->downMessage($site, $health));
         }
         if ($health['state'] === 'ok' && $notified === 'error') {
             $this->sites->setAlertState($id, 'ok');
 
-            return $this->send(
-                $site,
-                'Sito collegato ripristinato: ' . $site['name'],
-                '<p>Il sito collegato <strong>' . self::e((string) $site['name']) . '</strong> è tornato a leggere il listino'
-                . ' dall\'API catalogo.</p>',
-            );
+            return $this->send($site, $this->restoredMessage($site));
         }
 
         return 0;
@@ -85,9 +80,10 @@ final class SiteAlertMailer
 
     /**
      * @param array<string, mixed> $site
-     * @param array<string, mixed> $health
+     * @param array<string, mixed> $health da LinkedSiteService::health()
+     * @return array{subject: string, html: string}
      */
-    private function downBody(array $site, array $health): string
+    public function downMessage(array $site, array $health): array
     {
         $why = $health['reason'] === 'unauthorized'
             ? 'Le sue chiamate vengono rifiutate (401): usa un token non più valido, per esempio dopo una rotazione'
@@ -98,14 +94,43 @@ final class SiteAlertMailer
             ? 'Ultima lettura riuscita: ' . self::e((string) $health['last_ok_at']) . '.'
             : 'Non ha mai letto il listino.';
 
-        return '<p>Il sito collegato <strong>' . self::e((string) $site['name']) . '</strong> non è aggiornato.</p>'
+        return $this->message($site, 'Sito collegato FERMO: ' . $site['name'], '<p>Il sito collegato <strong>' . self::e((string) $site['name']) . '</strong> non è aggiornato.</p>'
             . '<p>' . self::e($why) . '</p><p>' . $last . '</p>'
             . '<p>I suoi clienti vedono l\'ultimo listino che ha scaricato. Non arriveranno altre email finché non'
-            . ' riprende a leggere.</p>';
+            . ' riprende a leggere.</p>');
     }
 
-    /** @param array<string, mixed> $site */
-    private function send(array $site, string $subject, string $body): int
+    /**
+     * @param array<string, mixed> $site
+     * @return array{subject: string, html: string}
+     */
+    public function restoredMessage(array $site): array
+    {
+        return $this->message(
+            $site,
+            'Sito collegato ripristinato: ' . $site['name'],
+            '<p>Il sito collegato <strong>' . self::e((string) $site['name']) . '</strong> è tornato a leggere il listino'
+            . ' dall\'API catalogo.</p>',
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $site
+     * @return array{subject: string, html: string}
+     */
+    private function message(array $site, string $subject, string $body): array
+    {
+        $url = rtrim($this->config->str('APP_URL', 'https://b2b.shoesclothingstore.com'), '/')
+            . '/admin/integrazioni#sito-' . (int) $site['id'];
+
+        return ['subject' => '[B2B] ' . $subject, 'html' => $body . '<p><a href="' . self::e($url) . '">Apri Integrazioni</a></p>'];
+    }
+
+    /**
+     * @param array<string, mixed> $site
+     * @param array{subject: string, html: string} $message
+     */
+    private function send(array $site, array $message): int
     {
         $to = trim((string) ($site['alert_email'] ?? ''));
         if ($to === '') {
@@ -117,12 +142,9 @@ final class SiteAlertMailer
                 $to = $this->config->str('ADMIN_EMAIL', 'info@shoesclothingstore.com');
             }
         }
-        $url = rtrim($this->config->str('APP_URL', 'https://b2b.shoesclothingstore.com'), '/')
-            . '/admin/integrazioni#sito-' . (int) $site['id'];
-        $html = $body . '<p><a href="' . self::e($url) . '">Apri Integrazioni</a></p>';
 
         try {
-            $this->smtp->send($to, '[B2B] ' . $subject, $html);
+            $this->smtp->send($to, $message['subject'], $message['html']);
         } catch (\Throwable $e) {
             $this->logger->error('Email di avviso sito collegato non inviata', ['site' => $site['id'], 'error' => $e->getMessage()]);
         }
