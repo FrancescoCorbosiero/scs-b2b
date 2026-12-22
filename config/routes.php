@@ -6,6 +6,7 @@ use App\Controller\AccountController;
 use App\Controller\AdminAccountRequestController;
 use App\Controller\AdminController;
 use App\Controller\AdminCustomProductController;
+use App\Controller\AdminEmailTestController;
 use App\Controller\AdminIntegrationController;
 use App\Controller\AdminNewsletterController;
 use App\Controller\AdminProformaController;
@@ -126,6 +127,14 @@ return static function (App $app): void {
         $group->post('/integrazioni/{id:[0-9]+}/chiudi-precedente', [AdminIntegrationController::class, 'revokePrevious']);
         $group->post('/integrazioni/{id:[0-9]+}/stato', [AdminIntegrationController::class, 'toggle']);
         $group->post('/integrazioni/{id:[0-9]+}/elimina', [AdminIntegrationController::class, 'delete']);
+
+        // prova di tutte le email della piattaforma (docs/12)
+        $group->get('/prova-email', [AdminEmailTestController::class, 'index']);
+        $group->get('/prova-email/dettagli', [AdminEmailTestController::class, 'details']);
+        $group->get('/prova-email/messaggio', [AdminEmailTestController::class, 'message']);
+        $group->get('/prova-email/allegato', [AdminEmailTestController::class, 'attachment']);
+        $group->post('/prova-email/invia', [AdminEmailTestController::class, 'send']);
+        $group->post('/prova-email/collegamento', [AdminEmailTestController::class, 'connection']);
 
         $group->get('/sync', [AdminController::class, 'syncLogs']);
         $group->post('/sync/run', [AdminController::class, 'syncRun']);

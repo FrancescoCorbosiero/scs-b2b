@@ -415,6 +415,9 @@ Minimale, server-rendered (sempre in italiano):
   iscritti a blocchi dal cron con avanzamento, ferma/riprova, duplica; invito
   una tantum ai clienti che non hanno ancora scelto; iscrizione dei clienti
   registrati prima della newsletter col consenso dichiarato dal titolare.
+- **/admin/prova-email — Prova email** (docs/12): anteprima e invio di prova di
+  tutte le email (ordini, pro-forma, accessi, newsletter, avvisi) con dati
+  d'esempio o veri, a quanti indirizzi si vuole; controllo del server SMTP.
 - **/admin/margini — gestione margini** (docs/04): regole per brand o
   nome-contiene (percentuale o importo fisso, priorità, attiva/disattiva,
   conteggio prodotti corrispondenti), margine di default, aliquote VAT per

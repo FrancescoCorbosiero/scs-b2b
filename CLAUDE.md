@@ -50,6 +50,7 @@ Leggi i file in `docs/` in ordine numerico PRIMA di scrivere codice:
 | `docs/09-order-dropship.md` | Ordini GoldenSneakers con l'API ordini: crea, elenco, dettaglio (simulazione di default) |
 | `docs/10-catalog-api.md` | API catalogo `/api/v1/catalogo` (un token per sito, `/admin/integrazioni`) per i siti collegati, es. ignaziodalto.alpacode.it |
 | `docs/11-newsletter.md` | Newsletter agli iscritti da `/admin/newsletter`: consenso, editor, coda di invio dal cron, disiscrizione |
+| `docs/12-email-test.md` | Prova email da `/admin/prova-email`: anteprima e invio di prova di tutte le email, garanzie, come aggiungerne una |
 
 Fixture reale del feed: `fixtures/goldensneakers-sample.json`.
 Variabili d'ambiente: `.env.example` (documentato riga per riga).

@@ -139,8 +139,8 @@ MAIL_FROM_ADDRESS=noreply@shoesclothingstore.com
 
 Nota: l'email admin ha `Reply-To` impostato al cliente, quindi da
 `info@shoesclothingstore.com` puoi rispondere direttamente alla richiesta.
-Test rapido dopo la configurazione: invia una richiesta d'ordine di prova
-e verifica in `/admin/richieste` che entrambi i flag email siano "inviata".
+Test rapido dopo la configurazione: da `/admin/prova-email` controlla il
+collegamento e spediscitene una.
 
 ## Logo
 
