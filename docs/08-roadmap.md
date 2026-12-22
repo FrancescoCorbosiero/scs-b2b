@@ -114,7 +114,7 @@ end-to-end con un mock dell'API ordini e un server SMTP locale.
    o se esiste un campo del fornitore da usare.
 5. SMTP: host/porta/user reali (il proprietario li inserirà direttamente in `.env`).
 6. ~~Serve un testo legale/privacy sul form ordine?~~ — sì (12/2026): bozze in
-   docs/12, da completare e far rivedere prima di `LEGAL_PUBLISHED=1`.
+   docs/13, da completare e far rivedere prima di `LEGAL_PUBLISHED=1`.
 7. **P.IVA / reverse charge**: oggi la validazione è solo sul formato (niente
    VIES). Serve la verifica VIES automatica in futuro?
 8. ~~**IVA non addebitata (`VAT_ON_ORDER=0`)**~~ — superata a dicembre 2026:

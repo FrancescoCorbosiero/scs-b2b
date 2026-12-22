@@ -1,4 +1,4 @@
--- Condizioni di vendita accettate alla richiesta d'ordine (docs/12-legal.md):
+-- Condizioni di vendita accettate alla richiesta d'ordine (docs/13-legal.md):
 -- versione dei testi (LegalPages::VERSION); la data è quella della richiesta.
 -- NULL = richieste inviate quando le condizioni non erano pubblicate.
 

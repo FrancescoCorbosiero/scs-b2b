@@ -105,7 +105,7 @@ final class OrderService
             $errors[] = $this->lang->t($vatNumberRaw === '' ? 'order.error_vat_required' : 'order.error_vat_number');
         }
 
-        // condizioni di vendita: obbligatorie solo quando sono pubblicate (docs/12)
+        // condizioni di vendita: obbligatorie solo quando sono pubblicate (docs/13)
         $termsRequired = LegalPages::isPublished($this->config);
         if ($termsRequired && ($input['terms'] ?? '') !== '1') {
             $errors[] = $this->lang->t('legal.error_terms');

@@ -131,7 +131,7 @@ final class OrderLifecycleTest extends TestCase
         ];
     }
 
-    /** Condizioni pubblicate (docs/12): si accettano per forza e resta la versione. */
+    /** Condizioni pubblicate (docs/13): si accettano per forza e resta la versione. */
     public function testPublishedTermsMustBeAcceptedAndAreRecorded(): void
     {
         $this->build(['LEGAL_PUBLISHED' => '1']);

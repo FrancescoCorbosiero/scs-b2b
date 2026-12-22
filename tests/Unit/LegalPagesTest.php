@@ -10,7 +10,7 @@ use App\Support\Config;
 use App\Support\Lang;
 use PHPUnit\Framework\TestCase;
 
-/** Pagine legali (docs/12): bozza di default, segnaposto, IT ed EN allineati. */
+/** Pagine legali (docs/13): bozza di default, segnaposto, IT ed EN allineati. */
 final class LegalPagesTest extends TestCase
 {
     /** @param array<string, string> $env */

@@ -24,7 +24,7 @@ return [
                     'Profile request and account: company, VAT number, contact person\'s name, email, phone, address, country, language and any notes you write. Your password is stored only in irreversible hashed form.',
                     'Order requests: contact and billing details, delivery address, products, amounts and notes.',
                     'Delivery recipient: if you have goods shipped to a customer of yours, their name, address and phone number, which you give us.',
-                    'Newsletter: your choice, when you made it and the list of emails sent.',
+                    'Newsletter: your choice, when and how you made it and the list of emails sent.',
                     'Technical data: IP address and browser type saved with profile and order requests, login attempts, and technical server logs.',
                 ],
                 'text' => [

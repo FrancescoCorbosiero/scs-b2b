@@ -1,4 +1,4 @@
-# 12 — Privacy, cookie e condizioni di vendita
+# 13 — Privacy, cookie e condizioni di vendita
 
 Pagine `/privacy`, `/cookie` e `/termini` (IT/EN), `noindex`.
 I testi sono **bozze**: li deve rivedere chi cura la parte legale.

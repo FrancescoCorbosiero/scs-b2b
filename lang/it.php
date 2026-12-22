@@ -1146,7 +1146,7 @@ return [
     'footer.col_company' => 'Azienda',
     'legal.owner_line' => 'Ditta individuale di :owner',
 
-    // Pagine legali (docs/12): i testi lunghi stanno in lang/legal/
+    // Pagine legali (docs/13): i testi lunghi stanno in lang/legal/
     'legal.privacy' => 'Privacy',
     'legal.cookie' => 'Cookie',
     'legal.terms' => 'Condizioni di vendita',

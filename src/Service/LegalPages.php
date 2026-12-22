@@ -9,7 +9,7 @@ use App\Support\Lang;
 use App\Support\TwigExtension;
 
 /**
- * Pagine legali: privacy, cookie e condizioni di vendita (docs/12-legal.md).
+ * Pagine legali: privacy, cookie e condizioni di vendita (docs/13-legal.md).
  * I testi stanno in lang/legal/<locale>.php, i dati variabili nel .env. Un dato
  * mancante diventa un segnaposto evidente, mai un valore inventato.
  *

@@ -92,7 +92,7 @@ final class OrderMailer
             $html = $this->twig->render('emails/customer_order.twig', [
                 'order' => $order,
                 'is_update' => $isUpdate,
-                // link alle condizioni accettate, se pubblicate (docs/12)
+                // link alle condizioni accettate, se pubblicate (docs/13)
                 'terms_url' => LegalPages::isPublished($this->config)
                     ? rtrim($this->config->str('APP_URL', 'https://b2b.shoesclothingstore.com'), '/') . LegalPages::PATHS['terms']
                     : '',

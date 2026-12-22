@@ -469,7 +469,7 @@ return [
     'footer.col_company' => 'Company',
     'legal.owner_line' => 'Sole proprietorship of :owner',
 
-    // Pagine legali (docs/12): i testi lunghi stanno in lang/legal/
+    // Pagine legali (docs/13): i testi lunghi stanno in lang/legal/
     'legal.privacy' => 'Privacy',
     'legal.cookie' => 'Cookies',
     'legal.terms' => 'Terms of sale',

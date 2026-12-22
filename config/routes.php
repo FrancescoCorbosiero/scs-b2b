@@ -38,7 +38,7 @@ return static function (App $app): void {
     $app->get('/richiedi-accesso', [PageController::class, 'signupForm']);
     $app->post('/richiedi-accesso', [PageController::class, 'signupSubmit']);
 
-    // pagine legali (docs/12): 404 finché LEGAL_PUBLISHED non è 1, salvo per l'admin
+    // pagine legali (docs/13): 404 finché LEGAL_PUBLISHED non è 1, salvo per l'admin
     $app->get('/privacy', [LegalController::class, 'privacy']);
     $app->get('/cookie', [LegalController::class, 'cookie']);
     $app->get('/termini', [LegalController::class, 'terms']);

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Testi legali in italiano (docs/12-legal.md): fonte di verità, stessa
+ * Testi legali in italiano (docs/13-legal.md): fonte di verità, stessa
  * struttura in lang/legal/en.php.
  *
  *  - `:nome` = dato preso dalla configurazione (LegalPages::values());
@@ -29,7 +29,7 @@ return [
                     'Richiesta di profilo e account: azienda, partita IVA, nome e cognome del referente, email, telefono, indirizzo, paese, lingua e note che scrivi tu. La password è conservata solo in forma cifrata non reversibile.',
                     'Richieste d\'ordine: dati di contatto e di fatturazione, indirizzo di consegna, prodotti, importi e note.',
                     'Destinatario della consegna: se fai spedire a un tuo cliente, il suo nome, indirizzo e telefono, che ci comunichi tu.',
-                    'Newsletter: la tua scelta, quando l\'hai fatta e l\'elenco degli invii.',
+                    'Newsletter: la tua scelta, quando e come l\'hai fatta e l\'elenco degli invii.',
                     'Dati tecnici: indirizzo IP e tipo di browser salvati con le richieste di profilo e d\'ordine, tentativi di accesso, registri tecnici del server.',
                 ],
                 'text' => [

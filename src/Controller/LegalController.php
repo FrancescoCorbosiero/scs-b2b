@@ -12,7 +12,7 @@ use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Slim\Exception\HttpNotFoundException;
 
-/** Privacy, cookie e condizioni di vendita (docs/12-legal.md): pubbliche, noindex. */
+/** Privacy, cookie e condizioni di vendita (docs/13-legal.md): pubbliche, noindex. */
 final class LegalController
 {
     public function __construct(
