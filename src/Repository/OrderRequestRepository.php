@@ -26,7 +26,7 @@ final class OrderRequestRepository
      *   cart_snapshot: string, ip_address: string, user_agent: string|null,
      *   ship_to?: string, recipient_name?: string|null, recipient_street?: string|null,
      *   recipient_city?: string|null, recipient_zip?: string|null, recipient_country?: string|null,
-     *   recipient_phone?: string|null, client_provides_label?: int} $data
+     *   recipient_phone?: string|null, client_provides_label?: int, terms_version?: string|null} $data
      */
     public function insert(array $data): int
     {
@@ -36,8 +36,8 @@ final class OrderRequestRepository
                 locale, country_code, vat_number, vat_scheme, vat_rate, vat_amount, total_gross,
                 total_items, total_amount, shipping_amount, cart_snapshot, email_admin_sent, email_customer_sent,
                 ship_to, recipient_name, recipient_street, recipient_city, recipient_zip, recipient_country,
-                recipient_phone, client_provides_label, ip_address, user_agent)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'pending\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                recipient_phone, client_provides_label, ip_address, user_agent, terms_version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'pending\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $stmt->execute([
             $data['user_id'] ?? null,
@@ -71,6 +71,7 @@ final class OrderRequestRepository
             $data['client_provides_label'] ?? 0,
             $data['ip_address'],
             $data['user_agent'],
+            $data['terms_version'] ?? null,
         ]);
 
         return (int) $this->pdo->lastInsertId();

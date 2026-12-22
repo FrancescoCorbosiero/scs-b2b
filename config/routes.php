@@ -16,6 +16,7 @@ use App\Controller\CatalogApiController;
 use App\Controller\CatalogController;
 use App\Controller\ContactController;
 use App\Controller\DropshipController;
+use App\Controller\LegalController;
 use App\Controller\LoginController;
 use App\Controller\NewsletterController;
 use App\Controller\OrderController;
@@ -37,6 +38,11 @@ return static function (App $app): void {
     $app->get('/come-ordinare', [PageController::class, 'howToOrder']);
     $app->get('/richiedi-accesso', [PageController::class, 'signupForm']);
     $app->post('/richiedi-accesso', [PageController::class, 'signupSubmit']);
+
+    // pagine legali (docs/13): 404 finché LEGAL_PUBLISHED non è 1, salvo per l'admin
+    $app->get('/privacy', [LegalController::class, 'privacy']);
+    $app->get('/cookie', [LegalController::class, 'cookie']);
+    $app->get('/termini', [LegalController::class, 'terms']);
 
     // link delle email della newsletter (token nell'URL, niente login — docs/11)
     $app->get('/newsletter/disiscrivi/{token}', [NewsletterController::class, 'unsubscribeForm']);

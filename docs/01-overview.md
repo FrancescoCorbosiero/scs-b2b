@@ -50,7 +50,7 @@ non la grafica.
 - Ragione sociale: SHOES & CLOTHING RESELLING OFFICIAL STORE
 - Email pubblica: shoes.clothing_reselling@yahoo.com
 - Telefono: +39 392 772 0691
-- WhatsApp: +39 392 772 0691 (link `https://wa.me/393927720691`)
+- WhatsApp: +39 329 772 0691 (link `https://wa.me/393297720691`)
 - Sede: Via Paolo Ricci 12/a, 76121 Barletta (BT)
 - P.IVA: 091460600729
 - Email amministrativa (riceve gli ordini, non mostrata pubblicamente):

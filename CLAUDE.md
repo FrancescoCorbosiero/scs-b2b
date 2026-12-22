@@ -54,6 +54,8 @@ Leggi i file in `docs/` in ordine numerico PRIMA di scrivere codice:
 
 Fixture reale del feed: `fixtures/goldensneakers-sample.json`.
 Variabili d'ambiente: `.env.example` (documentato riga per riga).
+Privacy, cookie e condizioni di vendita: `docs/13-legal.md` (testi, dati mancanti,
+pubblicazione con `LEGAL_PUBLISHED`).
 
 ## Stack (vincolante)
 

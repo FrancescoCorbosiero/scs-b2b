@@ -92,6 +92,7 @@
                 {% if order.plan %}<p><span class="text-neutral-500">{{ t('admin.plan_legacy') }}:</span> <span class="uppercase font-bold">{{ order.plan }}</span></p>{% endif %}
                 {% if order.locale is defined and order.locale %}<p><span class="text-neutral-500">{{ t('admin.language') }}:</span> <span class="uppercase">{{ order.locale }}</span></p>{% endif %}
                 <p class="text-xs text-neutral-400 pt-2">IP {{ order.ip_address }}</p>
+                {% if order.terms_version %}<p class="text-xs text-neutral-400">{{ t('legal.admin_accepted', {version: order.terms_version}) }}</p>{% endif %}
             </div>
             <div class="bg-white rounded-xl border border-neutral-200 p-5 text-sm space-y-2">
                 <div class="flex justify-between"><span class="text-neutral-500">{{ t('admin.items') }}</span><strong>{{ order.total_items }}</strong></div>

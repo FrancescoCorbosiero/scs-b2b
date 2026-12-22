@@ -120,7 +120,8 @@
                         <button type="submit" class="rounded-xl bg-ink px-6 py-3.5 font-bold text-white transition-all hover:bg-neutral-700 active:scale-[.98]">
                             {{ t('signup.submit') }}
                         </button>
-                        <p class="text-xs leading-relaxed text-neutral-500">{{ t('signup.privacy_note') }}</p>
+                        <p class="text-xs leading-relaxed text-neutral-500">{{ t('signup.privacy_note') }}
+                            {% if legal_published %}<a href="/privacy" target="_blank" class="font-semibold underline underline-offset-2">{{ t('legal.read_privacy') }}</a>{% endif %}</p>
                     </div>
                 </form>
 
