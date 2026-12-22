@@ -47,10 +47,10 @@ return [
                 'title' => 'Who we share it with',
                 'text' => ['We do not sell your data. We share it only with those needed to provide the service:'],
                 'list' => [
-                    'the supplier that prepares and ships the goods, and couriers: name, address, phone and contact email for delivery. Supplier: [[supplier\'s company name and country, or confirmation that the category is enough]];',
+                    'the supplier that prepares and ships the goods, and couriers: name, address, phone and contact email for delivery;',
                     'the provider of the server hosting the site: :hosting;',
                     'the email delivery provider: :email_provider;',
-                    'the company that develops and maintains the site: [[company name]];',
+                    'those who develop and maintain the site, only when needed for technical support;',
                     'our bank, accountant and advisers, for payments and compliance;',
                     'public authorities, where required by law.',
                 ],
@@ -65,7 +65,7 @@ return [
             [
                 'title' => 'Transfers outside the European Economic Area',
                 'text' => [
-                    'If we ship to the United Kingdom or Switzerland, delivery details reach couriers in those countries, which the European Commission recognises as adequate. Amazon Web Services may also process data in the United States, on the basis of a European Commission adequacy decision (Data Privacy Framework) or standard contractual clauses. Goods supplier: [[country where it processes data and, if outside the European Economic Area, safeguards applied]].',
+                    'If we ship to the United Kingdom or Switzerland, delivery details reach couriers in those countries, which the European Commission recognises as adequate. Amazon Web Services may also process data in the United States, on the basis of a European Commission adequacy decision (Data Privacy Framework) or standard contractual clauses. If another recipient processes data outside the European Economic Area, the transfer takes place only with one of the safeguards set out in Articles 44-49 GDPR. You can ask us which ones by writing to :email.',
                 ],
             ],
             [
@@ -73,10 +73,10 @@ return [
                 'list' => [
                     'Orders, payments and accounting documents: 10 years, as required by law (Article 2220 of the Italian Civil Code).',
                     'Account: until it is deleted, which you can request at any time.',
-                    'Profile requests not approved: [[period]].',
-                    'Newsletter: until you withdraw consent; proof of your choice for [[period]].',
+                    'Profile requests not approved: 12 months.',
+                    'Newsletter: until you withdraw consent; proof of your choice for the following 24 months.',
                     'Login attempts: about 7 days.',
-                    'Technical server logs: 6 months. Backups: [[period]].',
+                    'Technical server logs: 6 months. Backups: as long as they are needed to restore the service, then they are replaced by newer ones.',
                 ],
             ],
             [
@@ -159,7 +159,7 @@ return [
             [
                 'title' => 'Payment and documents',
                 'text' => [
-                    'Payment is by bank transfer only, using the details and reference given in the email. Payment deadline: [[number of days after which the request lapses]].',
+                    'Payment is by bank transfer only, using the details and reference given in the email. Payment must be made within 7 days of the request; after that we may cancel it, because prices and availability change frequently.',
                     'With the confirmation we send a pro-forma receipt, which is not a tax document. The invoice follows the applicable rules.',
                 ],
             ],
@@ -173,7 +173,7 @@ return [
                 'title' => 'Shipping and delivery',
                 'text' => [
                     'We ship to the 27 European Union countries, the United Kingdom and Switzerland. Delivery normally takes :days_min-:days_max working days from order confirmation; this is an indicative time.',
-                    'Shipping is free from :free_from pairs, otherwise it costs :fee (excluding VAT). Any customs duties and charges outside the European Union: [[who pays]].',
+                    'Shipping is free from :free_from pairs, otherwise it costs :fee (excluding VAT). For deliveries outside the European Union, duties, import taxes and customs charges are paid by the customer.',
                 ],
             ],
             [
@@ -187,7 +187,7 @@ return [
                 'title' => 'Defects and returns',
                 'text' => [
                     'The statutory warranties for sales between businesses apply (Articles 1490 and following of the Italian Civil Code), including the duty to report defects within 8 days of discovery (Article 1495). Reports must be sent to :email with the order number and photos.',
-                    'Returns for reasons other than defects: [[whether accepted, within what time and at whose expense]].',
+                    'Returns for reasons other than defects or shipping errors are accepted only if agreed in writing beforehand; goods must be returned new, in their original packaging and at the customer\'s expense. If the error or defect is ours, we pay for collection.',
                 ],
             ],
             [

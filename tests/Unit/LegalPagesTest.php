@@ -45,7 +45,7 @@ final class LegalPagesTest extends TestCase
         self::assertStringContainsString('partita IVA da verificare', $json);
 
         $complete = $this->pages([
-            'CONTACT_VAT' => 'P.IVA 00743110157', 'CONTACT_OWNER_NAME' => 'Rossi Mario', 'CONTACT_EMAIL' => 'a@example.com',
+            'CONTACT_VAT' => 'P.IVA 00743110157', 'LEGAL_OWNER_NAME' => 'Rossi Mario', 'CONTACT_EMAIL' => 'a@example.com',
             'LEGAL_REA' => 'BA-1', 'LEGAL_REGISTERED_OFFICE' => 'Via Prova 1',
         ])->document('terms');
         self::assertLessThan($doc['missing'], $complete['missing']);

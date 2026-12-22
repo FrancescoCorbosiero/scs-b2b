@@ -99,12 +99,11 @@ final class LegalPages
         // CONTACT_VAT è scritto per esteso ("P.IVA 012…"): qui serve solo il
         // numero, e uno formalmente sbagliato vale come mancante
         $vat = (string) preg_replace('/\D/', '', $this->config->str('CONTACT_VAT'));
-        $owner = $this->config->str('CONTACT_OWNER_NAME');
 
         return [
             ':site' => (string) preg_replace('~^https?://~', '', rtrim($this->config->str('APP_URL', 'https://b2b.shoesclothingstore.com'), '/')),
             ':company' => $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING'),
-            ':owner' => $owner !== '' ? $this->lang->t('legal.owner_line', ['owner' => $owner]) : $this->placeholder('owner'),
+            ':owner' => $this->lang->t('legal.owner', ['name' => $this->config->str('LEGAL_OWNER_NAME', 'Vanessa de Vincenzo')]),
             ':registered_office' => $this->config->str('LEGAL_REGISTERED_OFFICE', $this->config->str('CONTACT_ADDRESS', $this->placeholder('registered_office'))),
             ':vat' => self::isItalianVatNumber($vat) ? $vat : $this->placeholder('vat'),
             ':rea' => $this->config->str('LEGAL_REA', $this->placeholder('rea')),

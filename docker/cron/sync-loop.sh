@@ -8,6 +8,8 @@
 #  - ogni NEWSLETTER_TICK secondi (default 60) spedisce un blocco della coda
 #    newsletter (bin/send-newsletter.php, docs/11), esito su
 #    logs/cron-newsletter.log (scrive solo quando c'è qualcosa da inviare).
+#  - una volta al giorno toglie dai file in logs/ le righe più vecchie di
+#    6 mesi (bin/prune-logs.php, docs/13).
 # Il giro del loop dura NEWSLETTER_TICK: gli altri intervalli scattano al primo
 # giro utile.
 set -u
@@ -27,6 +29,7 @@ sleep 15
 
 LAST_SYNC=0
 LAST_SITE_CHECK=0
+LAST_PRUNE=0
 while true; do
     NOW=$(date +%s)
     if [ $((NOW - LAST_SYNC)) -ge "$INTERVAL" ]; then
@@ -37,6 +40,10 @@ while true; do
     if [ $((NOW - LAST_SITE_CHECK)) -ge "$SITE_INTERVAL" ]; then
         LAST_SITE_CHECK=$NOW
         php /var/www/html/bin/check-sites.php >> "$LOG_FILE" 2>&1
+    fi
+    if [ $((NOW - LAST_PRUNE)) -ge 86400 ]; then
+        LAST_PRUNE=$NOW
+        php /var/www/html/bin/prune-logs.php >> "$LOG_FILE" 2>&1
     fi
     php /var/www/html/bin/send-newsletter.php >> "$NEWSLETTER_LOG" 2>&1
     sleep "$TICK"
