@@ -52,10 +52,10 @@ return [
                 'title' => 'A chi li comunichiamo',
                 'text' => ['Non vendiamo i tuoi dati. Li comunichiamo solo a chi serve per fornire il servizio:'],
                 'list' => [
-                    'il fornitore che prepara e spedisce la merce, e i corrieri: nome, indirizzo, telefono ed email di contatto per la consegna. Fornitore: [[ragione sociale e paese del fornitore, oppure conferma della sola categoria]];',
+                    'il fornitore che prepara e spedisce la merce, e i corrieri: nome, indirizzo, telefono ed email di contatto per la consegna;',
                     'il fornitore del server che ospita il sito: :hosting;',
                     'il fornitore del servizio di invio email: :email_provider;',
-                    'chi cura lo sviluppo e la manutenzione del sito: [[ragione sociale]];',
+                    'chi cura lo sviluppo e la manutenzione del sito, solo quando serve per l\'assistenza tecnica;',
                     'banca, commercialista e consulenti, per pagamenti e adempimenti;',
                     'autorità pubbliche, quando la legge lo impone.',
                 ],
@@ -70,7 +70,7 @@ return [
             [
                 'title' => 'Trasferimenti fuori dallo Spazio economico europeo',
                 'text' => [
-                    'Se spediamo nel Regno Unito o in Svizzera, i dati di consegna arrivano ai corrieri in quei paesi, che la Commissione europea riconosce come adeguati. Amazon Web Services può trattare dati anche negli Stati Uniti, sulla base di una decisione di adeguatezza della Commissione europea (Data Privacy Framework) o di clausole contrattuali standard. Fornitore della merce: [[paese in cui tratta i dati e, se fuori dallo Spazio economico europeo, garanzie applicate]].',
+                    'Se spediamo nel Regno Unito o in Svizzera, i dati di consegna arrivano ai corrieri in quei paesi, che la Commissione europea riconosce come adeguati. Amazon Web Services può trattare dati anche negli Stati Uniti, sulla base di una decisione di adeguatezza della Commissione europea (Data Privacy Framework) o di clausole contrattuali standard. Se un altro destinatario tratta dati fuori dallo Spazio economico europeo, il trasferimento avviene solo con una delle garanzie previste dagli artt. 44-49 GDPR. Puoi chiederci quali scrivendo a :email.',
                 ],
             ],
             [
@@ -78,10 +78,10 @@ return [
                 'list' => [
                     'Ordini, pagamenti e documenti contabili: 10 anni, come richiede la legge (art. 2220 del codice civile).',
                     'Account: fino alla cancellazione, che puoi chiedere in qualsiasi momento.',
-                    'Richieste di profilo non approvate: [[periodo]].',
-                    'Newsletter: fino alla revoca del consenso; la prova della scelta per [[periodo]].',
+                    'Richieste di profilo non approvate: 12 mesi.',
+                    'Newsletter: fino alla revoca del consenso; la prova della scelta per i 24 mesi successivi.',
                     'Tentativi di accesso: circa 7 giorni.',
-                    'Registri tecnici del server: 6 mesi. Copie di sicurezza: [[periodo]].',
+                    'Registri tecnici del server: 6 mesi. Copie di sicurezza: finché servono a ripristinare il servizio, poi sono sostituite da copie più recenti.',
                 ],
             ],
             [
@@ -164,7 +164,7 @@ return [
             [
                 'title' => 'Pagamento e documenti',
                 'text' => [
-                    'Si paga solo con bonifico bancario, con le coordinate e la causale indicate nell\'email. Termine per il pagamento: [[numero di giorni, oltre i quali la richiesta decade]].',
+                    'Si paga solo con bonifico bancario, con le coordinate e la causale indicate nell\'email. Il pagamento va eseguito entro 7 giorni dalla richiesta; dopo questo termine possiamo annullarla, perché prezzi e disponibilità cambiano di frequente.',
                     'Con la conferma inviamo una ricevuta pro-forma, che non è un documento fiscale. La fattura segue le norme applicabili.',
                 ],
             ],
@@ -178,7 +178,7 @@ return [
                 'title' => 'Spedizione e consegna',
                 'text' => [
                     'Spediamo nei 27 paesi dell\'Unione europea, nel Regno Unito e in Svizzera. La consegna avviene di norma in :days_min-:days_max giorni lavorativi dalla conferma dell\'ordine; è un tempo indicativo.',
-                    'La spedizione è gratuita da :free_from paia in su, altrimenti costa :fee (IVA esclusa). Eventuali dazi e oneri doganali fuori dall\'Unione europea: [[a carico di chi]].',
+                    'La spedizione è gratuita da :free_from paia in su, altrimenti costa :fee (IVA esclusa). Per le consegne fuori dall\'Unione europea, dazi, imposte all\'importazione e oneri doganali sono a carico del cliente.',
                 ],
             ],
             [
@@ -192,7 +192,7 @@ return [
                 'title' => 'Difetti e resi',
                 'text' => [
                     'Si applicano le garanzie di legge sulla vendita tra imprese (artt. 1490 e seguenti del codice civile), compreso l\'obbligo di denunciare i vizi entro 8 giorni dalla scoperta (art. 1495). Le segnalazioni vanno inviate a :email con numero d\'ordine e foto.',
-                    'Resi per motivi diversi dai difetti: [[ammessi o no, entro quanto e a spese di chi]].',
+                    'I resi per motivi diversi da difetti o errori di spedizione si accettano solo se concordati prima per iscritto; la merce va restituita nuova, nella confezione originale e a spese del cliente. Se l\'errore o il difetto dipende da noi, il ritiro è a nostro carico.',
                 ],
             ],
             [

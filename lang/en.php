@@ -481,7 +481,7 @@ return [
     'legal.order_privacy' => 'We use these details to manage and deliver your order.',
     'legal.error_terms' => 'To send the request you must accept the terms of sale.',
     'legal.admin_accepted' => 'Terms of sale accepted: version :version',
-    'legal.missing_owner' => 'owner: name and legal form',
+    'legal.owner' => 'owner :name',
     'legal.missing_registered_office' => 'business address',
     'legal.missing_vat' => 'VAT number to be checked',
     'legal.missing_rea' => 'REA number',

@@ -63,5 +63,27 @@ resi, spedizioni, informativa clienti locali):
 - **Non riportati**: recesso di 14 giorni e regole di reso (consumatori), foro
   di Trani (vedi clausole vessatorie), tempi e costi di spedizione al dettaglio,
   newsletter "non oltre 24 mesi" (qui nessun automatismo la applica).
-- **Da impostare sul server**: i registri di app, nginx e cron non si cancellano
-  da soli dopo 6 mesi.
+
+## Scelte standard da confermare (22/12/2026)
+
+Il titolare ha chiesto di seguire le norme usuali per un sito B2B. Valori
+scelti qui, da confermare col negozio e con il legale: pagamento entro 7
+giorni; dazi a carico del cliente; resi senza difetto solo se concordati;
+richieste di profilo rifiutate 12 mesi; prova della newsletter 24 mesi dopo la
+revoca. Per fornitore della merce e manutenzione si indicano le categorie di
+destinatari (ammesso dall'art. 13 GDPR).
+
+Restano segnaposto: **partita IVA** (quella fornita ha 12 cifre, ne servono
+11: controllare la visura o una fattura, poi `CONTACT_VAT`), **REA**
+(`LEGAL_REA`), cookie dei server delle immagini.
+
+## Cancellazione dei log
+
+`bin/prune-logs.php`, lanciato dal cron una volta al giorno, toglie dai file
+`logs/*.log` le righe più vecchie di 6 mesi (`LogPruner::RETENTION_MONTHS`, da
+tenere allineato all'informativa). Non tocca database né backup.
+nginx scrive in `logs/nginx-access.log` e `logs/nginx-error.log`: prima finiva nei
+log di Docker, che non scadono a tempo. I log di Caddy sono fuori dal progetto.
+
+Non sono automatiche, e vanno fatte a mano: la cancellazione delle richieste
+rifiutate, della prova della newsletter e dei backup vecchi.

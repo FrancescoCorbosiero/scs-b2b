@@ -1158,7 +1158,7 @@ return [
     'legal.order_privacy' => 'Usiamo questi dati per gestire e consegnare l\'ordine.',
     'legal.error_terms' => 'Per inviare la richiesta devi accettare le condizioni di vendita.',
     'legal.admin_accepted' => 'Condizioni di vendita accettate: versione :version',
-    'legal.missing_owner' => 'titolare: nome e forma giuridica',
+    'legal.owner' => 'titolare :name',
     'legal.missing_registered_office' => 'indirizzo della sede',
     'legal.missing_vat' => 'partita IVA da verificare',
     'legal.missing_rea' => 'numero REA',

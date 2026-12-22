@@ -109,7 +109,7 @@ else
     dc up -d --force-recreate php web
     sleep 5
     code="$(dc exec -T web wget -S -O /dev/null http://127.0.0.1/ 2>&1 | awk '/HTTP\//{c=$2} END{print c}')" || true
-    [ "${code:-}" = "200" ] || fail "il sito risponde ancora HTTP ${code:-nessuna}: docker compose logs php web"
+    [ "${code:-}" = "200" ] || fail "il sito risponde ancora HTTP ${code:-nessuna}: docker compose logs php web, e logs/nginx-error.log"
     echo "Sito OK dopo il riavvio"
 fi
 

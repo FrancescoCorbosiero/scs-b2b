@@ -106,6 +106,8 @@ form ordine) diventa un lockout globale**. Obbligatorio:
   precompila (`/admin/proforma/prodotto`, solo admin) restituisce il prezzo di
   listino, mai `offer_price`.
 - Log in `logs/` fuori dal document root; mai loggare token o password.
+  Ci scrive anche nginx (`nginx-access.log`, `nginx-error.log`); il cron
+  cancella ogni giorno le righe più vecchie di 6 mesi (`bin/prune-logs.php`).
 
 ## Robustezza
 

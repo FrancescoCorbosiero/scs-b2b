@@ -18,6 +18,8 @@ services:
       # quello vecchio dopo git pull (git lo sostituisce con un file nuovo)
       - ./docker/nginx:/etc/nginx/conf.d:ro
       - ./:/var/www/html:ro
+      # log di accesso ed errori su file: scadono dopo 6 mesi come gli altri
+      - ./logs:/var/log/b2b
     networks:
       - caddy
       - app
