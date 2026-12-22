@@ -115,7 +115,7 @@ return [
             [
                 'title' => 'Contenuti di altri siti',
                 'text' => [
-                    'Le immagini di alcuni prodotti e il marchio «Realizzato da Alpacode» arrivano da altri server (vedi l\'informativa sulla privacy). Li usiamo solo per mostrare quei contenuti, non per seguirti. Verifica sui loro cookie: [[da completare prima della pubblicazione]].',
+                    'Le immagini di alcuni prodotti e il marchio «Realizzato da Alpacode» arrivano da altri server (vedi l\'informativa sulla privacy). Li usiamo solo per mostrare quei contenuti, non per seguirti. Il marchio Alpacode non salva nulla nel tuo browser. Cookie dei server delle immagini: [[da verificare prima della pubblicazione]].',
                 ],
             ],
             [

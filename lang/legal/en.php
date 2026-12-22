@@ -110,7 +110,7 @@ return [
             [
                 'title' => 'Content from other sites',
                 'text' => [
-                    'Some product images and the “Made by Alpacode” mark come from other servers (see the privacy notice). We use them only to show that content, not to track you. Check of their cookies: [[to be completed before publication]].',
+                    'Some product images and the “Made by Alpacode” mark come from other servers (see the privacy notice). We use them only to show that content, not to track you. The Alpacode mark stores nothing in your browser. Cookies from the image servers: [[to be checked before publication]].',
                 ],
             ],
             [

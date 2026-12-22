@@ -35,7 +35,9 @@ incorporati deve prima aggiungere un consenso vero (bloccarli finché l'utente
 non accetta) e aggiornare `/cookie`.
 
 Risorse di terzi caricate dal browser: immagini prodotto (fornitore e sito
-principale) e `https://alpacode.it/badge.js`.
+principale) e `https://alpacode.it/badge.js` (controllato il 22/12/2026: nessun
+cookie né memoria del browser). I cookie dei server delle immagini sono da
+verificare.
 
 ## Scelte nei testi
 
