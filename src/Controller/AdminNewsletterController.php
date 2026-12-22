@@ -84,7 +84,6 @@ final class AdminNewsletterController
             'has_english' => trim((string) ($campaign['subject_en'] ?? '')) !== '',
             'problems' => $this->repository->problemSends($campaign['id']),
             'test_emails' => is_string($retryEmails) ? $retryEmails : (SmtpMailer::recipients($this->config->str('ADMIN_EMAIL'))[0] ?? ''),
-            'max_test_recipients' => NewsletterService::MAX_TEST_RECIPIENTS,
             'per_minute' => $this->perMinute(),
         ]);
     }
@@ -158,7 +157,7 @@ final class AdminNewsletterController
             $this->session->flash('error', (string) $result['error']);
             // il campo si ripresenta com'era (o solo con chi non l'ha ricevuta),
             // per correggere e riprovare senza riscrivere tutto
-            $this->session->set(self::TEST_EMAILS_KEY, mb_substr($result['sent'] === [] ? $emails : implode(', ', $result['failed']), 0, 3000));
+            $this->session->set(self::TEST_EMAILS_KEY, $result['sent'] === [] ? $emails : implode(', ', $result['failed']));
         }
 
         return Http::redirect($response, '/admin/newsletter/' . $campaign['id']);

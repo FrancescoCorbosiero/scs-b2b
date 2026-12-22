@@ -26,8 +26,6 @@ use Twig\Environment;
 final class NewsletterService
 {
     public const MAX_PRODUCTS = 6;
-    /** Destinatari di una prova: partono subito, durante la richiesta (niente coda). */
-    public const MAX_TEST_RECIPIENTS = 10;
 
     public function __construct(
         private readonly NewsletterRepository $newsletters,
@@ -286,7 +284,7 @@ final class NewsletterService
     /**
      * Email di prova, con un nome d'esempio al posto di {nome}. Accetta più
      * indirizzi separati da virgola: ognuno riceve un'email separata, così
-     * nessuno vede gli altri. Un indirizzo sbagliato (o troppi) ferma tutto
+     * nessuno vede gli altri. Un indirizzo sbagliato ferma tutto
      * prima di spedire; un invio che fallisce non ferma i successivi.
      *
      * @param array<string, mixed> $campaign
@@ -298,10 +296,6 @@ final class NewsletterService
         $error = match (true) {
             $invalid !== [] => $this->lang->t('newsletter.error_test_email_invalid', ['emails' => self::shortList($invalid)]),
             $valid === [] => $this->lang->t('newsletter.error_test_email'),
-            count($valid) > self::MAX_TEST_RECIPIENTS => $this->lang->t('newsletter.error_test_too_many', [
-                'max' => (string) self::MAX_TEST_RECIPIENTS,
-                'count' => (string) count($valid),
-            ]),
             default => null,
         };
         if ($error !== null) {

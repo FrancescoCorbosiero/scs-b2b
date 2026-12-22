@@ -89,9 +89,9 @@ campo propone il primo indirizzo di `ADMIN_EMAIL` e accetta **più indirizzi
 separati da virgola** (vanno bene anche punto e virgola e a capo):
 
 - spazi e doppioni si tolgono da soli (maiuscole e minuscole non contano);
-- al massimo 10 destinatari (`NewsletterService::MAX_TEST_RECIPIENTS`): la prova
-  parte subito, durante la richiesta, senza passare dalla coda;
-- se un indirizzo non è valido, o sono troppi, **non parte nessuna email**: il
+- nessun numero massimo di destinatari (decisione del titolare 12/2026). La
+  prova parte subito, durante la richiesta, senza passare dalla coda;
+- se un indirizzo non è valido **non parte nessuna email**: il
   messaggio dice quali correggere e il campo resta compilato;
 - ognuno riceve **un'email separata**: gli indirizzi non sono visibili agli altri;
 - se l'invio a un indirizzo fallisce gli altri partono lo stesso: il messaggio
@@ -102,6 +102,9 @@ disiscrizione finto. Non conta come invio: niente righe in `newsletter_sends` e
 la campagna resta in bozza.
 
 ### Invio a tutti
+
+La ricevono **tutti gli iscritti**, senza un numero massimo:
+`NEWSLETTER_PER_MINUTE` regola solo la velocità.
 
 "Invia" fotografa i destinatari in `newsletter_sends` (una riga per cliente,
 stato `pending`) e porta la campagna in `sending`. Il container **cron**

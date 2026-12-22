@@ -230,20 +230,12 @@ final class NewsletterServiceTest extends TestCase
         self::assertSame([], $this->mails());
     }
 
-    public function testTestRecipientsAreLimited(): void
+    public function testTestRecipientsHaveNoLimit(): void
     {
-        $max = NewsletterService::MAX_TEST_RECIPIENTS;
-        $addresses = array_map(static fn (int $i): string => "p{$i}@example.com", range(1, $max + 1));
+        $addresses = array_map(static fn (int $i): string => "p{$i}@example.com", range(1, 60));
 
-        $tooMany = $this->sendTest($this->campaign(), implode(',', $addresses));
-        self::assertFalse($tooMany['ok']);
-        self::assertStringContainsString("al massimo a {$max} indirizzi", (string) $tooMany['error']);
-        self::assertSame([], $this->mails());
-
-        // i doppioni non contano nel limite
-        $atLimit = array_slice($addresses, 0, $max);
-        self::assertTrue($this->sendTest($this->campaign(), implode(',', [...$atLimit, $atLimit[0]]))['ok']);
-        self::assertCount($max, $this->mails());
+        self::assertSame($addresses, $this->sendTest($this->campaign(), implode(', ', $addresses))['sent']);
+        self::assertCount(60, $this->mails());
     }
 
     public function testTestEmailReportsSmtpFailure(): void
@@ -280,6 +272,24 @@ final class NewsletterServiceTest extends TestCase
         $mail = (string) file_get_contents($mails[0]);
         self::assertMatchesRegularExpression('~List-Unsubscribe: <https://b2b\.example\.test/newsletter/disiscrivi/[a-f0-9]{32}>~', $mail);
         self::assertStringContainsString('List-Unsubscribe-Post: List-Unsubscribe=One-Click', $mail);
+    }
+
+    public function testEverySubscriberReceivesItWhateverTheirNumber(): void
+    {
+        for ($i = 1; $i <= 250; $i++) {
+            $this->user("c{$i}@example.com", optIn: true);
+        }
+        $id = $this->campaign();
+        self::assertSame(250, $this->service->start($id)['count']);
+
+        // il blocco del cron regola la velocità, non quanti la ricevono
+        for ($sent = 0, $round = 0; $round < 5; $round++) {
+            $sent += $this->service->processQueue(60)['sent'];
+        }
+
+        self::assertSame(250, $sent);
+        self::assertCount(250, $this->mails());
+        self::assertSame('sent', $this->repository->findCampaign($id)['status']);
     }
 
     public function testUnsubscribedWhileQueuedIsSkipped(): void
@@ -393,6 +403,16 @@ final class NewsletterServiceTest extends TestCase
 
         self::assertCount(1, $found);
         self::assertSame(['sku', 'name', 'brand', 'image_url', 'total_quantity'], array_keys($found[0]));
+    }
+
+    public function testProductSearchTreatsWildcardsAsText(): void
+    {
+        $this->product('NK1001', 'Sconto 50% Dunk!', offerPrice: '10.00', price: '20.00');
+        $this->product('NK1002', 'Air Force', offerPrice: '10.00', price: '20.00');
+
+        self::assertSame(['NK1001'], array_column($this->repository->searchProducts('50%'), 'sku'));
+        self::assertSame(['NK1001'], array_column($this->repository->searchProducts('dunk!'), 'sku'));
+        self::assertSame([], $this->repository->searchProducts('_'));
     }
 
     // ── Invito una tantum e link ─────────────────────────────────────

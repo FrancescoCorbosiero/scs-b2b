@@ -410,10 +410,11 @@ final class NewsletterRepository
         if ($q === '') {
             return [];
         }
-        $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q) . '%';
+        // "!" e non "\": in MySQL ESCAPE '\' è un errore di sintassi (in SQLite no)
+        $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $q) . '%';
         $stmt = $this->pdo->prepare(
             "SELECT sku, name, brand, image_url, total_quantity FROM products
-             WHERE is_active = 1 AND (sku LIKE ? ESCAPE '\\' OR name LIKE ? ESCAPE '\\' OR brand LIKE ? ESCAPE '\\')
+             WHERE is_active = 1 AND (sku LIKE ? ESCAPE '!' OR name LIKE ? ESCAPE '!' OR brand LIKE ? ESCAPE '!')
              ORDER BY (sku = ?) DESC, total_quantity DESC, name LIMIT " . max(1, $limit)
         );
         $stmt->execute([$like, $like, $like, $q]);
