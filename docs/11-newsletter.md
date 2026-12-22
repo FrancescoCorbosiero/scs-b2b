@@ -80,8 +80,28 @@ Una campagna si modifica solo da **bozza**. Dopo l'invio si può solo **duplicar
 
 `/admin/newsletter/{id}`, in tre passi: **Anteprima** (nuova scheda, HTML
 esatto dell'email con un nome d'esempio e una CSP propria: stili inline, nessuno
-script), **Prova** (email a un indirizzo, default il primo di `ADMIN_EMAIL`,
-oggetto con prefisso `[PROVA]`), **Invia a N clienti**.
+script), **Prova** (vedi sotto), **Invia a N clienti**.
+
+### Prova
+
+`POST /admin/newsletter/{id}/prova`, campi `emails` e `locale` (IT/EN). Il
+campo propone il primo indirizzo di `ADMIN_EMAIL` e accetta **più indirizzi
+separati da virgola** (vanno bene anche punto e virgola e a capo):
+
+- spazi e doppioni si tolgono da soli (maiuscole e minuscole non contano);
+- al massimo 10 destinatari (`NewsletterService::MAX_TEST_RECIPIENTS`): la prova
+  parte subito, durante la richiesta, senza passare dalla coda;
+- se un indirizzo non è valido, o sono troppi, **non parte nessuna email**: il
+  messaggio dice quali correggere e il campo resta compilato;
+- ognuno riceve **un'email separata**: gli indirizzi non sono visibili agli altri;
+- se l'invio a un indirizzo fallisce gli altri partono lo stesso: il messaggio
+  dice a chi non è arrivata e il campo ripropone solo quelli.
+
+Oggetto con prefisso `[PROVA]`, nome d'esempio al posto di `{nome}`, link di
+disiscrizione finto. Non conta come invio: niente righe in `newsletter_sends` e
+la campagna resta in bozza.
+
+### Invio a tutti
 
 "Invia" fotografa i destinatari in `newsletter_sends` (una riga per cliente,
 stato `pending`) e porta la campagna in `sending`. Il container **cron**

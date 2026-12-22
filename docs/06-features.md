@@ -410,7 +410,7 @@ Minimale, server-rendered (sempre in italiano):
     occupato (mai cancellata).
 - **/admin/newsletter — Newsletter** (docs/11): editor semplice (oggetto,
   testo con formattazione minima, fino a 6 prodotti in evidenza senza prezzo,
-  bottone, inglese facoltativo), anteprima, email di prova, invio agli
+  bottone, inglese facoltativo), anteprima, email di prova (anche a più indirizzi), invio agli
   iscritti a blocchi dal cron con avanzamento, ferma/riprova, duplica; invito
   una tantum ai clienti che non hanno ancora scelto.
 - **/admin/margini — gestione margini** (docs/04): regole per brand o

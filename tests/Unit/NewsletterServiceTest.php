@@ -163,6 +163,100 @@ final class NewsletterServiceTest extends TestCase
         self::assertFalse($this->service->start($this->campaign())['ok']);
     }
 
+    // ── Prova ────────────────────────────────────────────────────────
+
+    public function testTestEmailGoesToASingleAddressAndIsNotARealSend(): void
+    {
+        $id = $this->campaign();
+
+        $result = $this->sendTest($id, ' io@example.com ');
+
+        self::assertSame(['ok' => true, 'error' => null, 'sent' => ['io@example.com'], 'failed' => []], $result);
+        $mail = $this->mailsByRecipient()['io@example.com'];
+        self::assertStringContainsString('Subject: [PROVA] Nuovi arrivi', $mail);
+        self::assertStringContainsString('Ciao Mario Rossi', $mail);
+        self::assertSame([], $this->sends($id));
+        self::assertSame('draft', $this->repository->findCampaign($id)['status']);
+    }
+
+    public function testTestEmailToMoreAddressesIsSentSeparately(): void
+    {
+        $id = $this->campaign();
+
+        // spazi, separatori misti, virgola finale e doppioni
+        $result = $this->sendTest($id, " a@example.com,b@example.com ;\r\n c@example.com, A@Example.com, b@example.com, ");
+
+        self::assertTrue($result['ok']);
+        self::assertSame(['a@example.com', 'b@example.com', 'c@example.com'], $result['sent']);
+        // un file per email: ogni destinatario vede solo il proprio indirizzo
+        self::assertCount(3, $this->mails());
+        $mails = $this->mailsByRecipient();
+        self::assertEqualsCanonicalizing($result['sent'], array_keys($mails));
+        self::assertStringNotContainsString('b@example.com', $mails['a@example.com']);
+        self::assertStringNotContainsString('a@example.com', $mails['b@example.com']);
+        self::assertSame([], $this->sends($id));
+    }
+
+    public function testTestEmailUsesTheChosenLanguage(): void
+    {
+        $id = $this->campaign(['subject_en' => 'New arrivals', 'body_en' => 'Hello {nome}!']);
+
+        self::assertTrue($this->sendTest($id, 'a@example.com, b@example.com', 'en')['ok']);
+
+        foreach ($this->mailsByRecipient() as $mail) {
+            self::assertStringContainsString('Subject: [PROVA] New arrivals', $mail);
+            self::assertStringContainsString('Hello John Smith!', $mail);
+        }
+    }
+
+    public function testOneInvalidTestAddressStopsEverything(): void
+    {
+        $result = $this->sendTest($this->campaign(), 'a@example.com, non-valido, b@example, c@example.com d@example.com');
+
+        self::assertFalse($result['ok']);
+        self::assertSame([], $result['sent']);
+        self::assertStringContainsString('non-valido, b@example, c@example.com d@example.com', (string) $result['error']);
+        self::assertStringNotContainsString('a@example.com,', (string) $result['error']);
+        self::assertSame([], $this->mails());
+    }
+
+    public function testEmptyTestAddressesAreRejected(): void
+    {
+        foreach (['', '  ', ' , ; '] as $input) {
+            $result = $this->sendTest($this->campaign(), $input);
+            self::assertFalse($result['ok']);
+            self::assertStringContainsString('almeno un indirizzo', (string) $result['error']);
+        }
+        self::assertSame([], $this->mails());
+    }
+
+    public function testTestRecipientsAreLimited(): void
+    {
+        $max = NewsletterService::MAX_TEST_RECIPIENTS;
+        $addresses = array_map(static fn (int $i): string => "p{$i}@example.com", range(1, $max + 1));
+
+        $tooMany = $this->sendTest($this->campaign(), implode(',', $addresses));
+        self::assertFalse($tooMany['ok']);
+        self::assertStringContainsString("al massimo a {$max} indirizzi", (string) $tooMany['error']);
+        self::assertSame([], $this->mails());
+
+        // i doppioni non contano nel limite
+        $atLimit = array_slice($addresses, 0, $max);
+        self::assertTrue($this->sendTest($this->campaign(), implode(',', [...$atLimit, $atLimit[0]]))['ok']);
+        self::assertCount($max, $this->mails());
+    }
+
+    public function testTestEmailReportsSmtpFailure(): void
+    {
+        $id = $this->campaign();
+        $result = $this->makeService([])->sendTest((array) $this->repository->findCampaign($id), 'a@example.com, b@example.com', 'it');
+
+        self::assertFalse($result['ok']);
+        self::assertSame([], $result['sent']);
+        self::assertSame(['a@example.com', 'b@example.com'], $result['failed']);
+        self::assertStringContainsString('SMTP non configurato', (string) $result['error']);
+    }
+
     // ── Coda ─────────────────────────────────────────────────────────
 
     public function testQueueIsSentInBatchesWithUnsubscribeHeader(): void
@@ -344,6 +438,25 @@ final class NewsletterServiceTest extends TestCase
     }
 
     // ── Helper ───────────────────────────────────────────────────────
+
+    /** @return array{ok: bool, error: string|null, sent: list<string>, failed: list<string>} */
+    private function sendTest(int $campaignId, string $emails, string $locale = 'it'): array
+    {
+        return $this->service->sendTest((array) $this->repository->findCampaign($campaignId), $emails, $locale);
+    }
+
+    /** @return array<string, string> indirizzo => email salvata */
+    private function mailsByRecipient(): array
+    {
+        $byRecipient = [];
+        foreach ($this->mails() as $file) {
+            $mail = (string) file_get_contents($file);
+            preg_match('/^To: (.+)$/m', $mail, $m);
+            $byRecipient[$m[1]] = $mail;
+        }
+
+        return $byRecipient;
+    }
 
     private function user(string $email, bool $optIn, bool $active = true, string $locale = 'it', string $name = 'Cliente'): int
     {

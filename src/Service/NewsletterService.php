@@ -26,6 +26,8 @@ use Twig\Environment;
 final class NewsletterService
 {
     public const MAX_PRODUCTS = 6;
+    /** Destinatari di una prova: partono subito, durante la richiesta (niente coda). */
+    public const MAX_TEST_RECIPIENTS = 10;
 
     public function __construct(
         private readonly NewsletterRepository $newsletters,
@@ -282,27 +284,88 @@ final class NewsletterService
     // ── Invio ────────────────────────────────────────────────────────
 
     /**
-     * Email di prova all'admin, con un nome d'esempio al posto di {nome}.
+     * Email di prova, con un nome d'esempio al posto di {nome}. Accetta più
+     * indirizzi separati da virgola: ognuno riceve un'email separata, così
+     * nessuno vede gli altri. Un indirizzo sbagliato (o troppi) ferma tutto
+     * prima di spedire; un invio che fallisce non ferma i successivi.
      *
      * @param array<string, mixed> $campaign
-     * @return array{ok: bool, error: string|null}
+     * @return array{ok: bool, error: string|null, sent: list<string>, failed: list<string>}
      */
-    public function sendTest(array $campaign, string $email, string $locale): array
+    public function sendTest(array $campaign, string $emails, string $locale): array
     {
-        $email = trim($email);
-        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-            return ['ok' => false, 'error' => $this->lang->t('newsletter.error_test_email')];
+        [$valid, $invalid] = self::parseTestEmails($emails);
+        $error = match (true) {
+            $invalid !== [] => $this->lang->t('newsletter.error_test_email_invalid', ['emails' => self::shortList($invalid)]),
+            $valid === [] => $this->lang->t('newsletter.error_test_email'),
+            count($valid) > self::MAX_TEST_RECIPIENTS => $this->lang->t('newsletter.error_test_too_many', [
+                'max' => (string) self::MAX_TEST_RECIPIENTS,
+                'count' => (string) count($valid),
+            ]),
+            default => null,
+        };
+        if ($error !== null) {
+            return ['ok' => false, 'error' => $error, 'sent' => [], 'failed' => []];
         }
+
         $message = $this->render($campaign, $locale, $this->lang->tIn($locale, 'newsletter_email.sample_name'), null);
-        try {
-            $this->smtp->send($email, '[PROVA] ' . $message['subject'], $message['html']);
-        } catch (\Throwable $e) {
-            $this->logger->error('Invio prova newsletter fallito', ['campaign_id' => $campaign['id'] ?? null, 'error' => $e->getMessage()]);
-
-            return ['ok' => false, 'error' => $this->lang->t('newsletter.error_send_failed', ['error' => $e->getMessage()])];
+        $sent = [];
+        $failed = [];
+        $reason = '';
+        foreach ($valid as $email) {
+            try {
+                $this->smtp->send($email, '[PROVA] ' . $message['subject'], $message['html']);
+                $sent[] = $email;
+            } catch (\Throwable $e) {
+                $this->logger->error('Invio prova newsletter fallito', ['campaign_id' => $campaign['id'] ?? null, 'error' => $e->getMessage()]);
+                $failed[] = $email;
+                $reason = $e->getMessage();
+            }
+        }
+        if ($failed !== []) {
+            $error = $sent === []
+                ? $this->lang->t('newsletter.error_send_failed', ['error' => $reason])
+                : $this->lang->t('newsletter.error_test_partial', ['emails' => implode(', ', $failed), 'error' => $reason]);
         }
 
-        return ['ok' => true, 'error' => null];
+        return ['ok' => $failed === [], 'error' => $error, 'sent' => $sent, 'failed' => $failed];
+    }
+
+    /**
+     * Indirizzi separati da virgola (anche punto e virgola o a capo), senza
+     * spazi attorno né doppioni (maiuscole ignorate).
+     *
+     * @return array{0: list<string>, 1: list<string>} validi, non validi
+     */
+    private static function parseTestEmails(string $emails): array
+    {
+        $valid = [];
+        $invalid = [];
+        foreach (preg_split('/[,;\r\n]+/', $emails) ?: [] as $email) {
+            $email = trim($email);
+            if ($email === '') {
+                continue;
+            }
+            if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+                $invalid[] = $email;
+            } else {
+                $valid[mb_strtolower($email)] ??= $email;
+            }
+        }
+
+        return [array_values($valid), array_values(array_unique($invalid))];
+    }
+
+    /**
+     * Elenco per un messaggio d'errore: al massimo 5 voci, accorciate.
+     *
+     * @param list<string> $items
+     */
+    private static function shortList(array $items): string
+    {
+        $shown = array_map(static fn (string $i): string => mb_strimwidth($i, 0, 80, '…'), array_slice($items, 0, 5));
+
+        return implode(', ', $shown) . (count($items) > 5 ? '…' : '');
     }
 
     /**

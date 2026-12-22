@@ -23,6 +23,8 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  */
 final class AdminNewsletterController
 {
+    private const TEST_EMAILS_KEY = 'newsletter_test_emails';
+
     public function __construct(
         private readonly View $view,
         private readonly Session $session,
@@ -68,6 +70,8 @@ final class AdminNewsletterController
         $stats = $this->repository->sendStats($campaign['id']);
         $audience = $this->repository->audienceCounts();
         $isInvite = $campaign['kind'] === NewsletterRepository::KIND_INVITE;
+        $retryEmails = $this->session->get(self::TEST_EMAILS_KEY);
+        $this->session->remove(self::TEST_EMAILS_KEY);
 
         return $this->view->render($response, 'admin/newsletter_detail.twig', [
             'campaign' => $campaign,
@@ -79,7 +83,8 @@ final class AdminNewsletterController
             'products' => $this->newsletter->productsFor((string) ($campaign['product_skus'] ?? '')),
             'has_english' => trim((string) ($campaign['subject_en'] ?? '')) !== '',
             'problems' => $this->repository->problemSends($campaign['id']),
-            'test_email' => SmtpMailer::recipients($this->config->str('ADMIN_EMAIL'))[0] ?? '',
+            'test_emails' => is_string($retryEmails) ? $retryEmails : (SmtpMailer::recipients($this->config->str('ADMIN_EMAIL'))[0] ?? ''),
+            'max_test_recipients' => NewsletterService::MAX_TEST_RECIPIENTS,
             'per_minute' => $this->perMinute(),
         ]);
     }
@@ -143,13 +148,17 @@ final class AdminNewsletterController
             return $this->notFound($response);
         }
         $body = (array) ($request->getParsedBody() ?? []);
-        $email = is_string($body['email'] ?? null) ? $body['email'] : '';
+        $emails = is_string($body['emails'] ?? null) ? $body['emails'] : '';
         $locale = ($body['locale'] ?? 'it') === 'en' ? 'en' : 'it';
-        $result = $this->newsletter->sendTest($campaign, $email, $locale);
-        if ($result['ok']) {
-            $this->session->flash('success', $this->lang->t('newsletter.test_sent', ['email' => trim($email)]));
-        } else {
+        $result = $this->newsletter->sendTest($campaign, $emails, $locale);
+        if ($result['sent'] !== []) {
+            $this->session->flash('success', $this->lang->t('newsletter.test_sent', ['emails' => implode(', ', $result['sent'])]));
+        }
+        if (!$result['ok']) {
             $this->session->flash('error', (string) $result['error']);
+            // il campo si ripresenta com'era (o solo con chi non l'ha ricevuta),
+            // per correggere e riprovare senza riscrivere tutto
+            $this->session->set(self::TEST_EMAILS_KEY, mb_substr($result['sent'] === [] ? $emails : implode(', ', $result['failed']), 0, 3000));
         }
 
         return Http::redirect($response, '/admin/newsletter/' . $campaign['id']);
