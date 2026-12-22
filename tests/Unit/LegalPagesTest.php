@@ -10,7 +10,7 @@ use App\Support\Config;
 use App\Support\Lang;
 use PHPUnit\Framework\TestCase;
 
-/** Pagine legali (docs/13): bozza di default, segnaposto, IT ed EN allineati. */
+/** Pagine legali (docs/13): dati mancanti solo per l'admin, IT ed EN allineati. */
 final class LegalPagesTest extends TestCase
 {
     /** @param array<string, string> $env */
@@ -24,12 +24,6 @@ final class LegalPagesTest extends TestCase
         return new LegalPages($config, $lang, new ShippingService($config));
     }
 
-    public function testNotPublishedByDefault(): void
-    {
-        self::assertFalse(LegalPages::isPublished(new Config([])));
-        self::assertTrue(LegalPages::isPublished(new Config(['LEGAL_PUBLISHED' => '1'])));
-    }
-
     public function testItalianVatNumberCheckDigit(): void
     {
         self::assertTrue(LegalPages::isItalianVatNumber('00743110157'));
@@ -37,19 +31,24 @@ final class LegalPagesTest extends TestCase
         self::assertFalse(LegalPages::isItalianVatNumber('091460600729'), '12 cifre');
     }
 
-    public function testMissingAndMalformedDataBecomePlaceholders(): void
+    /** Pagine pubbliche: il dato mancante sparisce, l'avviso è solo per l'admin. */
+    public function testMissingDataAreOmittedAndReportedToTheAdminOnly(): void
     {
-        $doc = $this->pages(['CONTACT_VAT' => 'P.IVA 091460600729'])->document('terms');
-        $json = (string) json_encode($doc);
-        self::assertStringNotContainsString('091460600729', $json);
-        self::assertStringContainsString('partita IVA da verificare', $json);
+        $pages = $this->pages(['CONTACT_VAT' => 'P.IVA 091460600729']);
+        $seller = $pages->document('terms')['sections'][0]['text'][0];
+        self::assertStringContainsString('partita IVA 091460600729.', $seller, 'mostrata come configurata');
+        self::assertStringNotContainsString('REA', $seller);
+        self::assertSame(['vat', 'rea'], $pages->missing());
 
-        $complete = $this->pages([
-            'CONTACT_VAT' => 'P.IVA 00743110157', 'LEGAL_OWNER_NAME' => 'Rossi Mario', 'CONTACT_EMAIL' => 'a@example.com',
-            'LEGAL_REA' => 'BA-1', 'LEGAL_REGISTERED_OFFICE' => 'Via Prova 1',
-        ])->document('terms');
-        self::assertLessThan($doc['missing'], $complete['missing']);
-        self::assertStringContainsString('00743110157', (string) json_encode($complete));
+        $empty = $this->pages()->document('terms')['sections'][0]['text'][0];
+        self::assertStringNotContainsString('IVA', $empty);
+
+        $complete = $this->pages(['CONTACT_VAT' => 'P.IVA 00743110157', 'LEGAL_REA' => 'BA-1']);
+        self::assertSame([], $complete->missing());
+        self::assertStringContainsString(
+            'partita IVA 00743110157, numero REA BA-1.',
+            $complete->document('terms')['sections'][0]['text'][0],
+        );
     }
 
     public function testBothLocalesHaveTheSameStructureAndNoLeftoverTokens(): void
@@ -57,7 +56,6 @@ final class LegalPagesTest extends TestCase
         foreach (array_keys(LegalPages::PATHS) as $name) {
             $it = $this->pages()->document($name);
             $en = $this->pages([], 'en')->document($name);
-            self::assertSame($it['missing'], $en['missing'], $name);
             self::assertCount(count($it['sections']), $en['sections'], $name);
             foreach ($it['sections'] as $i => $section) {
                 self::assertCount(count($section['text']), $en['sections'][$i]['text'], "{$name} § {$i}");
@@ -65,9 +63,9 @@ final class LegalPagesTest extends TestCase
             }
             foreach ([$it, $en] as $doc) {
                 $json = (string) json_encode($doc, JSON_UNESCAPED_UNICODE);
-                self::assertStringNotContainsString('[[', str_replace(['":[[{', '],[{'], '', $json));
-                self::assertDoesNotMatchRegularExpression('/[ (]:[a-z_]+/', $json, 'dato non sostituito');
-                self::assertStringNotContainsString('legal.missing_', $json);
+                self::assertStringNotContainsString('[[', $json);
+                self::assertDoesNotMatchRegularExpression('/(?<!scs):[a-z_]{3,}/', $json, 'dato non sostituito');
+                self::assertStringNotContainsString('legal.', $json);
             }
         }
     }

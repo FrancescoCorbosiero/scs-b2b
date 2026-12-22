@@ -14,7 +14,7 @@ return [
             [
                 'title' => 'Data controller',
                 'text' => [
-                    ':company, :owner, business address: :registered_office, VAT number :vat.',
+                    ':company, :owner, business address: :registered_office:vat_part.',
                     'For any request about your data, write to :email.',
                 ],
             ],
@@ -110,7 +110,7 @@ return [
             [
                 'title' => 'Content from other sites',
                 'text' => [
-                    'Some product images and the “Made by Alpacode” mark come from other servers (see the privacy notice). We use them only to show that content, not to track you. The Alpacode mark stores nothing in your browser. Cookies from the image servers: [[to be checked before publication]].',
+                    'Some product images and the “Made by Alpacode” mark come from other servers (see the privacy notice). We use them only to show that content, not to track you. The Alpacode mark stores nothing in your browser. The image servers receive your IP address and may use their own cookies, under their own rules.',
                 ],
             ],
             [
@@ -129,7 +129,7 @@ return [
         'sections' => [
             [
                 'title' => 'Who sells',
-                'text' => [':company, :owner, business address: :registered_office, VAT number :vat, REA (business register) number: :rea. Contact: :email.'],
+                'text' => [':company, :owner, business address: :registered_office:vat_part:rea_part. Contact: :email.'],
             ],
             [
                 'title' => 'Who the service is for',

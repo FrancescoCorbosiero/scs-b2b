@@ -61,8 +61,8 @@ php -S 127.0.0.1:8090 -t public router.php
 
 - Ogni POST richiede `_csrf` (estrarlo dall'HTML della pagina precedente) e il
   cookie `b2b_session` (curl: `-b jar -c jar`).
-- Pagine pubbliche (`/`, `/spedizioni`, `/come-ordinare`, `/richiedi-accesso`):
-  nessun login richiesto. Il catalogo è su `/catalogo` (redirect a `/login`).
+- Pagine pubbliche (`/`, `/spedizioni`, `/come-ordinare`, `/richiedi-accesso`,
+  `/privacy`, `/cookie`, `/termini`): nessun login richiesto. Il catalogo è su `/catalogo` (redirect a `/login`).
 - Richiesta profilo: POST `/richiedi-accesso` (CSRF + honeypot `website` vuoto,
   max 3/ora per IP) → riga `pending` in `account_requests`; l'admin approva da
   `/admin/richieste-profilo` (crea l'utente + invito; senza SMTP l'invito non
@@ -77,7 +77,7 @@ php -S 127.0.0.1:8090 -t public router.php
 - Richiesta ordine: minimo 5 pezzi (`MIN_ORDER_ITEMS`); usare un prodotto con
   stock alto (es. NK1001) + `POST /carrello/prendi-tutto`. Campi obbligatori:
   nome, email, telefono, indirizzo (address_street/address_city/address_zip),
-  country. La richiesta nasce `pending`: conferma/annulla da
+  country, `terms=1` (condizioni di vendita). La richiesta nasce `pending`: conferma/annulla da
   `POST /admin/richieste/{id}/conferma|annulla`.
 - SMTP assente: l'invio email fallisce ma è catturato, la richiesta si salva.
 - Login admin: attenzione al lockout (5 errori/15min per IP+scope) — diagnosi

@@ -10,11 +10,9 @@ use App\Support\TwigExtension;
 
 /**
  * Pagine legali: privacy, cookie e condizioni di vendita (docs/13-legal.md).
- * I testi stanno in lang/legal/<locale>.php, i dati variabili nel .env. Un dato
- * mancante diventa un segnaposto evidente, mai un valore inventato.
- *
- * Finché LEGAL_PUBLISHED non è 1 le pagine sono una bozza visibile al solo
- * admin: niente link per i clienti e nessuna accettazione al checkout.
+ * I testi stanno in lang/legal/<locale>.php, i dati variabili nel .env. Le
+ * pagine sono sempre pubbliche: un dato mancante si omette dal testo, mai
+ * inventato, e si segnala solo all'admin (missing()).
  */
 final class LegalPages
 {
@@ -31,51 +29,48 @@ final class LegalPages
     ) {
     }
 
-    public static function isPublished(Config $config): bool
-    {
-        return $config->bool('LEGAL_PUBLISHED', false);
-    }
-
     /**
-     * Documento nel locale corrente. Ogni testo è una lista di segmenti:
-     * quelli con missing = true sono segnaposto da completare.
+     * Documento nel locale corrente, con i dati della configurazione.
      *
-     * @return array{title: string, intro: list<array{text: string, missing: bool}>,
-     *   sections: list<array{title: string, text: list<list<array{text: string, missing: bool}>>,
-     *   list: list<list<array{text: string, missing: bool}>>}>, missing: int}
+     * @return array{title: string, intro: string,
+     *   sections: list<array{title: string, text: list<string>, list: list<string>}>}
      */
     public function document(string $name): array
     {
         $documents = require $this->config->rootPath() . '/lang/legal/' . $this->lang->locale() . '.php';
         $source = $documents[$name];
         $values = $this->values();
-        $missing = 0;
-        $segments = static function (string $text) use ($values, &$missing): array {
-            $parts = preg_split('/\[\[(.+?)\]\]/u', strtr($text, $values), -1, PREG_SPLIT_DELIM_CAPTURE) ?: [];
-            $out = [];
-            foreach ($parts as $i => $part) {
-                if ($part === '') {
-                    continue;
-                }
-                // con DELIM_CAPTURE gli indici dispari sono i segnaposto
-                $missing += $i % 2;
-                $out[] = ['text' => $part, 'missing' => $i % 2 === 1];
-            }
+        $fill = static fn (string $text): string => strtr($text, $values);
 
-            return $out;
-        };
-
-        $intro = $segments($source['intro']);
         $sections = [];
         foreach ($source['sections'] as $section) {
             $sections[] = [
                 'title' => $section['title'],
-                'text' => array_map($segments, $section['text'] ?? []),
-                'list' => array_map($segments, $section['list'] ?? []),
+                'text' => array_map($fill, $section['text'] ?? []),
+                'list' => array_map($fill, $section['list'] ?? []),
             ];
         }
 
-        return ['title' => $source['title'], 'intro' => $intro, 'sections' => $sections, 'missing' => $missing];
+        return ['title' => $source['title'], 'intro' => $fill($source['intro']), 'sections' => $sections];
+    }
+
+    /**
+     * Dati del titolare da completare o controllare nel .env: avviso per il
+     * solo admin, i clienti non lo vedono.
+     *
+     * @return list<'vat'|'rea'>
+     */
+    public function missing(): array
+    {
+        $missing = [];
+        if (!self::isItalianVatNumber((string) preg_replace('/\D/', '', $this->vatNumber()))) {
+            $missing[] = 'vat';
+        }
+        if ($this->config->str('LEGAL_REA') === '') {
+            $missing[] = 'rea';
+        }
+
+        return $missing;
     }
 
     /** Cifra di controllo della partita IVA italiana (11 cifre, algoritmo di Luhn). */
@@ -96,19 +91,18 @@ final class LegalPages
     /** @return array<string, string> */
     private function values(): array
     {
-        // CONTACT_VAT è scritto per esteso ("P.IVA 012…"): qui serve solo il
-        // numero, e uno formalmente sbagliato vale come mancante
-        $vat = (string) preg_replace('/\D/', '', $this->config->str('CONTACT_VAT'));
+        $vat = $this->vatNumber();
+        $rea = $this->config->str('LEGAL_REA');
 
         return [
             ':site' => (string) preg_replace('~^https?://~', '', rtrim($this->config->str('APP_URL', 'https://b2b.shoesclothingstore.com'), '/')),
             ':company' => $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING'),
             ':owner' => $this->lang->t('legal.owner', ['name' => $this->config->str('LEGAL_OWNER_NAME', 'Vanessa de Vincenzo')]),
-            ':registered_office' => $this->config->str('LEGAL_REGISTERED_OFFICE', $this->config->str('CONTACT_ADDRESS', $this->placeholder('registered_office'))),
-            ':vat' => self::isItalianVatNumber($vat) ? $vat : $this->placeholder('vat'),
-            ':rea' => $this->config->str('LEGAL_REA', $this->placeholder('rea')),
+            ':registered_office' => $this->config->str('LEGAL_REGISTERED_OFFICE', $this->config->str('CONTACT_ADDRESS', 'Via Paolo Ricci 12/a, 76121 Barletta (BT)')),
+            ':vat_part' => $vat !== '' ? $this->lang->t('legal.vat_part', ['vat' => $vat]) : '',
+            ':rea_part' => $rea !== '' ? $this->lang->t('legal.rea_part', ['rea' => $rea]) : '',
             ':email_provider' => $this->config->str('LEGAL_EMAIL_PROVIDER', $this->lang->t('legal.default_email_provider')),
-            ':email' => $this->config->str('CONTACT_EMAIL', $this->placeholder('email')),
+            ':email' => $this->config->str('CONTACT_EMAIL', 'shoes.clothing_reselling@yahoo.com'),
             ':hosting' => $this->config->str('LEGAL_HOSTING_PROVIDER', $this->lang->t('legal.default_hosting')),
             ':session_days' => (string) max(1, $this->config->int('SESSION_LIFETIME_DAYS', 7)),
             ':min_items' => (string) $this->config->int('MIN_ORDER_ITEMS', 5),
@@ -119,8 +113,9 @@ final class LegalPages
         ];
     }
 
-    private function placeholder(string $field): string
+    /** Numero come configurato in CONTACT_VAT, senza l'etichetta ("P.IVA 012…"). */
+    private function vatNumber(): string
     {
-        return '[[' . $this->lang->t('legal.missing_' . $field) . ']]';
+        return trim((string) preg_replace('/^\s*(p\.?\s*iva|partita\s+iva|vat)\b[\s:.]*/iu', '', $this->config->str('CONTACT_VAT')));
     }
 }

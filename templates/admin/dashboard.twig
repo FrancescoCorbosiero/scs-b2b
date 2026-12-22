@@ -37,6 +37,12 @@
             title: t('dash.todo_sync'), hint: t('dash.todo_sync_hint'),
         }]) %}
     {% endif %}
+    {% if legal_missing is not empty %}
+        {% set todo = todo|merge([{
+            tone: 'info', href: '/termini', title: t('dash.todo_legal'),
+            hint: legal_missing|map(field => t('dash.todo_legal_' ~ field))|join(' '),
+        }]) %}
+    {% endif %}
     {% set dot = {warn: 'bg-amber-500', info: 'bg-info', danger: 'bg-danger', ok: 'bg-ok'} %}
 
     <div class="grid gap-5 lg:grid-cols-5">

@@ -14,6 +14,7 @@ use App\Repository\VatRateRepository;
 use App\Service\AuthService;
 use App\Service\DropshipOrderService;
 use App\Service\FeedSyncService;
+use App\Service\LegalPages;
 use App\Service\OrderMailer;
 use App\Service\OrderService;
 use App\Service\MarginPreview;
@@ -52,6 +53,7 @@ final class AdminController
         private readonly ShippingService $shipping,
         private readonly SyncHealth $syncHealth,
         private readonly MarginPreview $marginPreview,
+        private readonly LegalPages $legal,
     ) {
     }
 
@@ -99,6 +101,7 @@ final class AdminController
             'last_sync' => $this->syncLogs->latest(),
             'sync_health' => $this->syncHealth->report(),
             'summary' => $this->orders->dashboardSummary(date('Y-m-01 00:00:00')),
+            'legal_missing' => $this->legal->missing(),
         ]);
     }
 
