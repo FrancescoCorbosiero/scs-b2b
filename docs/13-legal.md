@@ -51,3 +51,17 @@ verificare.
   "nessuna condivisione con terzi".
 - Il sito non cancella da solo ordini, account e richieste: i periodi di
   conservazione scritti nell'informativa vanno poi rispettati.
+
+## Dati ricavati dal sito principale (22/12/2026)
+
+Su indicazione del titolare, da shoesclothingstore.com (privacy, termini,
+resi, spedizioni, informativa clienti locali):
+
+- **Riportati**: indirizzo del titolare, hosting (Contabo, Germania), invio
+  email (Amazon SES) e trasferimenti negli USA, conservazione di ordini
+  (10 anni), account (fino alla cancellazione) e registri del server (6 mesi).
+- **Non riportati**: recesso di 14 giorni e regole di reso (consumatori), foro
+  di Trani (vedi clausole vessatorie), tempi e costi di spedizione al dettaglio,
+  newsletter "non oltre 24 mesi" (qui nessun automatismo la applica).
+- **Da impostare sul server**: i registri di app, nginx e cron non si cancellano
+  da soli dopo 6 mesi.

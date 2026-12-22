@@ -1159,12 +1159,12 @@ return [
     'legal.error_terms' => 'Per inviare la richiesta devi accettare le condizioni di vendita.',
     'legal.admin_accepted' => 'Condizioni di vendita accettate: versione :version',
     'legal.missing_owner' => 'titolare: nome e forma giuridica',
-    'legal.missing_registered_office' => 'indirizzo della sede legale',
+    'legal.missing_registered_office' => 'indirizzo della sede',
     'legal.missing_vat' => 'partita IVA da verificare',
     'legal.missing_rea' => 'numero REA',
     'legal.missing_email' => 'email di contatto',
-    'legal.missing_hosting' => 'fornitore del server',
-    'legal.missing_email_provider' => 'fornitore del servizio email',
+    'legal.default_hosting' => 'Contabo GmbH, con server in Germania',
+    'legal.default_email_provider' => 'Amazon Web Services EMEA SARL (servizio Amazon SES)',
 
     // Meta (SEO delle pagine pubbliche)
     'meta.home_description' => 'Catalogo sneakers B2B per rivenditori: stock aggiornato quotidianamente, prezzi netti IVA esclusa, spedizione in 4-5 giorni lavorativi in tutta Europa.',

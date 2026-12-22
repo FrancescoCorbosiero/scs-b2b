@@ -14,7 +14,7 @@ return [
             [
                 'title' => 'Data controller',
                 'text' => [
-                    ':company, :owner, registered office: :registered_office, VAT number :vat.',
+                    ':company, :owner, business address: :registered_office, VAT number :vat.',
                     'For any request about your data, write to :email.',
                 ],
             ],
@@ -65,18 +65,18 @@ return [
             [
                 'title' => 'Transfers outside the European Economic Area',
                 'text' => [
-                    'If we ship to the United Kingdom or Switzerland, delivery details reach couriers in those countries, which the European Commission recognises as adequate. Other transfers: [[to be checked with the server, email and goods suppliers: where data is held and safeguards applied]].',
+                    'If we ship to the United Kingdom or Switzerland, delivery details reach couriers in those countries, which the European Commission recognises as adequate. Amazon Web Services may also process data in the United States, on the basis of a European Commission adequacy decision (Data Privacy Framework) or standard contractual clauses. Goods supplier: [[country where it processes data and, if outside the European Economic Area, safeguards applied]].',
                 ],
             ],
             [
                 'title' => 'How long we keep it',
                 'list' => [
                     'Orders, payments and accounting documents: 10 years, as required by law (Article 2220 of the Italian Civil Code).',
-                    'Account: while it is active, then [[period after closure]].',
+                    'Account: until it is deleted, which you can request at any time.',
                     'Profile requests not approved: [[period]].',
                     'Newsletter: until you withdraw consent; proof of your choice for [[period]].',
                     'Login attempts: about 7 days.',
-                    'Technical server logs and backups: [[period]].',
+                    'Technical server logs: 6 months. Backups: [[period]].',
                 ],
             ],
             [
@@ -129,7 +129,7 @@ return [
         'sections' => [
             [
                 'title' => 'Who sells',
-                'text' => [':company, :owner, registered office: :registered_office, VAT number :vat, REA (business register) number: :rea. Contact: :email.'],
+                'text' => [':company, :owner, business address: :registered_office, VAT number :vat, REA (business register) number: :rea. Contact: :email.'],
             ],
             [
                 'title' => 'Who the service is for',

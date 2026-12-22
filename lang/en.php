@@ -482,12 +482,12 @@ return [
     'legal.error_terms' => 'To send the request you must accept the terms of sale.',
     'legal.admin_accepted' => 'Terms of sale accepted: version :version',
     'legal.missing_owner' => 'owner: name and legal form',
-    'legal.missing_registered_office' => 'registered office address',
+    'legal.missing_registered_office' => 'business address',
     'legal.missing_vat' => 'VAT number to be checked',
     'legal.missing_rea' => 'REA number',
     'legal.missing_email' => 'contact email',
-    'legal.missing_hosting' => 'server provider',
-    'legal.missing_email_provider' => 'email service provider',
+    'legal.default_hosting' => 'Contabo GmbH, with servers in Germany',
+    'legal.default_email_provider' => 'Amazon Web Services EMEA SARL (Amazon SES service)',
 
     // Meta (SEO for public pages)
     'meta.home_description' => 'B2B sneaker catalog for resellers: stock updated daily, net prices VAT excluded, delivery in 4-5 working days across Europe.',

@@ -19,7 +19,7 @@ return [
             [
                 'title' => 'Titolare del trattamento',
                 'text' => [
-                    ':company, :owner, sede legale: :registered_office, partita IVA :vat.',
+                    ':company, :owner, sede: :registered_office, partita IVA :vat.',
                     'Per qualsiasi richiesta sui tuoi dati scrivi a :email.',
                 ],
             ],
@@ -70,18 +70,18 @@ return [
             [
                 'title' => 'Trasferimenti fuori dallo Spazio economico europeo',
                 'text' => [
-                    'Se spediamo nel Regno Unito o in Svizzera, i dati di consegna arrivano ai corrieri in quei paesi, che la Commissione europea riconosce come adeguati. Altri trasferimenti: [[da verificare con i fornitori di server, email e merce: paese dei dati e garanzie applicate]].',
+                    'Se spediamo nel Regno Unito o in Svizzera, i dati di consegna arrivano ai corrieri in quei paesi, che la Commissione europea riconosce come adeguati. Amazon Web Services può trattare dati anche negli Stati Uniti, sulla base di una decisione di adeguatezza della Commissione europea (Data Privacy Framework) o di clausole contrattuali standard. Fornitore della merce: [[paese in cui tratta i dati e, se fuori dallo Spazio economico europeo, garanzie applicate]].',
                 ],
             ],
             [
                 'title' => 'Per quanto tempo li conserviamo',
                 'list' => [
                     'Ordini, pagamenti e documenti contabili: 10 anni, come richiede la legge (art. 2220 del codice civile).',
-                    'Account: finché è attivo, poi [[periodo dopo la chiusura]].',
+                    'Account: fino alla cancellazione, che puoi chiedere in qualsiasi momento.',
                     'Richieste di profilo non approvate: [[periodo]].',
                     'Newsletter: fino alla revoca del consenso; la prova della scelta per [[periodo]].',
                     'Tentativi di accesso: circa 7 giorni.',
-                    'Registri tecnici del server e copie di sicurezza: [[periodo]].',
+                    'Registri tecnici del server: 6 mesi. Copie di sicurezza: [[periodo]].',
                 ],
             ],
             [
@@ -134,7 +134,7 @@ return [
         'sections' => [
             [
                 'title' => 'Chi vende',
-                'text' => [':company, :owner, sede legale: :registered_office, partita IVA :vat, numero REA: :rea. Contatti: :email.'],
+                'text' => [':company, :owner, sede: :registered_office, partita IVA :vat, numero REA: :rea. Contatti: :email.'],
             ],
             [
                 'title' => 'A chi è riservato il servizio',
