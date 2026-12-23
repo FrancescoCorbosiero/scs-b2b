@@ -471,6 +471,299 @@
             };
         });
 
+        // ── Email libere (/admin/email, docs/14) ─────────────────────────
+        // Clienti da un attributo data-customers, con ricerca su tutte le
+        // parole scritte (nome, azienda, email).
+        function readCustomers(el) {
+            return JSON.parse(el.getAttribute('data-customers') || '[]').map(function (c) {
+                c.haystack = (c.name + ' ' + c.company + ' ' + c.email).toLowerCase();
+                return c;
+            });
+        }
+        function searchCustomers(customers, query) {
+            var words = query.toLowerCase().split(/\s+/).filter(Boolean);
+            return customers.filter(function (c) {
+                return words.every(function (w) { return c.haystack.indexOf(w) !== -1; });
+            });
+        }
+        function escapeHtml(text) {
+            return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+        // "sito.it/pagina" → https://…; null se non è un indirizzo utilizzabile
+        function linkAddress(value) {
+            var url = String(value || '').trim();
+            if (/^(https?:\/\/[^\s]+|mailto:[^\s]+|tel:[^\s]+|\/(?!\/)[^\s]*|\{disiscrizione\})$/i.test(url)) return url;
+            if (/^[^\s@:\/]+@[^\s@]+\.[^\s@]+$/.test(url)) return 'mailto:' + url;
+            return /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/[^\s]*)?$/i.test(url) ? 'https://' + url : null;
+        }
+        // Testo incollato da Word, siti o altre email: restano struttura, link e
+        // immagini online, non i loro stili.
+        function cleanPasted(html) {
+            var allowed = { P: 1, BR: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, A: 1, UL: 1, OL: 1, LI: 1, H1: 1, H2: 1, H3: 1, IMG: 1, HR: 1 };
+            var walk = function (node) {
+                if (node.nodeType === 3) return escapeHtml(node.nodeValue.replace(/\s+/g, ' '));
+                if (node.nodeType !== 1 || /^(STYLE|SCRIPT|TITLE|META|LINK)$/.test(node.tagName)) return '';
+                var inner = Array.prototype.map.call(node.childNodes, walk).join('');
+                var tag = node.tagName;
+                if (tag === 'IMG') {
+                    var src = node.getAttribute('src') || '';
+                    return /^https:\/\//i.test(src) ? '<img src="' + escapeHtml(src) + '" alt="' + escapeHtml(node.getAttribute('alt') || '') + '">' : '';
+                }
+                if (tag === 'BR' || tag === 'HR') return '<' + tag.toLowerCase() + '>';
+                if (tag === 'A') {
+                    var href = linkAddress(node.getAttribute('href'));
+                    return href ? '<a href="' + escapeHtml(href) + '">' + inner + '</a>' : inner;
+                }
+                if (allowed[tag]) return '<' + tag.toLowerCase() + '>' + inner + '</' + tag.toLowerCase() + '>';
+                // un contenitore senza altri blocchi dentro è un paragrafo
+                return /^(DIV|TR|BLOCKQUOTE|H4|H5|H6)$/.test(tag) && inner.trim() && !/<(p|ul|ol|h[1-3])\b/.test(inner) ? '<p>' + inner + '</p>' : inner;
+            };
+            return walk(new DOMParser().parseFromString(html, 'text/html').body);
+        }
+
+        window.Alpine.data('mailForm', function () {
+            var LIMIT = 100;
+            return {
+                html: '',
+                layout: 'brand',
+                purpose: '',
+                mode: 'visual',
+                view: 'desktop',
+                switched: false,
+                panel: '',
+                panelText: '',
+                panelUrl: '',
+                panelAlt: '',
+                panelError: false,
+                needsText: false,
+                range: null,
+                customers: [],
+                chosen: {},
+                q: '',
+                only: '',
+                dirty: false,
+                init: function () {
+                    var self = this;
+                    this.html = this.$refs.code.value;
+                    this.layout = this.$el.getAttribute('data-layout');
+                    this.purpose = this.$el.getAttribute('data-purpose');
+                    this.customers = readCustomers(this.$el);
+                    this.$el.getAttribute('data-chosen').split(',').filter(Boolean).forEach(function (id) { self.chosen[id] = true; });
+                    if (this.layout === 'html') this.mode = 'code';
+                    this.$refs.canvas.addEventListener('load', function () { self.setupCanvas(); });
+                    this.$refs.canvas.src = '/admin/email/foglio';
+                    this.$watch('layout', function (layout) {
+                        self.dirty = true;
+                        if (layout === 'html' && self.mode === 'visual') self.setMode('code');
+                        if (self.mode === 'preview') self.loadPreview();
+                    });
+                    this.$watch('purpose', function () { if (self.mode === 'preview') self.loadPreview(); });
+                    this.$el.addEventListener('input', function () { self.dirty = true; });
+                    this.$el.addEventListener('submit', function () { self.dirty = false; });
+                    window.addEventListener('beforeunload', function (e) { if (self.dirty) e.preventDefault(); });
+                },
+
+                // ── editor visuale: il foglio è un iframe con la grafica vera
+                sheet: function () {
+                    var doc = this.$refs.canvas.contentDocument;
+                    return doc ? doc.getElementById('editor') : null;
+                },
+                setupCanvas: function () {
+                    var self = this, region = this.sheet();
+                    if (!region) return;
+                    var doc = region.ownerDocument;
+                    region.setAttribute('aria-label', this.$refs.canvas.title);
+                    region.innerHTML = this.html;
+                    doc.execCommand('defaultParagraphSeparator', false, 'p');
+                    region.addEventListener('input', function () { self.sync(); });
+                    region.addEventListener('paste', function (e) {
+                        var html = e.clipboardData && e.clipboardData.getData('text/html');
+                        if (!html) return; // testo semplice: ci pensa il browser
+                        e.preventDefault();
+                        doc.execCommand('insertHTML', false, cleanPasted(html));
+                    });
+                    // i link del foglio si modificano, non si aprono
+                    doc.addEventListener('click', function (e) {
+                        if (e.target.closest && e.target.closest('a')) e.preventDefault();
+                    });
+                },
+                sync: function () {
+                    this.html = this.sheet().innerHTML;
+                    this.dirty = true;
+                },
+                exec: function (command, value, css) {
+                    var region = this.sheet();
+                    if (!region) return;
+                    var doc = region.ownerDocument;
+                    region.focus();
+                    if (this.range) {
+                        var selection = doc.getSelection();
+                        selection.removeAllRanges();
+                        selection.addRange(this.range);
+                        this.range = null;
+                    }
+                    doc.execCommand('styleWithCSS', false, !!css);
+                    doc.execCommand(command, false, value || null);
+                    if (/List$/.test(command)) this.unwrapLists(region);
+                    this.sync();
+                },
+                // Chrome crea l'elenco dentro il paragrafo (<p><ul>), che non è
+                // HTML valido: si toglie il paragrafo, il cursore resta dov'era
+                unwrapLists: function (region) {
+                    var selection = region.ownerDocument.getSelection();
+                    var node = selection.anchorNode, offset = selection.anchorOffset;
+                    region.querySelectorAll('p > ul, p > ol').forEach(function (list) {
+                        var p = list.parentNode;
+                        while (p.firstChild) p.parentNode.insertBefore(p.firstChild, p);
+                        p.remove();
+                    });
+                    if (node && region.contains(node)) selection.collapse(node, offset);
+                },
+                // Un blocco dopo quello in cui sta il cursore, col cursore sotto.
+                // Non insertHTML: con le tabelle Chrome ne rompe la struttura.
+                insertBlock: function (html) {
+                    var region = this.sheet(), doc = region.ownerDocument;
+                    var block = this.range ? this.range.endContainer : region.lastChild;
+                    while (block && block !== region && block.parentNode !== region) block = block.parentNode;
+                    var next = block && block !== region ? block.nextSibling : null;
+                    var holder = doc.createElement('div');
+                    holder.innerHTML = html;
+                    var last = holder.lastChild;
+                    while (holder.firstChild) region.insertBefore(holder.firstChild, next);
+                    // il paragrafo vuoto in cui si era resterebbe come spazio in più
+                    if (block && block.nodeName === 'P' && !block.textContent.trim() && !block.querySelector('img')) block.remove();
+                    region.focus();
+                    doc.getSelection().collapse(last, 0);
+                    this.range = null;
+                    this.sync();
+                },
+                block: function (event) {
+                    this.exec('formatBlock', '<' + event.target.value + '>');
+                    event.target.selectedIndex = 0;
+                },
+                openPanel: function (name) {
+                    var selection = this.sheet().ownerDocument.getSelection();
+                    var inside = selection.rangeCount && this.sheet().contains(selection.anchorNode);
+                    this.range = inside ? selection.getRangeAt(0).cloneRange() : null;
+                    var text = inside ? selection.toString().trim() : '';
+                    this.needsText = name === 'button' || (name === 'link' && !text);
+                    this.panelText = text;
+                    this.panelUrl = this.panelAlt = '';
+                    this.panelError = false;
+                    this.panel = name;
+                    var self = this;
+                    this.$nextTick(function () { self.$refs[self.needsText ? 'panelText' : 'panelUrl'].focus(); });
+                },
+                insertPanel: function () {
+                    var url = linkAddress(this.panelUrl);
+                    if (!url || (this.panel === 'image' && !/^(https?:\/\/|\/)/i.test(url))) {
+                        this.panelError = true;
+                        return;
+                    }
+                    var text = escapeHtml(this.panelText.trim() || this.panelUrl.trim());
+                    var href = escapeHtml(url);
+                    if (this.panel === 'image') {
+                        this.exec('insertHTML', '<img src="' + href + '" alt="' + escapeHtml(this.panelAlt) + '" style="display:block;max-width:100%;height:auto;border:0;">');
+                    } else if (this.panel === 'button') {
+                        // come il bottone delle newsletter: il colore sta sulla cella (Outlook)
+                        this.insertBlock('<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px;"><tbody><tr>' +
+                            '<td align="center" bgcolor="#F5B400" style="background:#F5B400;border-radius:999px;"><a href="' + href +
+                            '" style="display:inline-block;padding:16px 30px;font-size:16px;font-weight:bold;line-height:1.2;color:#141414;text-decoration:none;">' +
+                            text + '</a></td></tr></tbody></table><p><br></p>');
+                    } else if (this.needsText) {
+                        this.exec('insertHTML', '<a href="' + href + '">' + text + '</a>');
+                    } else {
+                        this.exec('createLink', url);
+                    }
+                    this.panel = '';
+                },
+
+                // ── codice e anteprima
+                setMode: function (mode) {
+                    this.panel = '';
+                    if (mode === 'visual') {
+                        var region = this.sheet();
+                        if (this.layout === 'html' || !region) return;
+                        if (region.innerHTML !== this.html) region.innerHTML = this.html;
+                    }
+                    this.mode = mode;
+                    if (mode === 'preview') this.loadPreview();
+                },
+                codeChanged: function () {
+                    if (this.layout === 'brand' && /<(!doctype|html|body)\b/i.test(this.html)) {
+                        this.layout = 'html';
+                        this.switched = true;
+                    }
+                },
+                // l'anteprima la compone il server: è l'email che partirà
+                loadPreview: function () {
+                    var form = document.createElement('form');
+                    form.method = 'post';
+                    form.action = '/admin/email/anteprima';
+                    form.target = 'mail-preview';
+                    var fields = { _csrf: csrfToken(), html: this.html, layout: this.layout, purpose: this.purpose };
+                    Object.keys(fields).forEach(function (name) {
+                        var input = document.createElement('textarea');
+                        input.name = name;
+                        input.value = fields[name];
+                        form.appendChild(input);
+                    });
+                    form.hidden = true;
+                    document.body.appendChild(form);
+                    form.submit();
+                    form.remove();
+                },
+
+                // ── clienti
+                get matches() {
+                    var self = this;
+                    return searchCustomers(this.customers, this.q).filter(function (c) {
+                        return self.only === 'chosen' ? self.chosen[c.id] : (self.only !== 'subscribed' || c.subscribed);
+                    });
+                },
+                get shown() { return this.matches.slice(0, LIMIT); },
+                get chosenIds() {
+                    var self = this;
+                    return Object.keys(this.chosen).filter(function (id) { return self.chosen[id]; });
+                },
+                toggleOnly: function (value) { this.only = this.only === value ? '' : value; },
+                chooseMatches: function (on) {
+                    var self = this;
+                    this.matches.forEach(function (c) { self.chosen[c.id] = on; });
+                    this.dirty = true;
+                }
+            };
+        });
+
+        window.Alpine.data('mailList', function () {
+            return {
+                customers: [],
+                q: '',
+                init: function () { this.customers = readCustomers(this.$el); },
+                get matches() { return searchCustomers(this.customers, this.q); },
+                get shown() { return this.matches.slice(0, 50); },
+                append: function (text) {
+                    var ta = this.$refs.members;
+                    ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + text;
+                    ta.scrollTop = ta.scrollHeight;
+                },
+                add: function (customers) {
+                    var current = this.$refs.members.value.toLowerCase().split(/[\s,;<>]+/);
+                    var lines = customers.filter(function (c) { return current.indexOf(c.email.toLowerCase()) === -1; })
+                        .map(function (c) { return c.name + ' <' + c.email + '>'; });
+                    if (lines.length) this.append(lines.join('\n'));
+                },
+                readFile: function (event) {
+                    var self = this, input = event.target;
+                    if (!input.files[0]) return;
+                    input.files[0].text().then(function (text) {
+                        self.append(text.trim());
+                        input.value = '';
+                    });
+                }
+            };
+        });
+
         // Pagina che si aggiorna da sola (avanzamento invio newsletter)
         window.Alpine.data('autoReload', function () {
             return {

@@ -1,0 +1,6 @@
+{# Errori di un form admin, in cima alla pagina. #}
+{% if errors %}
+    <div role="alert" class="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <ul class="list-disc space-y-0.5 pl-5">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+    </div>
+{% endif %}

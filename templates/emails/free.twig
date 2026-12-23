@@ -1,0 +1,20 @@
+{# Email libera nella grafica del sito (docs/14): il testo lo scrive l'admin.
+   `editor` = foglio dell'editor visuale, col testo modificabile. #}
+{% extends 'emails/newsletter/_base.twig' %}
+
+{% block content %}
+    <tr>
+        <td class="px" style="padding:40px 32px 28px;">
+            {% if editor %}<div id="editor" contenteditable="true"></div>{% else %}{{ body_html|raw }}{% endif %}
+        </td>
+    </tr>
+{% endblock %}
+
+{% block footer %}{% endblock %}
+
+{% block reason %}
+    {% if promo %}
+        {{ t(is_customer ? 'newsletter_email.footer_reason' : 'newsletter_email.footer_reason_contact') }}<br>
+        <a href="{{ unsubscribe_url }}" style="color:#A5A198;text-decoration:underline;">{{ t('newsletter_email.unsubscribe') }}</a>
+    {% endif %}
+{% endblock %}

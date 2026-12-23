@@ -18,6 +18,8 @@ final class NewsletterRepository
 {
     public const KIND_NEWSLETTER = 'newsletter';
     public const KIND_INVITE = 'invite';
+    /** Email libere di /admin/email (docs/14): stessa coda, ma mai visibili alla newsletter. */
+    public const KIND_FREE = 'free';
 
     /** Da dove viene il consenso (users.newsletter_opt_in_source, docs/11). */
     public const SOURCE_SIGNUP = 'signup';
@@ -84,8 +86,29 @@ final class NewsletterRepository
         return $stmt->rowCount() > 0;
     }
 
-    /** @return array<string, mixed>|null */
+    /**
+     * Una newsletter o un invito. Le email libere hanno altri destinatari e
+     * altre regole: si leggono solo con findFree().
+     *
+     * @return array<string, mixed>|null
+     */
     public function findCampaign(int $id): ?array
+    {
+        $campaign = $this->findAny($id);
+
+        return $campaign === null || $campaign['kind'] === self::KIND_FREE ? null : $campaign;
+    }
+
+    /** @return array<string, mixed>|null */
+    public function findFree(int $id): ?array
+    {
+        $campaign = $this->findAny($id);
+
+        return $campaign === null || $campaign['kind'] !== self::KIND_FREE ? null : $campaign;
+    }
+
+    /** @return array<string, mixed>|null */
+    private function findAny(int $id): ?array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM newsletter_campaigns WHERE id = ?');
         $stmt->execute([$id]);
@@ -95,20 +118,23 @@ final class NewsletterRepository
     }
 
     /**
-     * Elenco per /admin/newsletter, con i conteggi della coda.
+     * Elenco per /admin/newsletter (o /admin/email con $free), con i conteggi della coda.
      *
      * @return list<array<string, mixed>>
      */
-    public function listCampaigns(): array
+    public function listCampaigns(bool $free = false): array
     {
-        $stmt = $this->pdo->query(
+        $kind = $free ? '=' : '<>';
+        $stmt = $this->pdo->prepare(
             "SELECT c.*,
                 (SELECT COUNT(*) FROM newsletter_sends s WHERE s.campaign_id = c.id AND s.status = 'sent') AS sent_count,
                 (SELECT COUNT(*) FROM newsletter_sends s WHERE s.campaign_id = c.id AND s.status = 'failed') AS failed_count
              FROM newsletter_campaigns c
+             WHERE c.kind {$kind} ?
              ORDER BY c.created_at DESC, c.id DESC"
         );
-        $rows = $stmt === false ? [] : $stmt->fetchAll();
+        $stmt->execute([self::KIND_FREE]);
+        $rows = $stmt->fetchAll();
 
         return array_map(function (array $row): array {
             $row = $this->castCampaign($row);
@@ -156,7 +182,7 @@ final class NewsletterRepository
      * invio. Tutto o niente, e solo da bozza (un doppio click non la
      * accoda due volte).
      *
-     * @param list<array{id: int, email: string, locale: string}> $recipients
+     * @param list<array{id: int|null, email: string, locale: string, name?: string}> $recipients id null = non è un cliente
      */
     public function queue(int $campaignId, array $recipients): bool
     {
@@ -174,10 +200,10 @@ final class NewsletterRepository
                 return false;
             }
             $insert = $this->pdo->prepare(
-                'INSERT INTO newsletter_sends (campaign_id, user_id, email, locale, status, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+                'INSERT INTO newsletter_sends (campaign_id, user_id, email, name, locale, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
             );
             foreach ($recipients as $r) {
-                $insert->execute([$campaignId, $r['id'], $r['email'], $r['locale'], 'pending', $now]);
+                $insert->execute([$campaignId, $r['id'], $r['email'], $r['name'] ?? null, $r['locale'], 'pending', $now]);
             }
             $this->pdo->commit();
         } catch (\Throwable $e) {
@@ -242,22 +268,24 @@ final class NewsletterRepository
         return $stmt->rowCount();
     }
 
-    /** @return list<array{id: int, campaign_id: int, user_id: int|null, email: string, locale: string}> */
-    public function nextPending(int $limit): array
+    /** @return list<array{id: int, campaign_id: int, user_id: int|null, email: string, name: string, locale: string}> */
+    public function nextPending(int $limit, bool $free = false): array
     {
+        $kind = $free ? '=' : '<>';
         $stmt = $this->pdo->prepare(
-            "SELECT s.id, s.campaign_id, s.user_id, s.email, s.locale
+            "SELECT s.id, s.campaign_id, s.user_id, s.email, s.name, s.locale
              FROM newsletter_sends s JOIN newsletter_campaigns c ON c.id = s.campaign_id
-             WHERE s.status = 'pending' AND c.status = 'sending'
+             WHERE s.status = 'pending' AND c.status = 'sending' AND c.kind {$kind} ?
              ORDER BY s.id LIMIT " . max(1, $limit)
         );
-        $stmt->execute();
+        $stmt->execute([self::KIND_FREE]);
 
         return array_map(static fn (array $r): array => [
             'id' => (int) $r['id'],
             'campaign_id' => (int) $r['campaign_id'],
             'user_id' => $r['user_id'] !== null ? (int) $r['user_id'] : null,
             'email' => (string) $r['email'],
+            'name' => (string) ($r['name'] ?? ''),
             'locale' => (string) $r['locale'],
         ], $stmt->fetchAll());
     }

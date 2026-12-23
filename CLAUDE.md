@@ -26,6 +26,9 @@ delle ricevute degli ordini), le scarica in PDF e le invia al cliente.
 Da `/admin/newsletter` l'admin scrive e invia una **newsletter** ai soli clienti
 registrati che hanno dato il consenso (casella facoltativa al form di accesso o
 dall'account), senza prezzi e con disiscrizione in ogni email (docs/11).
+Da `/admin/email` scrive **email libere** (editor visuale o HTML) a indirizzi
+singoli, clienti e liste salvate; quelle promozionali rispettano consenso e
+disiscrizioni della newsletter (docs/14).
 Il listino netto esce anche verso i **siti collegati** dall'API catalogo
 `/api/v1/catalogo` (un token Bearer per sito, solo prodotti del feed, docs/10):
 oggi la usa il catalogo vetrina di ignaziodalto.alpacode.it, che ci aggiunge il
@@ -50,6 +53,7 @@ Leggi i file in `docs/` in ordine numerico PRIMA di scrivere codice:
 | `docs/09-order-dropship.md` | Ordini GoldenSneakers con l'API ordini: crea, elenco, dettaglio (simulazione di default) |
 | `docs/10-catalog-api.md` | API catalogo `/api/v1/catalogo` (un token per sito, `/admin/integrazioni`) per i siti collegati, es. ignaziodalto.alpacode.it |
 | `docs/11-newsletter.md` | Newsletter agli iscritti da `/admin/newsletter`: consenso, editor, coda di invio dal cron, disiscrizione |
+| `docs/14-email-libere.md` | Email libere da `/admin/email`: editor visuale/HTML, indirizzi, clienti, liste, consenso, coda condivisa con la newsletter |
 | `docs/12-email-test.md` | Prova email da `/admin/prova-email`: anteprima e invio di prova di tutte le email, garanzie, come aggiungerne una |
 
 Fixture reale del feed: `fixtures/goldensneakers-sample.json`.

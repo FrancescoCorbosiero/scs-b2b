@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Service\MailingService;
 use App\Service\NewsletterService;
 use App\Support\Lang;
 use App\Support\View;
@@ -18,6 +19,9 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  * "aprono" i link delle email non iscrivono né disiscrivono nessuno. Il POST
  * di disiscrizione è anche quello "con un clic" dei client di posta
  * (List-Unsubscribe-Post, RFC 8058): per questo /newsletter/* è fuori dal CSRF.
+ *
+ * La disiscrizione vale anche per chi non è cliente e ha ricevuto un'email
+ * promozionale da /admin/email (docs/14).
  */
 final class NewsletterController
 {
@@ -25,19 +29,30 @@ final class NewsletterController
         private readonly View $view,
         private readonly Lang $lang,
         private readonly NewsletterService $newsletter,
+        private readonly MailingService $mailing,
     ) {
     }
 
     /** @param array<string, string> $args */
     public function unsubscribeForm(Request $request, Response $response, array $args): Response
     {
-        return $this->page($response, 'unsubscribe_confirm', (string) ($args['token'] ?? ''));
+        $token = (string) ($args['token'] ?? '');
+        $contact = $this->mailing->contactForToken($token);
+
+        return $contact !== null
+            ? $this->render($response, 'unsubscribe_confirm', $contact, $token)
+            : $this->page($response, 'unsubscribe_confirm', $token);
     }
 
     /** @param array<string, string> $args */
     public function unsubscribe(Request $request, Response $response, array $args): Response
     {
-        $user = $this->newsletter->unsubscribe((string) ($args['token'] ?? ''));
+        $token = (string) ($args['token'] ?? '');
+        $contact = $this->mailing->unsubscribeContact($token);
+        if ($contact !== null) {
+            return $this->render($response, 'unsubscribed_contact', $contact, '');
+        }
+        $user = $this->newsletter->unsubscribe($token);
 
         return $this->render($response, $user === null ? 'invalid' : 'unsubscribed', $user, '');
     }

@@ -52,12 +52,14 @@
                             {{ t('newsletter_email.prices_note') }} <a href="{{ catalog_url }}" style="color:#F5B400;">{{ t('newsletter_email.prices_link') }}</a><br><br>
                         {% endblock %}
                         <strong style="color:#ffffff;">{{ company_name }}</strong>{% if contact_address %} · {{ contact_address }}{% endif %}{% if contact_email %} · {{ contact_email }}{% endif %}<br>
+                        {% block reason %}
                         {% if is_invite %}
                             {{ t('newsletter_email.footer_invite') }}
                         {% else %}
                             {{ t('newsletter_email.footer_reason') }}<br>
                             <a href="{{ unsubscribe_url }}" style="color:#A5A198;text-decoration:underline;">{{ t('newsletter_email.unsubscribe') }}</a>
                         {% endif %}
+                        {% endblock %}
                     </td>
                 </tr>
             </table>
