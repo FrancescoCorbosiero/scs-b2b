@@ -336,12 +336,39 @@ final class TestDb
             campaign_id INTEGER NOT NULL REFERENCES newsletter_campaigns (id) ON DELETE CASCADE,
             user_id INTEGER NULL REFERENCES users (id) ON DELETE SET NULL,
             email TEXT NOT NULL,
+            name TEXT NULL,
             locale TEXT NOT NULL DEFAULT "it",
             status TEXT NOT NULL DEFAULT "pending",
             error TEXT NULL,
             created_at TEXT NOT NULL,
             sent_at TEXT NULL,
             UNIQUE (campaign_id, user_id)
+        )');
+
+        $pdo->exec('CREATE TABLE mailing_lists (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            consent_note TEXT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )');
+
+        $pdo->exec('CREATE TABLE mailing_list_members (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            list_id INTEGER NOT NULL REFERENCES mailing_lists (id) ON DELETE CASCADE,
+            email TEXT NOT NULL,
+            name TEXT NULL,
+            UNIQUE (list_id, email)
+        )');
+
+        $pdo->exec('CREATE TABLE mailing_contacts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email TEXT NOT NULL UNIQUE,
+            token TEXT NOT NULL UNIQUE,
+            consent_note TEXT NULL,
+            consent_at TEXT NULL,
+            opted_out_at TEXT NULL,
+            created_at TEXT NOT NULL
         )');
 
         self::seedDefaults($pdo);

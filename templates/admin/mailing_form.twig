@@ -1,0 +1,203 @@
+{% extends 'layout.twig' %}
+{% import 'components/_ui.twig' as ui %}
+
+{# Editor di un'email libera (docs/14): messaggio, tipo e destinatari.
+   Comportamento: `mailForm` in assets/js/app.js. #}
+
+{% set title = id ? t('mailing.edit') : t('mailing.new') %}
+{% block title %}{{ title }} — {{ t('admin.title') }}{% endblock %}
+
+{# mousedown.prevent: il clic sul bottone non deve togliere la selezione dal testo #}
+{% macro tool(label, action, content, class = '') %}
+    <button type="button" @mousedown.prevent @click="{{ action }}" title="{{ label }}" aria-label="{{ label }}"
+            class="flex h-8 min-w-[2rem] items-center justify-center rounded px-2 hover:bg-neutral-200 {{ class }}">{{ content }}</button>
+{% endmacro %}
+
+{% block content %}
+    {{ ui.page_header(title, {back: {href: id ? '/admin/email/' ~ id : '/admin/email', label: id ? t('admin.back') : t('mailing.back')}}) }}
+    {% include 'admin/_form_errors.twig' with {errors: errors} only %}
+
+    <form method="post" action="/admin/email{{ id ? '/' ~ id ~ '/modifica' }}" x-data="mailForm" class="space-y-5 text-sm"
+          data-customers="{{ customers|json_encode|e('html_attr') }}" data-chosen="{{ form.user_ids|join(',') }}"
+          data-layout="{{ form.layout }}" data-purpose="{{ form.purpose }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <input type="hidden" name="user_ids" value="{{ form.user_ids|join(',') }}" :value="chosenIds.join(',')">
+
+        {# ── Messaggio ── #}
+        <section class="ui-card" aria-labelledby="mf-message">
+            <div class="space-y-4 p-5">
+                <h2 id="mf-message" class="text-base font-bold">{{ t('mailing.step_message') }}</h2>
+                <div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_18rem]">
+                    <label class="block">
+                        <span class="font-semibold">{{ t('mailing.subject') }}</span>
+                        <input type="text" name="subject" value="{{ form.subject }}" required maxlength="200" class="ui-input mt-1 w-full">
+                    </label>
+                    <label class="block">
+                        <span class="font-semibold">{{ t('mailing.reply_to') }}</span>
+                        <input type="email" name="reply_to" value="{{ form.reply_to }}" maxlength="255" class="ui-input mt-1 w-full">
+                    </label>
+                </div>
+                <fieldset>
+                    <legend class="font-semibold">{{ t('mailing.layout') }}</legend>
+                    <div class="mt-1 flex flex-wrap gap-x-6 gap-y-2">
+                        {% for l in ['brand', 'html'] %}
+                            <label class="flex items-start gap-2">
+                                <input type="radio" name="layout" value="{{ l }}" x-model="layout" {{ form.layout == l ? 'checked' }} class="mt-0.5 border-neutral-400 text-ink focus:ring-accent">
+                                <span>{{ t('mailing.layout_' ~ l) }} <span class="text-muted">— {{ t('mailing.layout_' ~ l ~ '_hint') }}</span></span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 border-t border-line px-5 py-2.5">
+                {% for m in ['visual', 'code', 'preview'] %}
+                    <button type="button" @click="setMode('{{ m }}')" :aria-pressed="(mode === '{{ m }}').toString()" class="ui-chip" :class="mode === '{{ m }}' && 'ui-chip-on'"
+                            {% if m == 'visual' %}x-show="layout === 'brand'"{% endif %}>{{ t('mailing.mode_' ~ m) }}</button>
+                {% endfor %}
+                <span x-show="mode === 'preview'" x-cloak class="ml-auto flex gap-3">
+                    {% for v in ['desktop', 'phone'] %}
+                        <button type="button" @click="view = '{{ v }}'" :aria-pressed="(view === '{{ v }}').toString()" class="underline-offset-4" :class="view === '{{ v }}' ? 'font-bold underline' : 'text-muted'">{{ t('mailing.view_' ~ v) }}</button>
+                    {% endfor %}
+                </span>
+            </div>
+            <p x-show="switched && layout === 'html'" x-cloak role="status" class="border-t border-line bg-amber-50 px-5 py-2 text-amber-900">{{ t('mailing.switched') }}</p>
+
+            {# Visuale #}
+            <div x-show="mode === 'visual'" class="border-t border-line">
+                <div role="toolbar" aria-label="{{ t('mailing.tool_toolbar') }}" class="flex flex-wrap items-center gap-0.5 border-b border-line bg-neutral-50 px-3 py-1.5">
+                    <select @change="block($event)" aria-label="{{ t('mailing.tool_paragraph') }}" class="ui-input h-8 py-0 text-xs">
+                        <option value="">{{ t('mailing.tool_toolbar') }}</option>
+                        {% for tag, key in {p: 'paragraph', h1: 'h1', h2: 'h2', h3: 'h3'} %}<option value="{{ tag }}">{{ t('mailing.tool_' ~ key) }}</option>{% endfor %}
+                    </select>
+                    {{ _self.tool(t('mailing.tool_bold'), "exec('bold')", 'G', 'font-bold') }}
+                    {{ _self.tool(t('mailing.tool_italic'), "exec('italic')", 'C', 'italic') }}
+                    {{ _self.tool(t('mailing.tool_underline'), "exec('underline')", 'S', 'underline') }}
+                    <span role="group" aria-label="{{ t('mailing.tool_color') }}" class="mx-1 flex items-center gap-1">
+                        {% for c in [{hex: '#141414', cls: 'bg-ink'}, {hex: '#6F6C66', cls: 'bg-muted'}, {hex: '#B45309', cls: 'bg-warn'}, {hex: '#B42318', cls: 'bg-danger'}, {hex: '#1F7A4A', cls: 'bg-ok'}, {hex: '#1D5F99', cls: 'bg-info'}] %}
+                            <button type="button" @mousedown.prevent @click="exec('foreColor', '{{ c.hex }}', true)" title="{{ t('mailing.tool_color') }}" aria-label="{{ t('mailing.tool_color') }} {{ c.hex }}" class="h-5 w-5 rounded-full border border-white ring-1 ring-line {{ c.cls }}"></button>
+                        {% endfor %}
+                    </span>
+                    {{ _self.tool(t('mailing.tool_ul'), "exec('insertUnorderedList')", '• ' ~ t('mailing.tool_ul')) }}
+                    {{ _self.tool(t('mailing.tool_ol'), "exec('insertOrderedList')", '1.') }}
+                    {{ _self.tool(t('mailing.tool_left'), "exec('justifyLeft', null, true)", '⇤') }}
+                    {{ _self.tool(t('mailing.tool_center'), "exec('justifyCenter', null, true)", '↔') }}
+                    {% for p in ['link', 'button', 'image'] %}{{ _self.tool(t('mailing.tool_' ~ p), "openPanel('" ~ p ~ "')", t('mailing.tool_' ~ p)) }}{% endfor %}
+                    {{ _self.tool(t('mailing.tool_line'), "exec('insertHorizontalRule')", t('mailing.tool_line')) }}
+                    {{ _self.tool(t('mailing.tool_name'), "exec('insertText', '{nome}')", '{' ~ t('mailing.tool_name')|lower ~ '}') }}
+                    {{ _self.tool(t('mailing.tool_clear'), "exec('removeFormat')", '✕') }}
+                    {{ _self.tool(t('mailing.tool_undo'), "exec('undo')", '↶') }}
+                    {{ _self.tool(t('mailing.tool_redo'), "exec('redo')", '↷') }}
+                </div>
+                <div x-show="panel" x-cloak @keydown.enter.prevent="insertPanel()" @keydown.escape="panel = ''" class="flex flex-wrap items-end gap-3 border-b border-line bg-amber-50 px-4 py-3">
+                    <label x-show="needsText">
+                        <span class="block text-xs">{{ t('mailing.panel_text') }}</span>
+                        <input type="text" x-ref="panelText" x-model="panelText" class="ui-input mt-1 w-48">
+                    </label>
+                    <label class="min-w-[14rem] grow">
+                        <span class="block text-xs" x-text="panel === 'image' ? '{{ t('mailing.panel_image')|e('js') }}' : '{{ t('mailing.panel_url')|e('js') }}'"></span>
+                        <input type="text" x-ref="panelUrl" x-model="panelUrl" inputmode="url" autocapitalize="none" placeholder="{{ t('mailing.panel_url_placeholder') }}" class="ui-input mt-1 w-full">
+                    </label>
+                    <label x-show="panel === 'image'">
+                        <span class="block text-xs">{{ t('mailing.panel_alt') }}</span>
+                        <input type="text" x-model="panelAlt" class="ui-input mt-1 w-48">
+                    </label>
+                    <button type="button" @click="insertPanel()" class="ui-btn ui-btn-primary">{{ t('mailing.panel_insert') }}</button>
+                    <button type="button" @click="panel = ''" class="ui-btn ui-btn-ghost">{{ t('mailing.panel_cancel') }}</button>
+                    <p x-show="panel === 'image'" class="basis-full text-xs">{{ t('mailing.panel_image_hint') }}</p>
+                    <p x-show="panelError" role="alert" class="basis-full font-semibold text-danger">{{ t('mailing.panel_invalid') }}</p>
+                </div>
+                <iframe x-ref="canvas" title="{{ t('mailing.visual_frame') }}" class="block h-[36rem] w-full bg-white"></iframe>
+            </div>
+
+            {# HTML #}
+            <div x-show="mode === 'code'" x-cloak class="border-t border-line">
+                <textarea name="html" x-ref="code" x-model="html" @input="codeChanged()" rows="26" spellcheck="false" autocapitalize="none" wrap="soft" aria-label="{{ t('mailing.code_label') }}"
+                          class="block w-full border-0 bg-ink p-4 font-mono text-xs leading-relaxed text-neutral-100 focus:ring-2 focus:ring-inset focus:ring-accent">{{ form.html }}</textarea>
+            </div>
+
+            {# Anteprima: la compone il server #}
+            <div x-show="mode === 'preview'" x-cloak class="border-t border-line bg-neutral-100 p-3">
+                <iframe name="mail-preview" title="{{ t('mailing.preview_frame') }}" class="mx-auto block h-[40rem] w-full bg-white transition-[max-width]" :class="view === 'phone' ? 'max-w-[390px]' : 'max-w-full'"></iframe>
+            </div>
+            <p class="border-t border-line px-5 py-3 text-xs text-muted">{{ t('mailing.tag_hint') }}
+                <span x-show="layout === 'html'" x-cloak>{{ t('mailing.code_only') }}</span>
+                <span x-show="purpose === 'promo'" x-cloak>{{ t('mailing.tag_unsubscribe') }}</span>
+            </p>
+        </section>
+
+        {# ── Tipo ── #}
+        <fieldset class="ui-card p-5">
+            <legend class="float-left mb-3 text-base font-bold">{{ t('mailing.step_purpose') }}</legend>
+            <div class="clear-both grid gap-3 sm:grid-cols-2">
+                {% for p in ['service', 'promo'] %}
+                    <label class="flex cursor-pointer items-start gap-3 rounded-lg border p-4" :class="purpose === '{{ p }}' ? 'border-ink bg-neutral-50' : 'border-line'">
+                        <input type="radio" name="purpose" value="{{ p }}" x-model="purpose" required {{ form.purpose == p ? 'checked' }} class="mt-0.5 border-neutral-400 text-ink focus:ring-accent">
+                        <span><span class="font-semibold">{{ t('mailing.purpose_' ~ p) }}</span><span class="block text-muted">{{ t('mailing.purpose_' ~ p ~ '_hint') }}</span></span>
+                    </label>
+                {% endfor %}
+            </div>
+        </fieldset>
+
+        {# ── Destinatari ── #}
+        <section class="ui-card space-y-5 p-5" aria-labelledby="mf-recipients">
+            <h2 id="mf-recipients" class="text-base font-bold">{{ t('mailing.step_recipients') }}</h2>
+            <div>
+                <label class="block">
+                    <span class="font-semibold">{{ t('mailing.emails') }}</span>
+                    <textarea name="emails" rows="3" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="{{ t('mailing.emails_placeholder') }}" class="ui-input mt-1 w-full">{{ form.emails }}</textarea>
+                    <span class="mt-1 block text-xs text-muted">{{ t('mailing.emails_hint') }}</span>
+                </label>
+                <label x-show="purpose === 'promo'" x-cloak class="mt-3 block">
+                    <span class="font-semibold">{{ t('mailing.consent_note') }}</span>
+                    <input type="text" name="consent_note" value="{{ form.consent_note }}" maxlength="500" placeholder="{{ t('mailing.consent_placeholder') }}" class="ui-input mt-1 w-full">
+                    <span class="mt-1 block text-xs text-muted">{{ t('mailing.consent_note_hint') }}</span>
+                </label>
+            </div>
+
+            <fieldset>
+                <legend class="font-semibold">{{ t('mailing.lists') }}</legend>
+                <div class="mt-1 flex flex-wrap gap-x-6 gap-y-2">
+                    {% for l in lists %}
+                        <label class="flex items-center gap-2">
+                            <input type="checkbox" name="list_ids[]" value="{{ l.id }}" {{ l.id in form.list_ids ? 'checked' }} class="rounded border-neutral-400 text-ink focus:ring-accent">
+                            {{ l.name }} <span class="text-muted">({{ l.members }})</span>
+                        </label>
+                    {% else %}
+                        <p class="text-muted">{{ t('mailing.lists_none') }}</p>
+                    {% endfor %}
+                </div>
+            </fieldset>
+
+            <div role="group" aria-labelledby="mf-customers">
+                <p><span id="mf-customers" class="font-semibold">{{ t('mailing.customers') }}</span> <span class="text-muted">{{ t('mailing.customers_selected') }} <span x-text="chosenIds.length">{{ form.user_ids|length }}</span></span></p>
+                <div class="mt-1 flex flex-wrap items-center gap-2">
+                    <input type="search" x-model="q" @keydown.enter.prevent placeholder="{{ t('mailing.customers_search') }}" aria-label="{{ t('mailing.customers_search') }}" class="ui-input min-w-[14rem] grow">
+                    <button type="button" @click="toggleOnly('chosen')" :aria-pressed="(only === 'chosen').toString()" class="ui-chip text-xs" :class="only === 'chosen' && 'ui-chip-on'">{{ t('mailing.customers_only_selected') }}</button>
+                    <button type="button" @click="toggleOnly('subscribed')" :aria-pressed="(only === 'subscribed').toString()" class="ui-chip text-xs" :class="only === 'subscribed' && 'ui-chip-on'">{{ t('mailing.customers_only_subscribed') }}</button>
+                </div>
+                <div class="mt-2 flex gap-4 text-xs">
+                    <button type="button" @click="chooseMatches(true)" class="underline">{{ t('mailing.customers_all') }} (<span x-text="matches.length"></span>)</button>
+                    <button type="button" @click="chooseMatches(false)" class="underline">{{ t('mailing.customers_clear') }}</button>
+                </div>
+                <ul class="scs-thin-scroll mt-2 max-h-72 divide-y divide-neutral-100 overflow-y-auto rounded-lg border border-line">
+                    <template x-for="c in shown" :key="c.id">
+                        <li><label class="flex cursor-pointer items-start gap-3 px-4 py-2.5 hover:bg-neutral-50">
+                            <input type="checkbox" x-model="chosen[c.id]" class="mt-0.5 rounded border-neutral-400 text-ink focus:ring-accent">
+                            <span class="min-w-0 grow"><span class="font-semibold" x-text="c.name"></span><span x-show="c.company" x-text="' · ' + c.company"></span>
+                                <span class="block break-words text-xs text-muted" x-text="c.email"></span></span>
+                            <span x-show="purpose === 'promo' && !c.subscribed" class="ui-badge ui-badge-warn">{{ t('mailing.customers_not_subscribed') }}</span>
+                        </label></li>
+                    </template>
+                    <li x-show="!matches.length" x-cloak class="px-4 py-4 text-muted">{{ t('mailing.customers_none') }}</li>
+                </ul>
+                <p x-show="matches.length > shown.length" x-cloak class="mt-1 text-xs text-muted">{{ t('mailing.customers_more') }}</p>
+            </div>
+        </section>
+
+        <div class="flex flex-wrap items-center gap-3">
+            {{ ui.button(t('mailing.save'), {type: 'submit', variant: 'accent'}) }}
+            <span class="text-muted">{{ t('mailing.save_hint') }}</span>
+        </div>
+    </form>
+{% endblock %}

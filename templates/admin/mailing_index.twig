@@ -1,0 +1,62 @@
+{% extends 'layout.twig' %}
+{% import 'components/_ui.twig' as ui %}
+
+{# Email libere (docs/14): email scritte e liste salvate. #}
+
+{% block title %}{{ t('mailing.title') }} — {{ t('admin.title') }}{% endblock %}
+
+{% block content %}
+    {{ ui.page_header(t('mailing.title'), {subtitle: t('mailing.subtitle'), actions: ui.button('+ ' ~ t('mailing.new'), {href: '/admin/email/nuova', variant: 'primary'})}) }}
+
+    <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <section aria-labelledby="ml-messages">
+            <h2 id="ml-messages" class="mb-2 font-bold">{{ t('mailing.messages') }}</h2>
+            {% if messages %}
+                <div class="ui-card overflow-x-auto">
+                    <table class="ui-table">
+                        <thead><tr>
+                            <th>{{ t('newsletter.col_subject') }}</th>
+                            <th>{{ t('newsletter.col_status') }}</th>
+                            <th class="text-right">{{ t('newsletter.col_sent') }}</th>
+                            <th>{{ t('newsletter.col_date') }}</th>
+                        </tr></thead>
+                        <tbody>
+                            {% for m in messages %}
+                                <tr>
+                                    <td><a href="/admin/email/{{ m.id }}" class="font-semibold underline decoration-neutral-300 hover:decoration-neutral-900">{{ m.subject_it }}</a></td>
+                                    <td class="whitespace-nowrap">{% include 'admin/_newsletter_status.twig' with {status: m.status} only %}</td>
+                                    <td class="whitespace-nowrap text-right">
+                                        {% if m.status == 'draft' %}<span class="text-muted">—</span>{% else %}{{ m.sent_count }} / {{ m.recipients_total }}{% if m.failed_count > 0 %} <span class="text-danger">({{ t('newsletter.failed_short', {count: m.failed_count}) }})</span>{% endif %}{% endif %}
+                                    </td>
+                                    <td class="whitespace-nowrap text-muted">{{ (m.queued_at ?: m.updated_at)|date('d/m/Y H:i') }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                {{ ui.empty(t('mailing.none'), {action: {label: t('mailing.new'), href: '/admin/email/nuova'}}) }}
+            {% endif %}
+        </section>
+
+        <section aria-labelledby="ml-lists">
+            <div class="mb-2 flex items-center gap-2">
+                <h2 id="ml-lists" class="font-bold">{{ t('mailing.lists') }}</h2>
+                <span class="ml-auto">{{ ui.button('+ ' ~ t('mailing.list_new'), {href: '/admin/email/liste/nuova', size: 'sm'}) }}</span>
+            </div>
+            <div class="ui-card divide-y divide-neutral-100 text-sm">
+                {% for l in lists %}
+                    <div class="flex items-center gap-3 px-4 py-3">
+                        <div class="min-w-0 grow">
+                            <a href="/admin/email/liste/{{ l.id }}" class="break-words font-semibold underline decoration-neutral-300 hover:decoration-neutral-900">{{ l.name }}</a>
+                            <p class="text-xs text-muted">{{ t('mailing.list_count', {count: l.members}) }}</p>
+                        </div>
+                        {{ ui.button(t('mailing.list_write'), {href: '/admin/email/nuova?lista=' ~ l.id, size: 'sm'}) }}
+                    </div>
+                {% else %}
+                    <p class="px-4 py-4 text-muted">{{ t('mailing.lists_none') }} {{ t('mailing.lists_hint') }}</p>
+                {% endfor %}
+            </div>
+        </section>
+    </div>
+{% endblock %}

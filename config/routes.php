@@ -8,6 +8,7 @@ use App\Controller\AdminController;
 use App\Controller\AdminCustomProductController;
 use App\Controller\AdminEmailTestController;
 use App\Controller\AdminIntegrationController;
+use App\Controller\AdminMailingController;
 use App\Controller\AdminNewsletterController;
 use App\Controller\AdminProformaController;
 use App\Controller\AdminUserController;
@@ -196,6 +197,28 @@ return static function (App $app): void {
         $group->get('/proforma/{id:[0-9]+}/pdf', [AdminProformaController::class, 'pdf']);
         $group->post('/proforma/{id:[0-9]+}/invia', [AdminProformaController::class, 'send']);
         $group->post('/proforma/{id:[0-9]+}/annulla', [AdminProformaController::class, 'cancel']);
+
+        // email libere a indirizzi, clienti e liste (docs/14): stessa coda della newsletter
+        $group->get('/email', [AdminMailingController::class, 'index']);
+        $group->post('/email', [AdminMailingController::class, 'create']);
+        $group->get('/email/nuova', [AdminMailingController::class, 'createForm']);
+        $group->get('/email/foglio', [AdminMailingController::class, 'editorPage']);
+        $group->post('/email/anteprima', [AdminMailingController::class, 'previewDraft']);
+        $group->get('/email/liste/nuova', [AdminMailingController::class, 'listCreateForm']);
+        $group->post('/email/liste', [AdminMailingController::class, 'listSave']);
+        $group->get('/email/liste/{id:[0-9]+}', [AdminMailingController::class, 'listEditForm']);
+        $group->post('/email/liste/{id:[0-9]+}', [AdminMailingController::class, 'listSave']);
+        $group->post('/email/liste/{id:[0-9]+}/elimina', [AdminMailingController::class, 'listDelete']);
+        $group->get('/email/{id:[0-9]+}', [AdminMailingController::class, 'show']);
+        $group->get('/email/{id:[0-9]+}/modifica', [AdminMailingController::class, 'editForm']);
+        $group->post('/email/{id:[0-9]+}/modifica', [AdminMailingController::class, 'update']);
+        $group->get('/email/{id:[0-9]+}/anteprima', [AdminMailingController::class, 'preview']);
+        $group->post('/email/{id:[0-9]+}/prova', [AdminMailingController::class, 'test']);
+        $group->post('/email/{id:[0-9]+}/invia', [AdminMailingController::class, 'send']);
+        $group->post('/email/{id:[0-9]+}/ferma', [AdminMailingController::class, 'stop']);
+        $group->post('/email/{id:[0-9]+}/riprova', [AdminMailingController::class, 'retry']);
+        $group->post('/email/{id:[0-9]+}/duplica', [AdminMailingController::class, 'duplicate']);
+        $group->post('/email/{id:[0-9]+}/elimina', [AdminMailingController::class, 'delete']);
 
         // newsletter agli iscritti (docs/11): bozza → anteprima/prova → invio a blocchi dal cron
         $group->get('/newsletter', [AdminNewsletterController::class, 'index']);

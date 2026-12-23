@@ -40,6 +40,10 @@ stati verificati: `/cookie` dice che possono usarne di propri.
 
 ## Scelte nei testi
 
+- L'informativa parla di newsletter a chi ha un account. Con le email libere
+  (docs/14) si possono scrivere promozioni anche a contatti esterni: **da
+  valutare col legale** se aggiungerli all'informativa.
+
 - **Nessuna clausola vessatoria** (foro esclusivo, limiti di responsabilità):
   per la Cassazione (ord. 20945/2026) online, anche tra imprese, una casella
   spuntata non basta ad approvarle; servirebbe una firma elettronica (es. OTP).

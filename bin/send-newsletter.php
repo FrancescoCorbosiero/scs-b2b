@@ -4,7 +4,8 @@
 declare(strict_types=1);
 
 /**
- * Spedisce un blocco di email della newsletter in coda (docs/11). Lo lancia
+ * Spedisce un blocco di email in coda: email libere (docs/14) e newsletter
+ * (docs/11). Lo lancia
  * il container cron ogni minuto (docker/cron/sync-loop.sh); a mano serve
  * solo in sviluppo o per sbloccare una coda.
  *
@@ -16,6 +17,7 @@ declare(strict_types=1);
  */
 
 use App\Repository\NewsletterRepository;
+use App\Service\MailingService;
 use App\Service\NewsletterService;
 use App\Support\Config;
 use DI\ContainerBuilder;
@@ -45,7 +47,15 @@ try {
     // righe rimaste "in invio" da un giro interrotto: un solo giro alla
     // volta (il cron è sequenziale), quindi sono orfane
     $interrupted = $repository->failInterrupted();
-    $result = $container->get(NewsletterService::class)->processQueue($limit);
+    // prima le email libere (di solito poche), poi la newsletter: il tetto al
+    // minuto è uno solo perché il server di posta è lo stesso
+    $result = $container->get(MailingService::class)->processQueue($limit);
+    $remaining = $limit - $result['sent'] - $result['failed'];
+    if ($remaining > 0) {
+        foreach ($container->get(NewsletterService::class)->processQueue($remaining) as $key => $count) {
+            $result[$key] += $count;
+        }
+    }
 } catch (\Throwable $e) {
     fwrite(STDERR, sprintf("[%s] newsletter: errore %s\n", date('Y-m-d H:i:s'), $e->getMessage()));
     exit(1);

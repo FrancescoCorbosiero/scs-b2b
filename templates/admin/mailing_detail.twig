@@ -1,0 +1,101 @@
+{% extends 'layout.twig' %}
+{% import 'components/_ui.twig' as ui %}
+
+{# Email libera (docs/14): destinatari, prova e invio; poi l'avanzamento. #}
+
+{% set draft = message.status == 'draft' %}
+{% set sending = message.status == 'sending' %}
+
+{% block title %}{{ message.subject_it }} — {{ t('mailing.title') }} — {{ t('admin.title') }}{% endblock %}
+
+{% block content %}
+    {% set status %}{% include 'admin/_newsletter_status.twig' with {status: message.status} only %}{% endset %}
+    {% set csrf %}<input type="hidden" name="_csrf" value="{{ csrf_token }}">{% endset %}
+    {% set actions %}
+        {% if draft %}{{ ui.button(t('newsletter.action_edit'), {href: '/admin/email/' ~ message.id ~ '/modifica'}) }}{% endif %}
+        <form method="post" action="/admin/email/{{ message.id }}/duplica">{{ csrf }}{{ ui.button(t('newsletter.action_duplicate'), {type: 'submit'}) }}</form>
+        {% if draft %}
+            <form method="post" action="/admin/email/{{ message.id }}/elimina" data-confirm="{{ t('newsletter.delete_confirm')|e('html_attr') }}">{{ csrf }}{{ ui.button(t('newsletter.action_delete'), {type: 'submit', variant: 'danger'}) }}</form>
+        {% endif %}
+    {% endset %}
+    {{ ui.page_header(message.subject_it, {back: {href: '/admin/email', label: t('mailing.back')}, badge: status, actions: actions}) }}
+
+    <div class="grid items-start gap-5 text-sm lg:grid-cols-[22rem_minmax(0,1fr)]">
+        <div class="min-w-0 space-y-5">
+            {% if draft %}
+                {% set total = audience.recipients|length %}
+                <section class="ui-card p-5" aria-labelledby="md-who">
+                    <h2 id="md-who" class="text-base font-bold">{{ t('mailing.step_recipients') }}</h2>
+                    <p class="mt-1 text-muted">{{ t('mailing.purpose_' ~ form.purpose) }}</p>
+                    {% if total %}
+                        <details class="mt-3" {{ total <= 10 ? 'open' }}>
+                            <summary class="cursor-pointer font-semibold">{{ t('mailing.will_receive', {count: total}) }}</summary>
+                            <ul class="scs-thin-scroll mt-2 max-h-60 space-y-1 overflow-y-auto">
+                                {% for r in audience.recipients %}<li class="break-words">{% if r.name %}{{ r.name }} <span class="text-muted">{{ r.email }}</span>{% else %}{{ r.email }}{% endif %}</li>{% endfor %}
+                            </ul>
+                        </details>
+                    {% endif %}
+                    {% if audience.excluded %}
+                        <details class="mt-3" {{ audience.excluded|length <= 10 ? 'open' }}>
+                            <summary class="cursor-pointer font-semibold text-warn">{{ t('mailing.will_not_receive', {count: audience.excluded|length}) }}</summary>
+                            <ul class="scs-thin-scroll mt-2 max-h-60 space-y-1 overflow-y-auto">
+                                {% for r in audience.excluded %}<li class="break-words">{{ r.email }} <span class="text-muted">— {{ r.reason }}</span></li>{% endfor %}
+                            </ul>
+                        </details>
+                    {% endif %}
+                    {% if not total %}<p class="mt-3 font-semibold text-danger">{{ t(audience.excluded ? 'mailing.no_recipients_left' : 'mailing.no_recipients') }}</p>{% endif %}
+                </section>
+
+                <section class="ui-card p-5" aria-labelledby="md-test">
+                    <h2 id="md-test" class="text-base font-bold">{{ t('newsletter.test_title') }}</h2>
+                    <p class="mt-1 text-muted">{{ t('mailing.test_text') }}</p>
+                    <form method="post" action="/admin/email/{{ message.id }}/prova" class="mt-3 flex flex-wrap gap-2">
+                        {{ csrf }}
+                        <input type="text" name="emails" value="{{ test_emails }}" required inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false"
+                               aria-label="{{ t('newsletter.test_email') }}" placeholder="{{ t('newsletter.test_placeholder') }}" class="ui-input min-w-0 grow">
+                        {{ ui.button(t('newsletter.test_send'), {type: 'submit'}) }}
+                    </form>
+                </section>
+
+                {% if total %}
+                    <section class="rounded-xl border-2 border-amber-300 bg-amber-50 p-5" aria-labelledby="md-send">
+                        <h2 id="md-send" class="text-base font-bold">{{ t('mailing.send_title') }}</h2>
+                        <p class="mt-1 text-amber-900">{{ total > per_minute ? t('mailing.send_text_many', {per_minute: per_minute}) : t('mailing.send_text') }}</p>
+                        <form method="post" action="/admin/email/{{ message.id }}/invia" class="mt-3" data-confirm="{{ t('mailing.send_confirm', {count: total})|e('html_attr') }}">
+                            {{ csrf }}{{ ui.button(t('mailing.send_button', {count: total}), {type: 'submit', variant: 'accent'}) }}
+                        </form>
+                    </section>
+                {% endif %}
+            {% else %}
+                <section class="ui-card p-5" {% if sending %}x-data="autoReload" data-seconds="15"{% endif %} aria-labelledby="md-progress">
+                    <h2 id="md-progress" class="text-base font-bold">{{ t(sending ? 'newsletter.progress_sending' : 'newsletter.progress_title') }}</h2>
+                    <progress value="{{ done }}" max="{{ max(message.recipients_total, 1) }}" class="scs-newsletter-progress mt-3 h-3 w-full {{ sending ? 'text-sky-500' : 'text-emerald-500' }}">{{ done }} / {{ message.recipients_total }}</progress>
+                    <dl class="mt-4 grid grid-cols-2 gap-3">
+                        {% for label, value in {stat_total: message.recipients_total, stat_sent: stats.sent, stat_waiting: stats.pending + stats.sending, stat_failed: stats.failed} %}
+                            <div><dt class="text-muted">{{ t('newsletter.' ~ label) }}</dt><dd class="text-xl font-bold">{{ value }}</dd></div>
+                        {% endfor %}
+                    </dl>
+                    {% if sending %}<p class="mt-3 text-xs text-muted">{{ t('newsletter.progress_hint', {per_minute: per_minute}) }}</p>{% endif %}
+                    {% if not sending and message.finished_at %}<p class="mt-3 text-muted">{{ t('newsletter.finished_on', {date: message.finished_at|date('d/m/Y H:i')}) }}</p>{% endif %}
+                    <div class="mt-4 flex flex-wrap gap-2">
+                        {% if stats.failed %}<form method="post" action="/admin/email/{{ message.id }}/riprova">{{ csrf }}{{ ui.button(t('newsletter.action_retry', {count: stats.failed}), {type: 'submit', variant: 'primary'}) }}</form>{% endif %}
+                        {% if sending %}<form method="post" action="/admin/email/{{ message.id }}/ferma" data-confirm="{{ t('newsletter.stop_confirm')|e('html_attr') }}">{{ csrf }}{{ ui.button(t('newsletter.action_stop'), {type: 'submit', variant: 'danger'}) }}</form>{% endif %}
+                    </div>
+                    {% if problems %}
+                        <h3 class="mt-5 font-semibold">{{ t('mailing.problems') }}</h3>
+                        <ul class="mt-1 space-y-1 text-xs">{% for p in problems %}<li class="break-words">{{ p.email }} <span class="text-muted">— {{ p.error }}</span></li>{% endfor %}</ul>
+                    {% endif %}
+                </section>
+            {% endif %}
+        </div>
+
+        <section class="ui-card overflow-hidden" aria-label="{{ t('mailing.preview_frame') }}">
+            <div class="flex flex-wrap gap-x-4 gap-y-1 border-b border-line px-4 py-3">
+                <p class="min-w-0 break-words"><span class="text-muted">{{ t('mailing.subject') }}:</span> <strong>{{ message.subject_it }}</strong></p>
+                {% if form.reply_to %}<p class="min-w-0 break-words"><span class="text-muted">{{ t('mailing.reply_to') }}:</span> {{ form.reply_to }}</p>{% endif %}
+                <a href="/admin/email/{{ message.id }}/anteprima" target="_blank" rel="noopener" class="ml-auto underline">{{ t('emailtest.open_tab') }} ↗</a>
+            </div>
+            <iframe src="/admin/email/{{ message.id }}/anteprima" title="{{ t('mailing.preview_frame') }}" class="block h-[44rem] w-full bg-white"></iframe>
+        </section>
+    </div>
+{% endblock %}

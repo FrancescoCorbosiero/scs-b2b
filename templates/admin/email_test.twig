@@ -17,6 +17,7 @@
 
 {% block content %}
     {{ ui.page_header(t('emailtest.title'), {subtitle: t('emailtest.subtitle')}) }}
+    <p class="-mt-3 mb-5 text-sm"><a href="/admin/email" class="underline">{{ t('emailtest.write_own') }}</a></p>
 
     <div x-data="emailTest" data-types="{{ types|json_encode|e('html_attr') }}" data-texts="{{ texts|json_encode|e('html_attr') }}"
          data-recipients="{{ default_recipients }}"

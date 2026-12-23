@@ -415,6 +415,9 @@ Minimale, server-rendered (sempre in italiano):
   iscritti a blocchi dal cron con avanzamento, ferma/riprova, duplica; invito
   una tantum ai clienti che non hanno ancora scelto; iscrizione dei clienti
   registrati prima della newsletter col consenso dichiarato dal titolare.
+- **/admin/email — Scrivi email** (docs/14): email libere con editor visuale o
+  HTML, a indirizzi singoli, clienti scelti e liste salvate; prova, invio dal
+  cron con avanzamento. Le promozionali solo a chi ha dato il consenso.
 - **/admin/prova-email — Prova email** (docs/12): anteprima e invio di prova di
   tutte le email (ordini, pro-forma, accessi, newsletter, avvisi) con dati
   d'esempio o veri, a quanti indirizzi si vuole; controllo del server SMTP.
