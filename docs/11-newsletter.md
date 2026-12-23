@@ -56,6 +56,9 @@ raccolto il consenso (obbligatorio).
   prima della data in cui è stata applicata la migrazione 0022 (tabella
   `migrations`). Per chi arriva dal form conta la data della richiesta.
 - Mai chi è già iscritto, ha detto di no o ha già ricevuto l'invito.
+- La ricerca (nome, azienda, email) nasconde le righe ma non cambia le spunte: chi è
+  selezionato e nascosto viene iscritto lo stesso, con un avviso che dice quanti sono.
+  "Seleziona/Deseleziona i trovati" agisce solo sulle righe visibili.
 - Si registra quello che è: origine `admin`, data dell'operazione e nota. Non
   risulta una casella spuntata dal cliente né una data passata. In `/admin/clienti`
   si legge "consenso dichiarato il…", in `/account` il cliente legge che è stato

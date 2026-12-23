@@ -36,15 +36,48 @@
         {% set from_signup = existing|filter(c => c.from_signup)|length %}
         <details class="mb-6 rounded-xl border border-neutral-200 bg-white">
             <summary class="cursor-pointer px-5 py-4 font-bold">{{ t('newsletter.enroll_title', {count: existing|length}) }}</summary>
+            {# La ricerca nasconde le righe ma non tocca le spunte: chi è selezionato e
+               nascosto viene iscritto lo stesso, e la pagina lo dice. #}
             <form method="post" action="/admin/newsletter/iscrivi-registrati" class="space-y-4 border-t border-neutral-100 p-5 text-sm"
-                  data-confirm="{{ t('newsletter.enroll_confirm')|e('html_attr') }}">
+                  data-confirm="{{ t('newsletter.enroll_confirm', {n: existing|length})|e('html_attr') }}"
+                  :data-confirm="fill({{ t('newsletter.enroll_confirm', {n: '__N__'})|json_encode|e('html_attr') }}, selected)"
+                  x-data="{
+                      q: '', selected: {{ existing|length }}, found: {{ existing|length }}, hidden: 0,
+                      init() { this.$watch('q', () => this.refresh()); this.refresh() },
+                      plain(s) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') },
+                      rows() { return [...this.$refs.list.children].map(li => ({ li, box: li.querySelector('input') })) },
+                      refresh() {
+                          const words = this.plain(this.q).split(/\s+/).filter(Boolean);
+                          this.selected = this.found = this.hidden = 0;
+                          this.rows().forEach(({ li, box }) => {
+                              const text = this.plain(li.dataset.s), match = words.every(w => text.includes(w));
+                              li.hidden = !match;
+                              if (match) this.found++;
+                              if (box.checked) { this.selected++; if (!match) this.hidden++; }
+                          });
+                      },
+                      setFound(on) { this.rows().forEach(({ li, box }) => { if (!li.hidden) box.checked = on }); this.refresh() },
+                      fill(text, n) { return text.replace('__N__', n) },
+                  }">
                 <p class="max-w-3xl text-neutral-600">{{ t('newsletter.enroll_text', {date: started_at|date('d/m/Y')}) }}</p>
                 {% if from_signup > 0 %}
                     <p class="max-w-3xl rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">{{ t('newsletter.enroll_signup_warning', {count: from_signup}) }}</p>
                 {% endif %}
-                <ul class="max-h-80 divide-y divide-neutral-100 overflow-y-auto rounded-lg border border-neutral-200">
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-2" x-cloak>
+                    {# Invio nella ricerca non deve inviare il modulo #}
+                    <input type="search" x-model="q" @keydown.enter.prevent placeholder="{{ t('newsletter.enroll_search') }}" aria-label="{{ t('newsletter.enroll_search_label') }}"
+                           class="w-full min-w-0 rounded-lg border-neutral-300 text-sm sm:w-80">
+                    <button type="button" @click="setFound(true)" x-show="found > 0" class="py-1 font-medium underline decoration-neutral-300 hover:decoration-neutral-900"
+                            x-text="q.trim() ? fill({{ t('newsletter.enroll_check_found', {n: '__N__'})|json_encode|e('html_attr') }}, found) : {{ t('newsletter.enroll_check_all')|json_encode|e('html_attr') }}"></button>
+                    <button type="button" @click="setFound(false)" x-show="found > 0" class="py-1 font-medium underline decoration-neutral-300 hover:decoration-neutral-900"
+                            x-text="q.trim() ? fill({{ t('newsletter.enroll_uncheck_found', {n: '__N__'})|json_encode|e('html_attr') }}, found) : {{ t('newsletter.enroll_uncheck_all')|json_encode|e('html_attr') }}"></button>
+                    <span class="font-semibold sm:ml-auto" aria-live="polite"
+                          x-text="fill({{ t('newsletter.enroll_selected', {n: '__N__', total: existing|length})|json_encode|e('html_attr') }}, selected)"></span>
+                </div>
+                <p x-show="found === 0" x-cloak class="rounded-lg border border-neutral-200 px-4 py-6 text-center text-neutral-500">{{ t('newsletter.enroll_search_none') }}</p>
+                <ul x-ref="list" x-show="found > 0" @change="refresh()" class="max-h-80 divide-y divide-neutral-100 overflow-y-auto rounded-lg border border-neutral-200">
                     {% for c in existing %}
-                        <li>
+                        <li data-s="{{ [c.name, c.company, c.email]|join(' ') }}">
                             <label class="flex items-start gap-3 px-4 py-2.5 hover:bg-neutral-50">
                                 <input type="checkbox" name="users[]" value="{{ c.id }}" checked class="mt-0.5 rounded border-neutral-300 text-amber-500 focus:ring-amber-500">
                                 <span class="min-w-0">
@@ -55,13 +88,18 @@
                         </li>
                     {% endfor %}
                 </ul>
+                <p x-show="hidden > 0" x-cloak class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
+                    <span x-text="fill({{ t('newsletter.enroll_hidden', {n: '__N__'})|json_encode|e('html_attr') }}, hidden)"></span>
+                    <button type="button" @click="q = ''" class="ml-1 font-semibold underline">{{ t('newsletter.enroll_show_all') }}</button>
+                </p>
                 <div class="max-w-xl">
                     <label for="enroll-note" class="mb-1 block font-medium">{{ t('newsletter.enroll_note') }}</label>
                     <input type="text" id="enroll-note" name="note" required maxlength="500" placeholder="{{ t('newsletter.enroll_note_placeholder') }}"
                            class="w-full rounded-lg border-neutral-300 text-sm">
                     <p class="mt-1 text-xs text-neutral-500">{{ t('newsletter.enroll_note_hint') }}</p>
                 </div>
-                <button type="submit" class="rounded-lg bg-neutral-900 px-4 py-2 font-semibold text-white hover:bg-neutral-700">{{ t('newsletter.enroll_button') }}</button>
+                <button type="submit" :disabled="selected === 0" class="rounded-lg bg-neutral-900 px-4 py-2 font-semibold text-white hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-40"
+                        x-text="fill({{ t('newsletter.enroll_button', {n: '__N__'})|json_encode|e('html_attr') }}, selected)">{{ t('newsletter.enroll_button', {n: existing|length}) }}</button>
                 <input type="hidden" name="_csrf" value="{{ csrf_token }}">
             </form>
         </details>
