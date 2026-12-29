@@ -150,6 +150,33 @@ imponibile = righe + spedizione, Nota IVA (riferita "a questo documento").
   art. 78 Dir. 2006/112/CE): l'imponibile è `merce + spedizione`, quindi in
   reverse charge/export resta a VAT 0% come il resto dell'ordine.
 
+## Sconti (a discrezione dell'admin)
+
+Dicembre 2026, richiesta del titolare. Il listino non cambia: gli sconti si
+applicano a un cliente, a una richiesta d'ordine o a una pro-forma. Un solo
+calcolo per tutti (`App\Service\Discount`), in centesimi, IVA esclusa:
+
+| Dove | Cosa | Quando |
+|---|---|---|
+| `/admin/clienti` | percentuale fissa del cliente (`users.discount_percent`) | da sola sulle sue **nuove** richieste (visibile nel carrello) e proposta nelle pro-forma precompilate con i suoi dati |
+| `/admin/richieste/{id}/modifica` | per riga e/o sul totale merce | solo richieste `pending` |
+| `/admin/proforma` | per riga e/o sul totale merce | finché la pro-forma non è annullata |
+
+- Ogni sconto è in **percentuale** (fino a 100) o in **euro**: per riga vale sul
+  prezzo di ogni paio, sul totale vale una volta. Mai oltre l'importo a cui si
+  applica.
+- **Riga**: `unit_price` e `subtotal` sono già scontati; il prezzo di partenza
+  resta in `list_price`, con `discount_type`/`discount_value`. Cambiare lo
+  sconto riparte sempre da `list_price`.
+- **Totale**: `total_amount` resta il totale delle righe; imponibile IVA =
+  `total_amount − discount_amount + shipping_amount`. La spedizione non si
+  sconta.
+- Lo sconto del cliente si può cambiare o togliere sulla singola richiesta; se
+  cambia in `/admin/clienti` le richieste già inviate restano com'erano.
+- Il margine mostrato in admin è al netto degli sconti; sotto costo si può
+  andare, con un avviso.
+- Nessun effetto su catalogo, export, API catalogo e siti collegati.
+
 ## Precalcolo (nessun costo runtime)
 
 Il prezzo netto è calcolato **una volta, durante il sync del feed** e salvato

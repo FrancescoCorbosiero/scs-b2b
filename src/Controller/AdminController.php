@@ -12,6 +12,7 @@ use App\Repository\SettingsRepository;
 use App\Repository\SyncLogRepository;
 use App\Repository\VatRateRepository;
 use App\Service\AuthService;
+use App\Service\Discount;
 use App\Service\DropshipOrderService;
 use App\Service\FeedSyncService;
 use App\Service\LegalPages;
@@ -27,6 +28,7 @@ use App\Support\ClientIp;
 use App\Support\Http;
 use App\Support\Lang;
 use App\Support\Session;
+use App\Support\TwigExtension;
 use App\Support\View;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -161,8 +163,8 @@ final class AdminController
     }
 
     /**
-     * Riallineamento righe di una richiesta in attesa (stock cambiato durante
-     * l'attesa del bonifico): quantità modificabili, 0 = rimuovi riga.
+     * Modifica di una richiesta in attesa: quantità (0 = rimuovi riga) e
+     * sconti, di riga e sul totale merce.
      *
      * @param array<string, string> $args
      */
@@ -179,6 +181,18 @@ final class AdminController
 
             return Http::redirect($response, '/admin/richieste/' . (int) $order['id']);
         }
+
+        return $this->renderOrderEdit($response, $order);
+    }
+
+    /**
+     * Form di modifica; dopo un errore riprende i valori appena scritti.
+     *
+     * @param array<string, mixed> $order
+     * @param array<string, mixed>|null $posted corpo POST rifiutato
+     */
+    private function renderOrderEdit(Response $response, array $order, ?array $posted = null, ?string $error = null): Response
+    {
         $snapshot = json_decode(is_string($order['cart_snapshot'] ?? null) ? $order['cart_snapshot'] : '[]', true);
         $lines = is_array($snapshot) && is_array($snapshot['lines'] ?? null) ? array_values($snapshot['lines']) : [];
 
@@ -193,9 +207,34 @@ final class AdminController
             }
         }
 
-        return $this->view->render($response, 'admin/order_edit.twig', [
+        // valori del form: salvati, oppure quelli appena scritti e rifiutati
+        $text = static fn (mixed $value): string => is_scalar($value) ? (string) $value : '';
+        $rows = [];
+        foreach ($lines as $i => $line) {
+            $sent = is_array($posted['line_discount'][$i] ?? null) ? $posted['line_discount'][$i] : null;
+            $rows[] = [
+                'list_price' => Discount::listPrice($line),
+                'cost' => is_numeric($line['offer_price'] ?? null) ? (string) $line['offer_price'] : null,
+                'qty' => $text($posted['qty'][$i] ?? $line['qty'] ?? 0),
+                'type' => $text($sent['type'] ?? $line['discount_type'] ?? '') === 'amount' ? 'amount' : 'percent',
+                'value' => $sent !== null
+                    ? $text($sent['value'] ?? '')
+                    : (isset($line['discount_value']) ? TwigExtension::formatRate($line['discount_value']) : ''),
+            ];
+        }
+        $savedType = (string) ($order['discount_type'] ?? 'none');
+
+        return $this->view->render($error !== null ? $response->withStatus(422) : $response, 'admin/order_edit.twig', [
             'order' => $order,
             'lines' => $lines,
+            'rows' => $rows,
+            'discount' => [
+                'type' => $text($posted['discount_type'] ?? $savedType),
+                'value' => $text($posted['discount_value'] ?? ($savedType === 'none' ? '' : TwigExtension::formatRate($order['discount_value']))),
+                'label' => $text($posted['discount_label'] ?? $order['discount_label'] ?? ''),
+            ],
+            'renotify' => $posted === null || ($posted['renotify'] ?? '') === '1',
+            'error' => $error,
             'stock' => $stock,
             'shipping' => $this->shipping->quote((int) ($order['total_items'] ?? 0)),
         ]);
@@ -209,8 +248,22 @@ final class AdminController
         $quantities = is_array($body['qty'] ?? null) ? $body['qty'] : [];
         $renotify = ($body['renotify'] ?? '') === '1';
 
-        $result = $this->orderService->adminUpdate($id, $quantities, $renotify);
+        $field = static fn (string $key): string => is_string($body[$key] ?? null) ? $body[$key] : '';
+
+        $result = $this->orderService->adminUpdate(
+            $id,
+            $quantities,
+            $renotify,
+            is_array($body['line_discount'] ?? null) ? $body['line_discount'] : [],
+            isset($body['discount_type'])
+                ? ['type' => $field('discount_type'), 'value' => $field('discount_value'), 'label' => $field('discount_label')]
+                : null,
+        );
         if (!$result['ok']) {
+            $order = $this->orders->find($id);
+            if ($order !== null && ($order['status'] ?? 'pending') === 'pending') {
+                return $this->renderOrderEdit($response, $order, $body, (string) $result['error']);
+            }
             $this->session->flash('error', (string) $result['error']);
 
             return Http::redirect($response, '/admin/richieste/' . $id . '/modifica');
@@ -268,7 +321,7 @@ final class AdminController
             'order' => $order,
             'lines' => $lines,
             'total_cost' => number_format($totalCost, 2, '.', ''),
-            'margin' => number_format((float) ($order['total_amount'] ?? 0) - $totalCost, 2, '.', ''),
+            'margin' => number_format((float) ($order['total_amount'] ?? 0) - (float) ($order['discount_amount'] ?? 0) - $totalCost, 2, '.', ''),
             'dropship_enabled' => $this->dropship->isEnabled(),
             'dropship_is_simulation' => $this->dropship->isSimulation(),
             'dropship_orders' => $this->dropship->isEnabled()

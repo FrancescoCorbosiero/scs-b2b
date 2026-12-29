@@ -1,0 +1,23 @@
+{# Sconti (docs/04 § Sconti), uguali per richieste d'ordine e pro-forma:
+   admin, email al cliente e PDF.
+
+   Uso:  {% import 'components/_discount.twig' as disc %}
+         {{ disc.line_note(line) }}   → "Listino 100,00 € −10%", vuoto senza sconto di riga
+         {{ disc.label(order) }}      → "Sconto 10% — Sconto fedeltà"
+         {{ disc.payable(order) }}    → totale del documento, in euro #}
+
+{% macro line_note(line) %}
+    {%- if line.list_price ?? null -%}
+        {{ t('discount.line_note', {price: line.list_price|eur, discount: line.discount_type == 'percent' ? line.discount_value|rate ~ '%' : line.discount_value|eur}) }}
+    {%- endif -%}
+{% endmacro %}
+
+{% macro label(doc) %}
+    {{- t('receipt.discount') }}{% if doc.discount_type == 'percent' %} {{ doc.discount_value|rate }}%{% endif %}{% if doc.discount_label ?? null %} — {{ doc.discount_label }}{% endif -%}
+{% endmacro %}
+
+{# total_gross = 0 vuol dire "ordine storico senza IVA" (vale la merce), ma
+   con uno sconto del 100% zero è proprio l'importo giusto #}
+{% macro payable(doc) %}
+    {{- ((doc.total_gross ?? 0) > 0 or (doc.discount_amount ?? 0) > 0 ? doc.total_gross : doc.total_amount)|eur -}}
+{% endmacro %}

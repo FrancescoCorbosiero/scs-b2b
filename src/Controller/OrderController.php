@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Repository\UserRepository;
 use App\Service\CartService;
+use App\Service\Discount;
 use App\Service\OrderService;
 use App\Service\ShippingService;
 use App\Support\ClientIp;
@@ -45,8 +46,13 @@ final class OrderController
             $old = $this->profileDefaults();
         }
 
+        $userId = $this->session->userId();
+        $discount = Discount::forCustomer($userId !== null ? $this->users->findActive($userId) : null, $detail['total_amount']);
+
         return $this->view->render($response, 'order/form.twig', [
             'cart' => $detail,
+            'discount' => $discount,
+            'net_amount' => OrderService::taxableBase($detail['total_amount'], '0.00', $discount['discount_amount']),
             'shipping' => $this->shipping->quote($detail['total_items']),
             'old' => $old,
         ]);

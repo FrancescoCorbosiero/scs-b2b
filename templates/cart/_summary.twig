@@ -1,5 +1,6 @@
 {# Riepilogo carrello: incluso due volte (rail desktop + blocco in fondo su
    mobile). Gli elementi data-summary-* sono aggiornati TUTTI dal JS. #}
+{% import 'components/_discount.twig' as disc %}
 <div class="space-y-3 rounded-2xl border border-neutral-200 bg-white p-5"
      data-shipping-free-from="{{ shipping.free_from }}"
      data-shipping-fee="{{ shipping.fee }}"
@@ -15,6 +16,13 @@
         <span class="text-neutral-500">{{ t('cart.total_net') }}</span>
         <strong data-summary-total>{{ cart.total_amount|eur }}</strong>
     </div>
+    {# sconto fisso del cliente: percentuale, quindi l'importo segue le quantità (JS) #}
+    {% if discount.discount_type != 'none' %}
+        <div class="flex justify-between text-sm text-emerald-700">
+            <span>{{ disc.label(discount) }}</span>
+            <strong>−<span data-summary-discount>{{ discount.discount_amount|eur }}</span></strong>
+        </div>
+    {% endif %}
     {# spedizione: gratuita da shipping.free_from pezzi in su #}
     <div class="flex justify-between text-sm">
         <span class="text-neutral-500">{{ t('cart.shipping') }}</span>

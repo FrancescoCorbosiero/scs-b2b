@@ -239,7 +239,7 @@ final class UserServiceTest extends TestCase
 
         $table = $this->service->exportTable();
 
-        self::assertCount(15, $table['headers']);
+        self::assertCount(16, $table['headers']);
         self::assertCount(3, $table['rows']);
         $byId = [];
         foreach ($table['rows'] as $row) {

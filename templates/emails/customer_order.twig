@@ -2,6 +2,7 @@
    via bonifico. L'ordine si conferma SOLO all'arrivo del pagamento: la
    ricevuta pro-forma arriva con l'email di conferma (customer_confirmed).
    MAI costi fornitore o margini qui (il dato non arriva proprio al template). #}
+{% import 'components/_discount.twig' as disc %}
 <div style="font-family: Arial, Helvetica, sans-serif; color: #171717; max-width: 680px;">
     <h1 style="font-size: 20px;">{{ t(is_update ? 'email.updated_title' : 'email.customer_title', {id: order.id}) }}</h1>
     <p>{{ t('email.customer_greeting', {name: order.customer_name}) }}</p>
@@ -34,7 +35,7 @@
                     <td>{{ line.size_eu }}</td>
                     <td>{{ line.size_us }}</td>
                     <td align="right">{{ line.qty }}</td>
-                    <td align="right">{{ line.unit_price|eur }}</td>
+                    <td align="right">{{ line.unit_price|eur }}{% if line.list_price ?? null %}<br><span style="font-size: 11px; color: #525252;">{{ disc.line_note(line) }}</span>{% endif %}</td>
                     <td align="right"><strong>{{ line.subtotal|eur }}</strong></td>
                 </tr>
             {% endfor %}
@@ -47,9 +48,15 @@
             <td align="right"><strong>{{ order.total_items }}</strong></td>
         </tr>
         <tr>
-            <td style="color: #525252;">{{ t('email.total_net') }}</td>
+            <td style="color: #525252;">{{ t((order.discount_amount ?? 0) > 0 ? 'receipt.total_goods' : 'email.total_net') }}</td>
             <td align="right"><strong>{{ order.total_amount|eur }}</strong></td>
         </tr>
+        {% if (order.discount_amount ?? 0) > 0 %}
+            <tr>
+                <td style="color: #525252;">{{ disc.label(order) }}</td>
+                <td align="right">−{{ order.discount_amount|eur }}</td>
+            </tr>
+        {% endif %}
         <tr>
             <td style="color: #525252;">{{ t('email.shipping') }}</td>
             <td align="right">{{ (order.shipping_amount ?? 0) > 0 ? (order.shipping_amount|eur) : t('cart.shipping_free') }}</td>

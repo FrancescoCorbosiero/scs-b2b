@@ -6,10 +6,12 @@ namespace App\Controller;
 
 use App\Repository\UserRepository;
 use App\Repository\VatRateRepository;
+use App\Service\Discount;
 use App\Service\UserService;
 use App\Support\Http;
 use App\Support\Lang;
 use App\Support\Session;
+use App\Support\TwigExtension;
 use App\Support\View;
 use App\Support\XlsxWriter;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -69,6 +71,32 @@ final class AdminUserController
             $this->session->flash('success', $this->lang->t('users.created_invited'));
         } else {
             $this->session->flash('error', $this->lang->t('users.created_email_failed'));
+        }
+
+        return Http::redirect($response, '/admin/clienti');
+    }
+
+    /**
+     * Sconto fisso del cliente in percentuale; vuoto o 0 = nessuno sconto.
+     *
+     * @param array<string, string> $args
+     */
+    public function saveDiscount(Request $request, Response $response, array $args): Response
+    {
+        $body = (array) ($request->getParsedBody() ?? []);
+        $raw = is_string($body['discount_percent'] ?? null) ? trim($body['discount_percent']) : '';
+        $percent = Discount::isBlank($raw) ? 0.0 : Discount::parse('percent', $raw);
+        $user = $this->users->find((int) ($args['id'] ?? 0));
+        if ($user === null) {
+            $this->session->flash('error', $this->lang->t('admin.order_not_found'));
+        } elseif ($percent === null) {
+            $this->session->flash('error', $this->lang->t('proforma.error_discount_percent'));
+        } else {
+            $this->users->setDiscount((int) $user['id'], $percent);
+            $this->session->flash('success', $this->lang->t($percent > 0 ? 'users.discount_saved' : 'users.discount_removed', [
+                'name' => (string) $user['name'],
+                'percent' => TwigExtension::formatRate($percent),
+            ]));
         }
 
         return Http::redirect($response, '/admin/clienti');

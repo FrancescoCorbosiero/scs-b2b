@@ -1,5 +1,6 @@
 {# Email amministratore (sempre in italiano): tabella ordine completa.
    offer_price e margine SOLO se show_cost. I totali di listino sono netti (VAT esclusa). #}
+{% import 'components/_discount.twig' as disc %}
 <div style="font-family: Arial, Helvetica, sans-serif; color: #171717; max-width: 720px;">
     <h1 style="font-size: 20px;">Nuova richiesta d'ordine #{{ order.id }}</h1>
     <p style="margin: 4px 0;"><strong>Data:</strong> {{ order.created_at }}</p>
@@ -72,7 +73,7 @@
                     <td>{{ line.size_us }}</td>
                     <td>{{ line.barcode }}</td>
                     <td align="right">{{ line.qty }}</td>
-                    <td align="right">{{ line.unit_price|eur }}</td>
+                    <td align="right">{{ line.unit_price|eur }}{% if line.list_price ?? null %}<br><span style="font-size: 11px; color: #525252;">{{ disc.line_note(line) }}</span>{% endif %}</td>
                     <td align="right"><strong>{{ line.subtotal|eur }}</strong></td>
                     {% if show_cost %}
                         <td align="right">{{ line.offer_price is defined and line.offer_price ? line.offer_price|eur : '—' }}</td>
@@ -89,7 +90,8 @@
 
     <p style="font-size: 15px; margin-top: 14px;">
         <strong>Totale pezzi:</strong> {{ order.total_items }}<br>
-        <strong>Imponibile (VAT esclusa):</strong> {{ order.total_amount|eur }}<br>
+        <strong>{{ (order.discount_amount ?? 0) > 0 ? 'Totale merce' : 'Imponibile' }} (VAT esclusa):</strong> {{ order.total_amount|eur }}<br>
+        {% if (order.discount_amount ?? 0) > 0 %}<strong>{{ disc.label(order) }}:</strong> −{{ order.discount_amount|eur }}<br>{% endif %}
         <strong>Spedizione:</strong> {{ (order.shipping_amount ?? 0) > 0 ? (order.shipping_amount|eur) : 'gratuita' }}<br>
         <strong>VAT
             {%- if order.vat_scheme == 'reverse_charge' %} (reverse charge, 0%)

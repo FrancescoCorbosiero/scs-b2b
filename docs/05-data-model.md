@@ -42,6 +42,8 @@ Schema indicativo: rifinire in fase di implementazione mantenendo nomi e semanti
 - `name`, `company` NULL, `phone` NULL, `vat_number` NULL
 - `address_street|city|zip` NULL, `country_code`, `locale` — precompilano il checkout
 - `is_active` TINYINT, `created_at`, `updated_at`, `last_login_at` NULL
+- `discount_percent` DECIMAL(5,2) default 0 — sconto fisso del cliente (docs/04
+  § Sconti, migrazione 0027)
 
 ## `user_tokens` (invito/reset — monouso, a scadenza)
 - `id` PK, `user_id` FK (CASCADE), `token_hash` CHAR(64) UNIQUE (sha256: il
@@ -64,12 +66,16 @@ Schema indicativo: rifinire in fase di implementazione mantenendo nomi e semanti
 - `vat_rate` DECIMAL(5,2), `vat_amount` DECIMAL(10,2), `total_gross` DECIMAL(10,2)
 - `receipt_number` VARCHAR(20) NULL — es. PF-2026-0001 (ricevuta pro-forma)
 - `total_items` INT, `total_amount` DECIMAL(10,2) — **imponibile netto** (VAT esclusa)
+- `discount_type`, `discount_value`, `discount_amount`, `discount_label` — sconto
+  sul totale merce, come in `manual_receipts` (docs/04 § Sconti, migrazione
+  0027): `total_amount` resta il totale righe PRIMA dello sconto
 - `shipping_amount` DECIMAL(10,2) — spedizione netta (VAT esclusa): 0 da
   `FREE_SHIPPING_MIN_ITEMS` paia in su, altrimenti `SHIPPING_FEE`. È spesa
-  accessoria: `vat_amount` si calcola su `total_amount + shipping_amount` e
+  accessoria: `vat_amount` si calcola su `total_amount − discount_amount + shipping_amount` e
   `total_gross` = imponibile + spedizione + VAT (righe pre-migrazione 0007: 0,00)
 - `cart_snapshot` JSON — righe complete: sku, nome, taglia EU/US, barcode, qty,
-  prezzo unitario netto, subtotale (+ offer_price per riga, visibile solo lato admin)
+  prezzo unitario netto, subtotale (+ offer_price per riga, visibile solo lato admin);
+  sulle righe scontate anche `list_price`, `discount_type`, `discount_value`
 - `email_admin_sent`, `email_customer_sent` TINYINT — per capire i fallimenti SMTP
 - `ip_address`, `user_agent` — antiabuso
 
@@ -173,7 +179,8 @@ Schema indicativo: rifinire in fase di implementazione mantenendo nomi e semanti
 - `vat_reason` VARCHAR(500) NULL — dicitura IVA facoltativa delle scelte
   manuali, stampata sul PDF
 - `lines_json` MEDIUMTEXT — righe `{sku, name, size_eu, size_us, barcode, qty,
-  unit_price, subtotal}` con i soli prezzi di vendita (`lines` è una parola
+  unit_price, subtotal}` (+ `list_price`, `discount_type`, `discount_value` sulle
+  righe scontate) con i soli prezzi di vendita (`lines` è una parola
   riservata di MySQL)
 - `notes` TEXT NULL (stampate sul PDF), `show_bank` TINYINT (coordinate per il
   bonifico su PDF ed email)

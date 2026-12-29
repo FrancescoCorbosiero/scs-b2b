@@ -8,7 +8,7 @@
                 <div class="flex items-center gap-2">
                     <span class="font-semibold">#{{ order.id }}</span>
                     {{ ui.order_status(st) }}
-                    <span class="ml-auto scs-cond text-lg whitespace-nowrap">{{ order.total_amount|eur }}</span>
+                    <span class="ml-auto scs-cond text-lg whitespace-nowrap">{{ (order.total_amount - (order.discount_amount ?? 0))|eur }}</span>
                 </div>
                 <p class="mt-1.5 text-sm truncate">{{ order.customer_name }}{% if order.company %} <span class="text-neutral-400">({{ order.company }})</span>{% endif %}</p>
                 <p class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-neutral-500">
@@ -65,7 +65,7 @@
                         {% endif %}
                     </td>
                     <td class="text-right">{{ order.total_items }}</td>
-                    <td class="text-right whitespace-nowrap"><span class="scs-cond text-base">{{ order.total_amount|eur }}</span></td>
+                    <td class="text-right whitespace-nowrap"><span class="scs-cond text-base">{{ (order.total_amount - (order.discount_amount ?? 0))|eur }}</span>{% if (order.discount_amount ?? 0) > 0 %}<span class="block text-[11px] text-amber-700">{{ t('receipt.discount')|lower }} −{{ order.discount_amount|eur }}</span>{% endif %}</td>
                     <td class="text-xs whitespace-nowrap">
                         {# stato email solo se qualcosa non è partito #}
                         {% if not order.email_admin_sent or not order.email_customer_sent %}

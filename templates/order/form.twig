@@ -1,5 +1,7 @@
 {% extends 'layout.twig' %}
 
+{% import 'components/_discount.twig' as disc %}
+
 {% block title %}{{ t('order.title') }} — {{ t('app.title') }}{% endblock %}
 
 {% block content %}
@@ -200,7 +202,7 @@
                  data-label-none="{{ t('vat.label_not_charged')|e('html_attr') }}"
                  data-hint-none="{{ t('vat.hint_not_charged')|e('html_attr') }}"
                  data-countries="{{ countries|json_encode|e('html_attr') }}"
-                 data-net="{{ cart.total_amount }}"
+                 data-net="{{ net_amount }}"
                  data-shipping="{{ shipping.amount }}"
                  data-label-domestic="{{ t('vat.label_rate')|e('html_attr') }}"
                  data-label-eu="{{ t('vat.label_rate')|e('html_attr') }}"
@@ -231,6 +233,12 @@
                         <span class="text-neutral-500">{{ t('cart.total_net') }}</span>
                         <span class="font-semibold">{{ cart.total_amount|eur }}</span>
                     </div>
+                    {% if discount.discount_amount > 0 %}
+                        <div class="flex justify-between text-emerald-700">
+                            <span>{{ disc.label(discount) }}</span>
+                            <span class="font-semibold">−{{ discount.discount_amount|eur }}</span>
+                        </div>
+                    {% endif %}
                     <div class="flex justify-between">
                         <span class="text-neutral-500">{{ t('cart.shipping') }}</span>
                         <span class="font-semibold {{ shipping.free ? 'text-emerald-600' }}">
@@ -244,7 +252,7 @@
                     <div class="flex justify-between font-bold border-t border-neutral-200 pt-2">
                         <span>{{ t('order.total_to_pay' ~ (vat_charged ? '_charged')) }}</span>
                         {# senza JS resta l'imponibile merce + spedizione (il VAT lo calcola il server) #}
-                        <span data-vat-gross>{{ (cart.total_amount + shipping.amount)|eur }}</span>
+                        <span data-vat-gross>{{ (net_amount + shipping.amount)|eur }}</span>
                     </div>
                 </div>
                 {% if not shipping.free %}

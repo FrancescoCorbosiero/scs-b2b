@@ -2,6 +2,7 @@
    della pro-forma, con il PDF in allegato. Coordinate per il bonifico solo se
    la pro-forma le prevede (show_bank). MAI costi o margini: le righe hanno
    solo prezzi di vendita. #}
+{% import 'components/_discount.twig' as disc %}
 <div style="font-family: Arial, Helvetica, sans-serif; color: #171717; max-width: 680px;">
     <h1 style="font-size: 20px;">{{ t('email.proforma_title', {number: doc.receipt_number}) }}</h1>
     <p>{{ t('email.customer_greeting', {name: doc.customer_name}) }}</p>
@@ -18,7 +19,7 @@
         </tr>
         {% if (doc.discount_amount ?? 0) > 0 %}
             <tr>
-                <td style="color: #525252;">{{ t('receipt.discount') }}{% if doc.discount_type == 'percent' %} {{ doc.discount_value|rate }}%{% endif %}{% if doc.discount_label %} — {{ doc.discount_label }}{% endif %}</td>
+                <td style="color: #525252;">{{ disc.label(doc) }}</td>
                 <td align="right">−{{ doc.discount_amount|eur }}</td>
             </tr>
         {% endif %}

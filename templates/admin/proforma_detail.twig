@@ -5,6 +5,8 @@
 
 {% set cancelled = receipt.status == 'cancelled' %}
 
+{% import 'components/_discount.twig' as disc %}
+
 {% block title %}{{ receipt.receipt_number }} — {{ t('proforma.title') }} — {{ t('admin.title') }}{% endblock %}
 
 {% block content %}
@@ -79,7 +81,7 @@
                                 <td class="px-3 py-2">{{ line.name }}</td>
                                 <td class="px-3 py-2 whitespace-nowrap">{{ line.size_eu ?: '—' }}{% if line.size_us %} / {{ line.size_us }}{% endif %}</td>
                                 <td class="px-3 py-2 text-right">{{ line.qty }}</td>
-                                <td class="px-3 py-2 text-right whitespace-nowrap">{{ line.unit_price|eur }}</td>
+                                <td class="px-3 py-2 text-right whitespace-nowrap">{{ line.unit_price|eur }}{% if line.list_price ?? null %}<span class="block text-[11px] text-amber-700">{{ disc.line_note(line) }}</span>{% endif %}</td>
                                 <td class="px-3 py-2 text-right font-semibold whitespace-nowrap">{{ line.subtotal|eur }}</td>
                             </tr>
                         {% endfor %}
@@ -116,7 +118,7 @@
                 <div class="flex justify-between gap-3"><span class="text-neutral-500">{{ t('receipt.total_goods') }}</span><span>{{ receipt.total_amount|eur }}</span></div>
                 {% if receipt.discount_amount > 0 %}
                     <div class="flex justify-between gap-3">
-                        <span class="text-neutral-500">{{ t('receipt.discount') }}{% if receipt.discount_type == 'percent' %} {{ receipt.discount_value|rate }}%{% endif %}{% if receipt.discount_label %} — {{ receipt.discount_label }}{% endif %}</span>
+                        <span class="text-neutral-500">{{ disc.label(receipt) }}</span>
                         <span class="whitespace-nowrap">−{{ receipt.discount_amount|eur }}</span>
                     </div>
                 {% endif %}

@@ -29,6 +29,8 @@ dall'account), senza prezzi e con disiscrizione in ogni email (docs/11).
 Da `/admin/email` scrive **email libere** (editor visuale o HTML) a indirizzi
 singoli, clienti e liste salvate; quelle promozionali rispettano consenso e
 disiscrizioni della newsletter (docs/14).
+Gli **sconti** sono a discrezione dell'admin (docs/04 § Sconti): fissi per
+cliente, per riga e sul totale di richieste d'ordine e pro-forma.
 Il listino netto esce anche verso i **siti collegati** dall'API catalogo
 `/api/v1/catalogo` (un token Bearer per sito, solo prodotti del feed, docs/10):
 oggi la usa il catalogo vetrina di ignaziodalto.alpacode.it, che ci aggiunge il

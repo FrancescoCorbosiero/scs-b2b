@@ -1,5 +1,7 @@
 {% extends 'layout.twig' %}
 
+{% import 'components/_discount.twig' as disc %}
+
 {% block title %}{{ t('account.my_orders') }} — {{ t('app.title') }}{% endblock %}
 
 {% block content %}
@@ -47,8 +49,8 @@
                                 </span>
                             </td>
                             <td class="px-4 py-2.5 text-right">{{ order.total_items }}</td>
-                            <td class="px-4 py-2.5 text-right whitespace-nowrap">{{ order.total_amount|eur }}</td>
-                            <td class="px-4 py-2.5 text-right font-semibold whitespace-nowrap">{{ ((order.total_gross ?? 0) > 0 ? order.total_gross : order.total_amount)|eur }}</td>
+                            <td class="px-4 py-2.5 text-right whitespace-nowrap">{{ (order.total_amount - (order.discount_amount ?? 0))|eur }}{% if (order.discount_amount ?? 0) > 0 %}<span class="block text-xs text-emerald-700">{{ t('receipt.discount') }} −{{ order.discount_amount|eur }}</span>{% endif %}</td>
+                            <td class="px-4 py-2.5 text-right font-semibold whitespace-nowrap">{{ disc.payable(order) }}</td>
                             <td class="px-4 py-2.5 whitespace-nowrap">
                                 {% if has_receipt %}
                                     <a href="/account/ordini/{{ order.id }}/ricevuta.pdf" target="_blank" rel="noopener"

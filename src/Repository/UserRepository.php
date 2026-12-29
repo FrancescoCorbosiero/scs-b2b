@@ -77,6 +77,13 @@ final class UserRepository
         return $stmt->rowCount() > 0;
     }
 
+    /** Sconto fisso del cliente in percentuale (0 = nessuno), docs/04 § Sconti. */
+    public function setDiscount(int $id, float $percent): void
+    {
+        $stmt = $this->pdo->prepare('UPDATE users SET discount_percent = ?, updated_at = ? WHERE id = ?');
+        $stmt->execute([number_format($percent, 2, '.', ''), date('Y-m-d H:i:s'), $id]);
+    }
+
     /** Il cambio paese dal selettore in header persiste sul profilo (utenti loggati). */
     public function setCountryCode(int $id, string $countryCode): void
     {

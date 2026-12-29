@@ -139,7 +139,7 @@ final class UserService
      * Tabella per l'export XLSX della lista clienti (area admin, in italiano):
      * stessi account e stesso stato mostrati a schermo. Mai password_hash né token.
      *
-     * @return array{headers: list<string>, rows: list<list<string|int|null>>}
+     * @return array{headers: list<string>, rows: list<list<string|int|float|null>>}
      */
     public function exportTable(): array
     {
@@ -159,6 +159,7 @@ final class UserService
             $this->lang->t('users.export_created_at'),
             $this->lang->t('users.col_last_login'),
             $this->lang->t('admin.orders'),
+            $this->lang->t('users.col_discount'),
         ];
 
         $rows = [];
@@ -184,6 +185,7 @@ final class UserService
                 (string) $user['created_at'],
                 $user['last_login_at'] !== null ? (string) $user['last_login_at'] : null,
                 (int) $user['orders_count'],
+                (float) ($user['discount_percent'] ?? 0),
             ];
         }
 

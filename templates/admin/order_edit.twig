@@ -1,5 +1,9 @@
 {% extends 'layout.twig' %}
 
+{# Modifica di una richiesta in attesa: quantità e sconti (docs/04 § Sconti).
+   I totali sono un'anteprima Alpine (orderEdit in app.js): quelli veri li
+   calcola il server al salvataggio. #}
+
 {% block title %}{{ t('admin.edit_title') }} #{{ order.id }} — {{ t('admin.title') }}{% endblock %}
 
 {% block content %}
@@ -7,55 +11,120 @@
     <h1 class="scs-cond text-[1.9rem] leading-none mt-2 mb-2">{{ t('admin.edit_title') }} #{{ order.id }}</h1>
     <p class="text-sm text-neutral-500 mb-6 max-w-3xl">{{ t('admin.edit_intro') }}</p>
 
-    <form method="post" action="/admin/richieste/{{ order.id }}/modifica" class="max-w-4xl space-y-4">
+    {% if error %}
+        <p class="mb-5 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-semibold text-red-900" role="alert">{{ error }}</p>
+    {% endif %}
+
+    <form method="post" action="/admin/richieste/{{ order.id }}/modifica" class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start"
+          x-data="orderEdit"
+          data-rows="{{ rows|json_encode }}"
+          data-discount="{{ discount|json_encode }}"
+          data-shipping-fee="{{ shipping.fee }}"
+          data-shipping-free-from="{{ shipping.free_from }}"
+          data-vat-rate="{{ order.vat_rate ?? 0 }}">
         <input type="hidden" name="_csrf" value="{{ csrf_token }}">
 
-        <div class="bg-white rounded-xl border border-neutral-200 overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead>
-                    <tr class="bg-neutral-50 text-neutral-500 text-left">
-                        <th class="px-3 py-2.5 font-medium">SKU</th>
-                        <th class="px-3 py-2.5 font-medium">Prodotto</th>
-                        <th class="px-3 py-2.5 font-medium">EU/US</th>
-                        <th class="px-3 py-2.5 font-medium text-right">Prezzo unit.</th>
-                        <th class="px-3 py-2.5 font-medium text-right">{{ t('admin.edit_col_requested') }}</th>
-                        <th class="px-3 py-2.5 font-medium text-right">{{ t('admin.edit_col_stock') }}</th>
-                        <th class="px-3 py-2.5 font-medium text-right">{{ t('admin.edit_col_qty') }}</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-neutral-100">
-                    {% for line in lines %}
-                        {% set available = stock[line.sku][line.size_eu] ?? 0 %}
-                        <tr class="{{ line.qty > available ? 'bg-amber-50/60' }}">
-                            <td class="px-3 py-2 font-mono text-xs">{{ line.sku }}</td>
-                            <td class="px-3 py-2">{{ line.name }}</td>
-                            <td class="px-3 py-2 whitespace-nowrap">{{ line.size_eu }}{% if line.size_us %} / {{ line.size_us }}{% endif %}</td>
-                            <td class="px-3 py-2 text-right whitespace-nowrap">{{ line.unit_price|eur }}</td>
-                            <td class="px-3 py-2 text-right">{{ line.qty }}</td>
-                            <td class="px-3 py-2 text-right font-semibold {{ line.qty > available ? 'text-amber-700' }}">{{ available }}</td>
-                            <td class="px-3 py-2 text-right">
-                                <input type="number" name="qty[{{ loop.index0 }}]" value="{{ line.qty }}" min="0" step="1"
-                                       class="w-20 rounded-md border-neutral-300 text-right text-sm focus:border-amber-500 focus:ring-amber-500"
-                                       inputmode="numeric">
-                            </td>
-                        </tr>
+        <div class="lg:col-span-2 min-w-0 space-y-4">
+            <ul class="space-y-2">
+                {% for line in lines %}
+                    {% set i = loop.index0 %}
+                    {% set available = stock[line.sku][line.size_eu] ?? 0 %}
+                    <li class="rounded-xl border border-neutral-200 p-3 sm:p-4 text-sm {{ line.qty > available ? 'bg-amber-50/60' : 'bg-white' }}">
+                        <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                            <span class="font-mono text-xs text-neutral-500">{{ line.sku }}</span>
+                            <span class="font-semibold">{{ line.name }}</span>
+                            <span class="whitespace-nowrap text-neutral-500">EU {{ line.size_eu }}{% if line.size_us %} / US {{ line.size_us }}{% endif %}</span>
+                        </div>
+                        <p class="mt-1 text-xs text-neutral-500">
+                            {{ t('admin.edit_unit_price') }}: <strong class="text-neutral-800">{{ rows[i].list_price|eur }}</strong>
+                            · {{ t('admin.edit_col_requested') }}: {{ line.qty }}
+                            · <span class="{{ line.qty > available ? 'font-semibold text-amber-700' }}">{{ t('admin.edit_col_stock') }}: {{ available }}</span>
+                            {% if rows[i].cost is not null %}· {{ t('admin.cost') }}: {{ rows[i].cost|eur }}{% endif %}
+                        </p>
+                        <div class="mt-2.5 flex flex-wrap items-end gap-3">
+                            <div>
+                                <label for="oe-qty-{{ i }}" class="block text-xs font-medium text-neutral-600 mb-1">{{ t('admin.edit_col_qty') }}</label>
+                                <input type="number" id="oe-qty-{{ i }}" name="qty[{{ i }}]" value="{{ rows[i].qty }}" min="0" step="1" inputmode="numeric"
+                                       x-model="rows[{{ i }}].qty"
+                                       class="w-20 rounded-md border-neutral-300 text-right text-sm focus:border-amber-500 focus:ring-amber-500">
+                            </div>
+                            <div>
+                                <label for="oe-disc-{{ i }}" class="block text-xs font-medium text-neutral-600 mb-1">{{ t('discount.line_field') }}</label>
+                                <div class="flex">
+                                    <input type="text" id="oe-disc-{{ i }}" name="line_discount[{{ i }}][value]" value="{{ rows[i].value }}" inputmode="decimal" placeholder="0"
+                                           x-model="rows[{{ i }}].value"
+                                           class="w-20 rounded-l-md border-neutral-300 text-right text-sm focus:border-amber-500 focus:ring-amber-500">
+                                    <select name="line_discount[{{ i }}][type]" x-model="rows[{{ i }}].type" aria-label="{{ t('discount.type_label') }}"
+                                            class="-ml-px rounded-r-md border-neutral-300 text-sm pl-2 pr-7 focus:border-amber-500 focus:ring-amber-500">
+                                        <option value="percent" {{ rows[i].type == 'percent' ? 'selected' }}>%</option>
+                                        <option value="amount" {{ rows[i].type == 'amount' ? 'selected' }}>€</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <p class="ml-auto text-right leading-tight" x-cloak>
+                                <span class="block text-xs text-neutral-500" x-show="unit(rows[{{ i }}]) !== cents(rows[{{ i }}].list_price)">
+                                    <span x-text="eur(unit(rows[{{ i }}]) / 100)"></span> {{ t('discount.per_pair') }}
+                                </span>
+                                <strong class="whitespace-nowrap" x-text="eur(subtotal(rows[{{ i }}]) / 100)"></strong>
+                            </p>
+                        </div>
+                    </li>
+                {% endfor %}
+            </ul>
+            <p class="text-xs text-neutral-500">{{ t('admin.edit_qty_hint') }} {{ t('discount.line_hint') }}</p>
+            <p class="text-xs text-neutral-500">{{ t('admin.edit_shipping_hint', {n: shipping.free_from, fee: shipping.fee|eur}) }}</p>
+        </div>
+
+        <aside class="space-y-4 lg:sticky lg:top-28">
+            <fieldset class="bg-white rounded-xl border border-neutral-200 p-5 text-sm space-y-3">
+                <legend class="sr-only">{{ t('discount.total_field') }}</legend>
+                <h2 class="font-semibold" aria-hidden="true">{{ t('discount.total_field') }}</h2>
+                <div class="flex flex-wrap gap-x-4 gap-y-2">
+                    {% for type in ['none', 'percent', 'amount'] %}
+                        <label class="flex items-center gap-2">
+                            <input type="radio" name="discount_type" value="{{ type }}" x-model="discount.type" {{ discount.type == type ? 'checked' }}
+                                   class="border-neutral-300 text-amber-500 focus:ring-amber-500">
+                            <span>{{ t('proforma.discount_' ~ type) }}</span>
+                        </label>
                     {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        <p class="text-xs text-neutral-500">{{ t('admin.edit_qty_hint') }}</p>
-        <p class="text-xs text-neutral-500">{{ t('admin.edit_shipping_hint', {n: shipping.free_from, fee: shipping.fee|eur}) }}</p>
+                </div>
+                <div class="space-y-3" x-show="discount.type !== 'none'" {{ discount.type == 'none' ? 'x-cloak' }}>
+                    <div>
+                        <label for="oe-discount-value" class="block text-xs font-medium text-neutral-600 mb-1">{{ t('proforma.field_discount_value') }} <span x-text="discount.type === 'percent' ? '(%)' : '(€)'"></span></label>
+                        <input type="text" id="oe-discount-value" name="discount_value" value="{{ discount.value }}" x-model="discount.value" inputmode="decimal"
+                               class="w-full rounded-lg border-neutral-300 text-sm text-right">
+                    </div>
+                    <div>
+                        <label for="oe-discount-label" class="block text-xs font-medium text-neutral-600 mb-1">{{ t('proforma.field_discount_label') }}</label>
+                        <input type="text" id="oe-discount-label" name="discount_label" value="{{ discount.label }}" maxlength="255"
+                               class="w-full rounded-lg border-neutral-300 text-sm">
+                    </div>
+                </div>
+                <p class="text-xs text-neutral-400">{{ t('proforma.discount_hint') }}</p>
+            </fieldset>
 
-        <label class="flex items-center gap-2 text-sm bg-white rounded-xl border border-neutral-200 p-4">
-            <input type="checkbox" name="renotify" value="1" checked class="rounded border-neutral-300 text-amber-500 focus:ring-amber-500">
-            {{ t('admin.edit_renotify') }}
-        </label>
+            <div class="bg-white rounded-xl border border-neutral-200 p-5 text-sm space-y-2" x-cloak>
+                <div class="flex justify-between gap-3"><span class="text-neutral-500">{{ t('admin.items') }}</span><strong x-text="items"></strong></div>
+                <div class="flex justify-between gap-3"><span class="text-neutral-500">{{ t('receipt.total_goods') }}</span><span x-text="eur(goods / 100)"></span></div>
+                <div class="flex justify-between gap-3" x-show="totalDiscount > 0"><span class="text-neutral-500">{{ t('receipt.discount') }}</span><span x-text="'−' + eur(totalDiscount / 100)"></span></div>
+                <div class="flex justify-between gap-3"><span class="text-neutral-500">{{ t('cart.shipping') }}</span><span x-text="shipping > 0 ? eur(shipping / 100) : {{ t('cart.shipping_free')|json_encode|e('html_attr') }}"></span></div>
+                <div class="flex justify-between gap-3" x-show="vatRate > 0"><span class="text-neutral-500">{{ t('vat.label_rate', {rate: (order.vat_rate ?? 0)|rate}) }}</span><span x-text="eur(vat / 100)"></span></div>
+                <div class="flex justify-between gap-3 border-t border-neutral-200 pt-2"><strong>{{ t('discount.new_total') }}</strong><strong class="text-base whitespace-nowrap" x-text="eur((net + vat) / 100)"></strong></div>
+                <div class="flex justify-between gap-3 border-t border-neutral-100 pt-2"><span class="text-neutral-500">{{ t('admin.margin') }}</span><strong :class="margin < 0 ? 'text-red-600' : 'text-emerald-600'" x-text="eur(margin / 100)"></strong></div>
+                <p class="text-xs font-semibold text-red-600" x-show="margin < 0">{{ t('discount.below_cost') }}</p>
+            </div>
 
-        <div class="flex items-center gap-3">
-            <button type="submit" class="rounded-lg bg-neutral-900 text-white px-6 py-2.5 font-semibold hover:bg-neutral-700">
-                {{ t('admin.edit_save') }}
-            </button>
-            <a href="/admin/richieste/{{ order.id }}" class="text-sm underline text-neutral-500 hover:text-neutral-900">{{ t('dropship.cancel') }}</a>
-        </div>
+            <label class="flex items-start gap-2 text-sm bg-white rounded-xl border border-neutral-200 p-4">
+                <input type="checkbox" name="renotify" value="1" {{ renotify ? 'checked' }} class="mt-0.5 rounded border-neutral-300 text-amber-500 focus:ring-amber-500">
+                <span>{{ t('admin.edit_renotify') }}</span>
+            </label>
+
+            <div class="flex items-center gap-3">
+                <button type="submit" class="rounded-lg bg-neutral-900 text-white px-6 py-2.5 font-semibold hover:bg-neutral-700">
+                    {{ t('admin.edit_save') }}
+                </button>
+                <a href="/admin/richieste/{{ order.id }}" class="text-sm underline text-neutral-500 hover:text-neutral-900">{{ t('dropship.cancel') }}</a>
+            </div>
+        </aside>
     </form>
 {% endblock %}

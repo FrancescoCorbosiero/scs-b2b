@@ -558,4 +558,49 @@ final class ManualReceiptServiceTest extends TestCase
         $data = $this->validData(self::input(['discount_type' => 'none', 'discount_value' => '10', 'discount_label' => 'x']));
         self::assertSame(['none', '0.00', '0.00', null], [$data['discount_type'], $data['discount_value'], $data['discount_amount'], $data['discount_label']]);
     }
+
+    public function testLineDiscountsCombineWithTheTotalDiscount(): void
+    {
+        $input = self::input(['discount_type' => 'percent', 'discount_value' => '10', 'shipping' => '']);
+        $input['lines'] = [
+            ['name' => 'Nike Dunk', 'qty' => '2', 'unit_price' => '100,00', 'discount_type' => 'percent', 'discount_value' => '15'],
+            ['name' => 'Jordan 1', 'qty' => '1', 'unit_price' => '80,00', 'discount_type' => 'amount', 'discount_value' => '30'],
+            ['name' => 'Gazelle', 'qty' => '1', 'unit_price' => '50,00', 'discount_type' => 'percent', 'discount_value' => '0'],
+        ];
+        $data = $this->validData($input);
+        self::assertSame(['270.00', '27.00', '243.00'], [$data['total_amount'], $data['discount_amount'], $data['total_gross']]);
+
+        $receipt = $this->repository->find($this->service->create($data));
+        self::assertNotNull($receipt);
+        self::assertArrayNotHasKey('list_price', $receipt['lines'][2]);
+        $text = self::text($this->receiptService->renderHtml($receipt, 'it', ['manual' => true]));
+        self::assertStringContainsString('85,00 €Listino 100,00 € −15%', $text);
+        self::assertStringContainsString('50,00 €Listino 80,00 € −30,00 €', $text);
+
+        // riaperta in modifica: prezzo di partenza e sconto, salvarla di nuovo non cambia i totali
+        $form = $this->service->formFromReceipt($receipt);
+        self::assertSame(['100,00', 'percent', '15'], [$form['lines'][0]['unit_price'], $form['lines'][0]['discount_type'], $form['lines'][0]['discount_value']]);
+        self::assertSame('243.00', $this->validData($form)['total_gross']);
+
+        $input['lines'][1]['discount_value'] = '80,01';
+        self::assertSame(['Riga 2: lo sconto supera il prezzo unitario.'], $this->service->validate($input)['errors']);
+        $input['lines'][1]['discount_value'] = 'x';
+        self::assertCount(1, $this->service->validate($input)['errors']);
+    }
+
+    /** Sconto del 100%: il totale è zero, non il prezzo pieno. */
+    public function testAFullDiscountShowsZeroToPay(): void
+    {
+        $data = $this->validData(self::input(['discount_type' => 'percent', 'discount_value' => '100', 'shipping' => '']));
+        $receipt = $this->repository->find($this->service->create($data));
+        self::assertNotNull($receipt);
+        self::assertStringContainsString('Totale 0,00 €', self::text($this->receiptService->renderHtml($receipt, 'it', ['manual' => true])));
+    }
+
+    public function testCustomerDiscountIsProposedInTheForm(): void
+    {
+        $form = $this->service->formFromUser(['id' => 1, 'name' => 'Anna', 'discount_percent' => '7.50']);
+        self::assertSame(['percent', '7,5'], [$form['discount_type'], $form['discount_value']]);
+        self::assertSame('none', $this->service->formFromUser(['id' => 1, 'name' => 'Anna'])['discount_type']);
+    }
 }
