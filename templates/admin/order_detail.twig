@@ -8,6 +8,7 @@
 
 {% block content %}
     {% set status = order.status ?? 'pending' %}
+    {% set ddt = documents|filter(d => d.status == 'issued')|first %}
     {{ ui.page_header(t('admin.order_detail') ~ ' #' ~ order.id, {back: {href: '/admin/richieste', label: t('admin.back')}, badge: ui.order_status(status)}) }}
 
     {# ── Ciclo di vita: conferma a pagamento ricevuto / annulla, in testa ── #}
@@ -15,10 +16,14 @@
         <div class="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 flex flex-col lg:flex-row lg:items-center gap-3 text-sm">
             <p class="text-amber-800 text-xs lg:flex-1">{{ t('admin.pending_hint') }}</p>
             <div class="flex flex-wrap items-center gap-2">
-                <form method="post" action="/admin/richieste/{{ order.id }}/conferma"
+                <form method="post" action="/admin/richieste/{{ order.id }}/conferma" class="flex flex-wrap items-center gap-2"
                       data-confirm="{{ t('admin.confirm_prompt')|e('html_attr') }}">
                     <input type="hidden" name="_csrf" value="{{ csrf_token }}">
                     {{ ui.button(t('admin.confirm_button'), {type: 'submit', variant: 'ok'}) }}
+                    <label class="flex items-center gap-2 pr-2" title="{{ t('ddt.attach_confirm_hint') }}">
+                        <input type="checkbox" name="with_ddt" value="1" {{ ddt and not ddt.email_sent_at ? 'checked' }} class="rounded border-neutral-300 text-amber-500 focus:ring-amber-500">
+                        {{ t(ddt ? 'ddt.attach' : 'ddt.create_attach') }}
+                    </label>
                 </form>
                 {{ ui.button(t('admin.edit_link'), {href: '/admin/richieste/' ~ order.id ~ '/modifica'}) }}
                 <form method="post" action="/admin/richieste/{{ order.id }}/annulla"
@@ -93,6 +98,7 @@
                     <p class="mt-2 text-xs font-bold text-violet-700">⚠ {{ t('dropship.request_own_label_badge') }}</p>
                 {% endif %}
             </section>
+            {{ include('admin/_ddt_card.twig', {source_url: '/admin/richieste/' ~ order.id, email: order.email, closed: status == 'cancelled'}) }}
             <div class="bg-white rounded-xl border border-neutral-200 p-5 text-sm space-y-2">
                 <p><span class="text-neutral-500">{{ t('admin.date') }}:</span> {{ order.created_at|when }}</p>
                 <p><span class="text-neutral-500">{{ t('admin.customer') }}:</span> <strong>{{ order.customer_name }}</strong>{% if order.company %} ({{ order.company }}){% endif %}</p>

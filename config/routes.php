@@ -201,12 +201,14 @@ return static function (App $app): void {
         $group->get('/proforma/{id:[0-9]+}/pdf', [AdminProformaController::class, 'pdf']);
         $group->post('/proforma/{id:[0-9]+}/invia', [AdminProformaController::class, 'send']);
         $group->post('/proforma/{id:[0-9]+}/annulla', [AdminProformaController::class, 'cancel']);
-        // DDT delle pro-forma (docs/06)
-        $group->post('/proforma/{id:[0-9]+}/ddt', [AdminTransportDocumentController::class, 'create']);
+        // DDT di pro-forma e richieste d'ordine (docs/06)
+        $group->post('/proforma/{id:[0-9]+}/ddt', [AdminTransportDocumentController::class, 'createForReceipt']);
+        $group->post('/richieste/{id:[0-9]+}/ddt', [AdminTransportDocumentController::class, 'createForOrder']);
         $group->get('/ddt', [AdminTransportDocumentController::class, 'index']);
         $group->get('/ddt/{id:[0-9]+}/modifica', [AdminTransportDocumentController::class, 'editForm']);
         $group->post('/ddt/{id:[0-9]+}/modifica', [AdminTransportDocumentController::class, 'update']);
         $group->get('/ddt/{id:[0-9]+}/pdf', [AdminTransportDocumentController::class, 'pdf']);
+        $group->post('/ddt/{id:[0-9]+}/invia', [AdminTransportDocumentController::class, 'send']);
         $group->post('/ddt/{id:[0-9]+}/annulla', [AdminTransportDocumentController::class, 'cancel']);
 
         // email libere a indirizzi, clienti e liste (docs/14): stessa coda della newsletter

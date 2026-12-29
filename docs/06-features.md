@@ -419,27 +419,32 @@ Minimale, server-rendered (sempre in italiano):
     dettaglio ricorda di inviarla di nuovo. **Annullata**: non si modifica né
     si invia, il PDF è marcato "Documento annullato" e il numero resta
     occupato (mai cancellata).
-- **/admin/ddt — DDT, documenti di trasporto** (12/2026, richiesta del
-  titolare): il DDT viaggia **allegato alla pro-forma manuale**, nella stessa
-  email.
-  - Casella "Crea e allega anche il DDT" nella nuova pro-forma (attiva di
-    partenza): i due documenti nascono nella stessa transazione. Senza, si crea
-    dopo dal dettaglio della pro-forma. **Un solo DDT emesso per pro-forma**;
-    annullare la pro-forma annulla anche il DDT.
+- **/admin/ddt — DDT, documenti di trasporto** (12/2026, richieste del
+  titolare): un DDT appartiene a una **pro-forma manuale** o a una **richiesta
+  d'ordine** (in attesa o confermata).
+  - Si crea dal riquadro DDT nella pagina del documento, con la casella "Crea
+    anche il DDT" della nuova pro-forma (attiva di partenza, stessa
+    transazione) o con "Crea e allega il DDT" alla conferma dell'ordine. **Un
+    solo DDT emesso per documento**; annullare il documento annulla anche il DDT.
+  - **L'invio lo decide l'admin**: da solo, con un'email sua (riquadro o
+    registro, "Invia al cliente" / "Invia di nuovo"), oppure con la casella
+    "Allega il DDT" accanto a "Invia" della pro-forma e a "Conferma"
+    dell'ordine. Crearlo non lo spedisce mai. Data e destinatario dell'ultimo
+    invio restano sul DDT, con l'avviso se i dati sono cambiati dopo.
   - **Serie propria** DDT-<anno>-<NNNN> (`ddt_counters`), separata dalla PF. La
     data è modificabile ma resta nell'anno del numero. Un DDT annullato
     conserva il numero e se ne può creare un altro.
-  - **Destinatario e merce si leggono dalla pro-forma**, mai ricopiati:
-    modificandola cambia anche il DDT. Le righe con stesso SKU e descrizione
+  - **Destinatario e merce si leggono dal documento collegato**, mai ricopiati:
+    modificandolo cambia anche il DDT. Le righe con stesso SKU e descrizione
     diventano una sola, con le taglie ("42 ×2, 43 ×1").
   - Suoi sono: data, causale (reso, conto estimatorio, vendita normale),
     trasporto a cura di, vettore, luogo di partenza (vuoto = sede), luogo di
-    consegna (vuoto = indirizzo del cliente), data e ora di partenza, note. I
+    consegna (vuoto = indirizzo del cliente o, per gli ordini, «Spedire a»), data e ora di partenza, note. I
     campi vuoti si stampano come righe da compilare a penna.
   - **PDF** (`receipt/ddt.twig`) sul modulo cartaceo del titolare, 10 righe
-    minime, **senza prezzi**, nella lingua della pro-forma; mittente dai
+    minime, **senza prezzi**, nella lingua del documento; mittente dai
     `CONTACT_*` del `.env`.
-  - Registro con ricerca (numero DDT o pro-forma, cliente, azienda).
+  - Registro con ricerca (numero DDT o pro-forma, `#ordine`, cliente, azienda).
 - **/admin/newsletter — Newsletter** (docs/11): scelta tra modelli
   grafici pronti (Natale, nuovi arrivi, …) e testo libero, editor semplice (oggetto,
   testo con formattazione minima, fino a 6 prodotti in evidenza senza prezzo,

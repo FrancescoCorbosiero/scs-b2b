@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Tests\Unit;
 
 use App\Repository\ManualReceiptRepository;
+use App\Repository\OrderRequestRepository;
 use App\Repository\TransportDocumentRepository;
 use App\Service\EmailTestService;
 use App\Service\ManualReceiptService;
+use App\Service\OrderService;
 use App\Service\TransportDocumentService;
 use App\Support\Config;
 use App\Support\SmtpMailer;
@@ -20,11 +22,15 @@ use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 
 /**
- * DDT delle pro-forma (/admin/ddt): serie propria, un solo documento emesso
- * per pro-forma, merce raggruppata, PDF come il modulo e allegato all'email.
+ * DDT di pro-forma e richieste d'ordine (/admin/ddt): serie propria, un solo
+ * DDT emesso per documento, merce raggruppata, PDF come il modulo, invio da
+ * solo o allegato.
  */
 final class TransportDocumentServiceTest extends TestCase
 {
+    private const PF = TransportDocumentRepository::KIND_RECEIPT;
+    private const ORDER = TransportDocumentRepository::KIND_ORDER;
+
     private PDO $pdo;
     private Container $container;
     private ManualReceiptService $proforma;
@@ -80,7 +86,7 @@ final class TransportDocumentServiceTest extends TestCase
     /** @return array<string, mixed> */
     private function ddtOf(int $receiptId): array
     {
-        $ddt = $this->documents->issuedFor($receiptId);
+        $ddt = $this->documents->issuedFor(self::PF, $receiptId);
         self::assertNotNull($ddt);
 
         return $ddt;
@@ -104,9 +110,9 @@ final class TransportDocumentServiceTest extends TestCase
         self::assertSame(date('Y-m-d'), $ddt['doc_date']);
 
         $without = $this->receipt(withDdt: false);
-        self::assertNull($this->documents->issuedFor($without['id']));
+        self::assertNull($this->documents->issuedFor(self::PF, $without['id']));
         // creato dopo, prosegue la serie dei DDT e non quella delle pro-forma
-        $this->service->createFor($without['id']);
+        $this->service->createFor(self::PF, $without['id']);
         self::assertSame("DDT-{$year}-0002", $this->ddtOf($without['id'])['ddt_number']);
     }
 
@@ -115,16 +121,16 @@ final class TransportDocumentServiceTest extends TestCase
         $receipt = $this->receipt();
         $ddt = $this->ddtOf($receipt['id']);
 
-        self::assertSame($ddt['id'], $this->service->createFor($receipt['id']));
+        self::assertSame($ddt['id'], $this->service->createFor(self::PF, $receipt['id']));
         self::assertFalse($this->pdo->inTransaction());
         self::assertSame(1, (int) $this->pdo->query('SELECT last_number FROM ddt_counters')->fetchColumn());
 
         // annullato: il numero resta occupato e se ne può fare un altro
         self::assertTrue($this->documents->cancel($ddt['id']));
         self::assertFalse($this->documents->update($ddt['id'], TransportDocumentService::defaults()));
-        $this->service->createFor($receipt['id']);
+        $this->service->createFor(self::PF, $receipt['id']);
         self::assertSame('DDT-' . date('Y') . '-0002', $this->ddtOf($receipt['id'])['ddt_number']);
-        self::assertCount(2, $this->documents->forReceipt($receipt['id']));
+        self::assertCount(2, $this->documents->forSource(self::PF, $receipt['id']));
     }
 
     public function testAFailedDdtRollsBackTheProformaToo(): void
@@ -146,7 +152,7 @@ final class TransportDocumentServiceTest extends TestCase
         $ddt = $this->ddtOf($receipt['id']);
 
         self::assertTrue($this->proforma->cancel($receipt['id']));
-        self::assertNull($this->documents->issuedFor($receipt['id']));
+        self::assertNull($this->documents->issuedFor(self::PF, $receipt['id']));
         self::assertSame('cancelled', $this->documents->find($ddt['id'])['status'] ?? null);
     }
 
@@ -207,21 +213,144 @@ final class TransportDocumentServiceTest extends TestCase
         self::assertSame(['return', null, null, 'a b'], [$ok['data']['reason'], $ok['data']['transport_by'], $ok['data']['delivery_place'], $ok['data']['notes']]);
     }
 
-    public function testTheEmailCarriesBothPdfsAndNamesTheDdt(): void
+    /** @return list<array<string, mixed>> email trattenute */
+    private function capture(callable $send): array
+    {
+        return $this->container->get(SmtpMailer::class)->capture($send);
+    }
+
+    /**
+     * @param array<string, mixed> $overrides
+     * @return array<string, mixed> documento "ordine" da source()
+     */
+    private function order(array $overrides = []): array
+    {
+        $id = $this->container->get(OrderRequestRepository::class)->insert($overrides + [
+            'user_id' => null, 'customer_name' => 'Anna Neri', 'company' => 'Neri Shoes', 'email' => 'anna@example.it',
+            'phone' => '333444', 'address_street' => 'Via Po 2', 'address_city' => 'Torino', 'address_zip' => '10100', 'notes' => null,
+            'locale' => 'it', 'country_code' => 'IT', 'vat_number' => 'IT01234567890', 'vat_scheme' => 'domestic',
+            'vat_rate' => '0.00', 'vat_amount' => '0.00', 'total_gross' => '300.00', 'total_items' => 3, 'total_amount' => '300.00',
+            'cart_snapshot' => (string) json_encode(['lines' => [
+                ['sku' => 'NK1', 'name' => 'Dunk', 'size_eu' => '42', 'size_us' => '9', 'barcode' => '1', 'qty' => 2, 'unit_price' => '100.00', 'subtotal' => '200.00', 'offer_price' => '61.37'],
+                ['sku' => 'NK1', 'name' => 'Dunk', 'size_eu' => '43', 'size_us' => '10', 'barcode' => '2', 'qty' => 1, 'unit_price' => '100.00', 'subtotal' => '100.00', 'offer_price' => '61.37'],
+            ]]),
+            'ip_address' => '127.0.0.1', 'user_agent' => null,
+        ]);
+        $source = $this->service->source(self::ORDER, $id);
+        self::assertNotNull($source);
+
+        return $source;
+    }
+
+    public function testTheProformaEmailCarriesTheDdtOnlyWhenAsked(): void
     {
         $receipt = $this->receipt();
         $ddt = $this->ddtOf($receipt['id']);
-        $sent = $this->container->get(SmtpMailer::class)->capture(function () use ($receipt): void {
-            self::assertTrue($this->proforma->send($receipt)['ok']);
+        $alone = $this->capture(fn () => $this->proforma->send($receipt));
+        self::assertCount(1, $alone[0]['attachments']);
+        self::assertStringNotContainsString('documento di trasporto', $alone[0]['html']);
+        self::assertNull($this->ddtOf($receipt['id'])['email_sent_at']);
+
+        $both = $this->capture(fn () => $this->proforma->send($receipt, withDdt: true));
+        self::assertSame(['ricevuta-' . $receipt['receipt_number'] . '.pdf', $ddt['ddt_number'] . '.pdf'], array_column($both[0]['attachments'], 'name'));
+        self::assertStringContainsString($ddt['ddt_number'], $both[0]['html']);
+        self::assertSame('mario@example.it', $this->ddtOf($receipt['id'])['email_sent_to']);
+    }
+
+    public function testTheDdtIsSentOnItsOwn(): void
+    {
+        $receipt = $this->receipt();
+        $ddt = $this->ddtOf($receipt['id']);
+        $source = $this->service->source(self::PF, $receipt['id']);
+        self::assertNotNull($source);
+        $sent = $this->capture(function () use ($ddt, $source): void {
+            self::assertTrue($this->service->send($ddt, $source)['ok']);
         });
 
-        self::assertSame(['ricevuta-' . $receipt['receipt_number'] . '.pdf', $ddt['ddt_number'] . '.pdf'], array_column($sent[0]['attachments'], 'name'));
-        self::assertStringContainsString($ddt['ddt_number'], $sent[0]['html']);
+        self::assertSame('mario@example.it', $sent[0]['to']);
+        self::assertSame([$ddt['ddt_number'] . '.pdf'], array_column($sent[0]['attachments'], 'name'));
+        self::assertStringContainsString($receipt['receipt_number'], $sent[0]['html']);
+        self::assertStringNotContainsString('€', $sent[0]['html']);
+        $after = $this->ddtOf($receipt['id']);
+        self::assertNotNull($after['email_sent_at']);
+        self::assertSame($ddt['updated_at'], $after['updated_at']);
+        self::assertNull($this->receipts->find($receipt['id'])['email_sent_at'] ?? null, 'la pro-forma non risulta inviata');
 
-        // senza DDT: come prima, un solo allegato e nessun accenno
-        $plain = $this->container->get(EmailTestService::class)->compose('proforma', ['record' => (string) $this->receipt(withDdt: false)['id']]);
-        self::assertCount(1, $plain['attachments']);
-        self::assertStringNotContainsString('documento di trasporto', $plain['html']);
+        // errori: SMTP non configurato, senza email, annullato
+        self::assertStringContainsString('SMTP', (string) $this->service->send($ddt, $source)['error']);
+        self::assertFalse($this->service->send($ddt, ['email' => null] + $source)['ok']);
+        self::assertFalse($this->service->send(['status' => 'cancelled'] + $ddt, $source)['ok']);
+        self::assertFalse($this->service->send($ddt, ['status' => 'cancelled'] + $source)['ok']);
+    }
+
+    public function testAnOrderHasItsOwnDdtInTheSameSeriesWithoutSupplierCosts(): void
+    {
+        $this->receipt();
+        $order = $this->order();
+        self::assertStringNotContainsString('61.37', (string) json_encode($order));
+
+        $id = $this->service->createFor(self::ORDER, (int) $order['id']);
+        $ddt = $this->documents->find($id);
+        self::assertNotNull($ddt);
+        self::assertSame('DDT-' . date('Y') . '-0002', $ddt['ddt_number']);
+        self::assertSame([self::ORDER, (int) $order['id']], [$ddt['kind'], $ddt['source_id']]);
+        // stesso id della pro-forma, documenti diversi
+        self::assertNotSame($id, $this->ddtOf(1)['id']);
+
+        $text = self::text($this->service->renderHtml($ddt, $order));
+        self::assertStringContainsString('Neri Shoes — Anna Neri', $text);
+        self::assertStringContainsString("42\u{00A0}×2, 43\u{00A0}×1", html_entity_decode($this->service->renderHtml($ddt, $order)));
+        self::assertStringContainsString('Rif. ordine #' . $order['id'], $text);
+        self::assertStringContainsString('LUOGO DI CONSEGNA: Via Po 2, 10100 Torino', $text);
+
+        self::assertSame(1, $this->documents->paginate(1, 25, 'neri')['total']);
+        self::assertSame(1, $this->documents->paginate(1, 25, '#' . $order['id'])['total']);
+    }
+
+    public function testDeliveryToTheFinalCustomerIsThePlaceOfDelivery(): void
+    {
+        $order = $this->order([
+            'ship_to' => 'customer', 'recipient_name' => 'Luca Blu', 'recipient_street' => 'Rue A 3', 'recipient_city' => 'Paris',
+            'recipient_zip' => '75001', 'recipient_country' => 'FR', 'recipient_phone' => '1',
+        ]);
+        $text = self::text($this->service->renderHtml(['ddt_number' => 'DDT-X', 'status' => 'issued'] + TransportDocumentService::defaults(), $order));
+        self::assertStringContainsString('LUOGO DI CONSEGNA: Luca Blu, Rue A 3, 75001 Paris, Francia', $text);
+        self::assertStringContainsString('Indirizzo: Via Po 2, 10100 Torino', $text, 'il destinatario resta il cliente');
+    }
+
+    public function testConfirmingAnOrderCanCreateAndAttachTheDdt(): void
+    {
+        $orders = $this->container->get(OrderService::class);
+        $plain = (int) $this->order()['id'];
+        $sent = $this->capture(fn () => $orders->confirm($plain));
+        self::assertCount(1, $sent[0]['attachments']);
+        self::assertNull($this->documents->issuedFor(self::ORDER, $plain));
+
+        $with = (int) $this->order()['id'];
+        $sent = $this->capture(fn () => $orders->confirm($with, withDdt: true));
+        $ddt = $this->documents->issuedFor(self::ORDER, $with);
+        self::assertNotNull($ddt);
+        self::assertSame($ddt['ddt_number'] . '.pdf', $sent[0]['attachments'][1]['name']);
+        self::assertStringContainsString($ddt['ddt_number'], $sent[0]['html']);
+        self::assertSame('anna@example.it', $ddt['email_sent_to']);
+    }
+
+    public function testCancellingAnOrderCancelsItsDdt(): void
+    {
+        $id = (int) $this->order()['id'];
+        $this->service->createFor(self::ORDER, $id);
+        self::assertTrue($this->container->get(OrderService::class)->cancel($id)['ok']);
+        self::assertNull($this->documents->issuedFor(self::ORDER, $id));
+    }
+
+    public function testTheEmailTestPageUsesARealDdtInTheChosenLanguage(): void
+    {
+        $id = $this->service->createFor(self::ORDER, (int) $this->order()['id']);
+        $message = $this->container->get(EmailTestService::class)->compose('ddt', ['record' => (string) $id, 'lingua' => 'en']);
+        self::assertStringContainsString('transport document', $message['html']);
+        self::assertStringContainsString('Anna Neri', $message['html']);
+        self::assertCount(1, $message['attachments']);
+        self::assertNull($this->documents->find($id)['email_sent_at'] ?? null);
     }
 
     public function testTheRegisterSearchesByNumbersAndCustomer(): void

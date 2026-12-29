@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit;
 
 use App\Repository\ManualReceiptRepository;
+use App\Repository\OrderRequestRepository;
 use App\Repository\ProductRepository;
 use App\Repository\TransportDocumentRepository;
 use App\Repository\UserRepository;
@@ -66,17 +67,19 @@ final class ManualReceiptServiceTest extends TestCase
 
         $documents = new TransportDocumentRepository($this->pdo);
 
+        $mailer = new OrderMailer($config, $this->twig, $this->lang, $this->receiptService, new SmtpMailer($config));
+
         return new ManualReceiptService(
             $this->repository,
             $this->receiptService,
             $vat,
-            new OrderMailer($config, $this->twig, $this->lang, $this->receiptService, new SmtpMailer($config)),
+            $mailer,
             new ProductRepository($this->pdo),
             new UserRepository($this->pdo),
             $this->lang,
             $this->pdo,
             new NullLogger(),
-            new TransportDocumentService($documents, $this->receiptService, $this->twig, $this->lang, $config, $this->pdo, new NullLogger()),
+            new TransportDocumentService($documents, $this->receiptService, $this->twig, $this->lang, $config, $this->pdo, new NullLogger(), $this->repository, new OrderRequestRepository($this->pdo), $mailer),
             $documents,
         );
     }

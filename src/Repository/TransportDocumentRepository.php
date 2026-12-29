@@ -7,14 +7,19 @@ namespace App\Repository;
 use PDO;
 
 /**
- * DDT (documenti di trasporto) delle pro-forma manuali, docs/06 § /admin/ddt.
- * Qui stanno solo numero, data e dati del trasporto: destinatario e merce si
- * leggono dalla pro-forma collegata.
+ * DDT (documenti di trasporto) di pro-forma manuali e richieste d'ordine,
+ * docs/06 § /admin/ddt. Qui stanno solo numero, data, dati del trasporto e
+ * ultimo invio: destinatario e merce si leggono dal documento collegato.
  */
 final class TransportDocumentRepository
 {
     public const STATUS_ISSUED = 'issued';
     public const STATUS_CANCELLED = 'cancelled';
+
+    /** Documento a cui appartiene il DDT => colonna che lo collega. */
+    public const KIND_RECEIPT = 'proforma';
+    public const KIND_ORDER = 'order';
+    private const KIND_COLUMNS = [self::KIND_RECEIPT => 'manual_receipt_id', self::KIND_ORDER => 'order_request_id'];
 
     /** Colonne scritte da insert/update: i dati arrivano validati da TransportDocumentService. */
     private const FIELDS = [
@@ -49,16 +54,17 @@ final class TransportDocumentRepository
     }
 
     /** @param array<string, mixed> $data */
-    public function insert(string $number, int $receiptId, array $data): int
+    public function insert(string $number, string $kind, int $sourceId, array $data): int
     {
         $now = date('Y-m-d H:i:s');
+        $link = self::KIND_COLUMNS[$kind];
         $columns = implode(', ', self::FIELDS);
         $placeholders = implode(', ', array_fill(0, count(self::FIELDS), '?'));
         $stmt = $this->pdo->prepare(
-            "INSERT INTO transport_documents (ddt_number, status, manual_receipt_id, {$columns}, created_at, updated_at)
+            "INSERT INTO transport_documents (ddt_number, status, {$link}, {$columns}, created_at, updated_at)
              VALUES (?, ?, ?, {$placeholders}, ?, ?)"
         );
-        $stmt->execute([$number, self::STATUS_ISSUED, $receiptId, ...self::values($data), $now, $now]);
+        $stmt->execute([$number, self::STATUS_ISSUED, $sourceId, ...self::values($data), $now, $now]);
 
         return (int) $this->pdo->lastInsertId();
     }
@@ -86,32 +92,39 @@ final class TransportDocumentRepository
     }
 
     /**
-     * Tutti i DDT di una pro-forma, dal più recente (al massimo uno è emesso).
+     * Tutti i DDT di un documento, dal più recente (al massimo uno è emesso).
      *
      * @return list<array<string, mixed>>
      */
-    public function forReceipt(int $receiptId): array
+    public function forSource(string $kind, int $sourceId): array
     {
-        $stmt = $this->pdo->prepare('SELECT * FROM transport_documents WHERE manual_receipt_id = ? ORDER BY id DESC');
-        $stmt->execute([$receiptId]);
+        $stmt = $this->pdo->prepare('SELECT * FROM transport_documents WHERE ' . self::KIND_COLUMNS[$kind] . ' = ? ORDER BY id DESC');
+        $stmt->execute([$sourceId]);
 
         return array_map(self::hydrate(...), array_values($stmt->fetchAll()));
     }
 
     /**
-     * Il DDT valido di una pro-forma, quello da allegare.
+     * Il DDT valido di un documento, quello da inviare.
      *
      * @return array<string, mixed>|null
      */
-    public function issuedFor(int $receiptId): ?array
+    public function issuedFor(string $kind, int $sourceId): ?array
     {
-        foreach ($this->forReceipt($receiptId) as $ddt) {
+        foreach ($this->forSource($kind, $sourceId) as $ddt) {
             if ($ddt['status'] === self::STATUS_ISSUED) {
                 return $ddt;
             }
         }
 
         return null;
+    }
+
+    /** Ultimo invio riuscito; updated_at non cambia: il documento è lo stesso. */
+    public function markSent(int $id, string $to): void
+    {
+        $stmt = $this->pdo->prepare('UPDATE transport_documents SET email_sent_at = ?, email_sent_to = ? WHERE id = ?');
+        $stmt->execute([date('Y-m-d H:i:s'), $to, $id]);
     }
 
     public function cancel(int $id): bool
@@ -127,17 +140,25 @@ final class TransportDocumentRepository
 
     /**
      * Registro per /admin/ddt, più recenti prima; `q` cerca su numero DDT,
-     * numero pro-forma, cliente e azienda.
+     * numero pro-forma o ricevuta, richiesta ("#12"), cliente e azienda.
      *
      * @return array{items: list<array<string, mixed>>, total: int}
      */
     public function paginate(int $page, int $perPage, string $q = ''): array
     {
-        $from = 'FROM transport_documents d JOIN manual_receipts r ON r.id = d.manual_receipt_id';
+        $from = 'FROM transport_documents d
+                 LEFT JOIN manual_receipts r ON r.id = d.manual_receipt_id
+                 LEFT JOIN order_requests o ON o.id = d.order_request_id';
         $params = [];
         if ($q !== '') {
-            $from .= ' WHERE (d.ddt_number LIKE ? OR r.receipt_number LIKE ? OR r.customer_name LIKE ? OR r.company LIKE ?)';
-            $params = array_fill(0, 4, '%' . $q . '%');
+            $from .= ' WHERE (d.ddt_number LIKE ? OR r.receipt_number LIKE ? OR r.customer_name LIKE ? OR r.company LIKE ?
+                       OR o.receipt_number LIKE ? OR o.customer_name LIKE ? OR o.company LIKE ?';
+            $params = array_fill(0, 7, '%' . $q . '%');
+            if (preg_match('/^#(\d{1,9})$/', $q, $m) === 1) {
+                $from .= ' OR o.id = ?';
+                $params[] = (int) $m[1];
+            }
+            $from .= ')';
         }
         $count = $this->pdo->prepare("SELECT COUNT(*) {$from}");
         $count->execute($params);
@@ -145,8 +166,12 @@ final class TransportDocumentRepository
 
         $offset = max(0, ($page - 1) * $perPage);
         $stmt = $this->pdo->prepare(
-            "SELECT d.id, d.ddt_number, d.status, d.doc_date, d.reason, d.manual_receipt_id,
-                    r.receipt_number, r.customer_name, r.company, r.total_items
+            "SELECT d.id, d.ddt_number, d.status, d.doc_date, d.reason, d.manual_receipt_id, d.order_request_id,
+                    d.email_sent_at, r.receipt_number,
+                    COALESCE(r.customer_name, o.customer_name) AS customer_name,
+                    COALESCE(r.company, o.company) AS company,
+                    COALESCE(r.email, o.email) AS email,
+                    COALESCE(r.total_items, o.total_items) AS total_items
              {$from} ORDER BY d.id DESC LIMIT " . (int) $perPage . ' OFFSET ' . (int) $offset
         );
         $stmt->execute($params);
@@ -173,7 +198,8 @@ final class TransportDocumentRepository
     private static function hydrate(array $row): array
     {
         $row['id'] = (int) $row['id'];
-        $row['manual_receipt_id'] = (int) $row['manual_receipt_id'];
+        $row['kind'] = $row['order_request_id'] !== null ? self::KIND_ORDER : self::KIND_RECEIPT;
+        $row['source_id'] = (int) $row[self::KIND_COLUMNS[$row['kind']]];
 
         return $row;
     }

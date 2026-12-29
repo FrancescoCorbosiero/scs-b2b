@@ -5,8 +5,6 @@
 
 {% set cancelled = receipt.status == 'cancelled' %}
 {% set ddt = documents|filter(d => d.status == 'issued')|first %}
-{# modificati dopo l'invio: la pro-forma o uno dei suoi DDT (anche annullato) #}
-{% set last_change = documents|reduce((max, d) => d.updated_at > max ? d.updated_at : max, receipt.updated_at) %}
 
 {% import 'components/_discount.twig' as disc %}
 
@@ -33,12 +31,18 @@
            class="rounded-lg bg-neutral-900 text-white px-4 py-2 font-semibold hover:bg-neutral-700">{{ t('proforma.action_pdf') }} ↗</a>
         {% if not cancelled %}
             {% if receipt.email %}
-                <form method="post" action="/admin/proforma/{{ receipt.id }}/invia"
+                <form method="post" action="/admin/proforma/{{ receipt.id }}/invia" class="flex flex-wrap items-center gap-2"
                       data-confirm="{{ t('proforma.send_confirm', {number: receipt.receipt_number, email: receipt.email})|e('html_attr') }}">
                     <input type="hidden" name="_csrf" value="{{ csrf_token }}">
                     <button type="submit" class="rounded-lg bg-amber-400 text-neutral-900 px-4 py-2 font-semibold hover:bg-amber-300">
                         {{ receipt.email_sent_at ? t('proforma.action_resend') : t('proforma.action_send') }}
                     </button>
+                    {% if ddt %}
+                        <label class="flex items-center gap-2 pr-2">
+                            <input type="checkbox" name="with_ddt" value="1" {{ not ddt.email_sent_at ? 'checked' }} class="rounded border-neutral-300 text-amber-500 focus:ring-amber-500">
+                            {{ t('ddt.attach') }}
+                        </label>
+                    {% endif %}
                 </form>
             {% endif %}
             <a href="/admin/proforma/{{ receipt.id }}/modifica" class="rounded-lg border border-neutral-300 bg-white px-4 py-2 font-semibold hover:border-neutral-900">{{ t('proforma.action_edit') }}</a>
@@ -56,7 +60,7 @@
     {# ── Stato dell'invio ── #}
     {% if receipt.email_sent_at %}
         <p class="mb-2 text-sm text-neutral-600">✉ {{ t('proforma.sent_info', {at: receipt.email_sent_at|date('d/m/Y H:i'), to: receipt.email_sent_to}) }}</p>
-        {% if not cancelled and last_change > receipt.email_sent_at %}
+        {% if not cancelled and receipt.updated_at > receipt.email_sent_at %}
             <p class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">{{ t('proforma.modified_after_send') }}</p>
         {% endif %}
     {% elseif not cancelled and not receipt.email %}
@@ -101,33 +105,7 @@
         </div>
 
         <aside class="space-y-4">
-            <section class="bg-white rounded-xl border border-neutral-200 p-5 text-sm">
-                <h2 class="font-semibold mb-1">{{ t('ddt.card_title') }}</h2>
-                {% if ddt %}
-                    <p><span class="font-mono font-semibold">{{ ddt.ddt_number }}</span> · {{ ddt.doc_date|date('d/m/Y') }} · {{ t('ddt_doc.reason_' ~ ddt.reason) }}</p>
-                    <p class="mt-1 text-xs text-neutral-500">{{ t('ddt.card_attached') }}</p>
-                    <div class="mt-3 flex flex-wrap items-center gap-2">
-                        <a href="/admin/ddt/{{ ddt.id }}/pdf" target="_blank" rel="noopener" class="rounded-lg bg-neutral-900 text-white px-3 py-1.5 font-semibold hover:bg-neutral-700">{{ t('ddt.action_pdf') }} ↗</a>
-                        <a href="/admin/ddt/{{ ddt.id }}/modifica" class="rounded-lg border border-neutral-300 px-3 py-1.5 font-semibold hover:border-neutral-900">{{ t('ddt.action_edit') }}</a>
-                        <form method="post" action="/admin/ddt/{{ ddt.id }}/annulla" class="ml-auto"
-                              data-confirm="{{ t('ddt.cancel_confirm', {number: ddt.ddt_number})|e('html_attr') }}">
-                            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-                            <button type="submit" class="rounded-lg px-2 py-1.5 font-semibold text-red-700 underline hover:bg-red-50">{{ t('ddt.action_cancel') }}</button>
-                        </form>
-                    </div>
-                {% elseif not cancelled %}
-                    <p class="text-neutral-500">{{ t('ddt.card_none') }}</p>
-                    <form method="post" action="/admin/proforma/{{ receipt.id }}/ddt" class="mt-3">
-                        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-                        <button type="submit" class="rounded-lg border border-neutral-300 px-3 py-1.5 font-semibold hover:border-neutral-900">{{ t('ddt.action_create') }}</button>
-                    </form>
-                {% elseif documents is empty %}
-                    <p class="text-neutral-500">{{ t('ddt.card_none') }}</p>
-                {% endif %}
-                {% for old in documents|filter(d => d.status == 'cancelled') %}
-                    <p class="mt-2 text-xs text-neutral-400"><a href="/admin/ddt/{{ old.id }}/pdf" target="_blank" rel="noopener" class="font-mono underline">{{ old.ddt_number }}</a> · {{ t('ddt.status_cancelled')|lower }}</p>
-                {% endfor %}
-            </section>
+            {{ include('admin/_ddt_card.twig', {source_url: '/admin/proforma/' ~ receipt.id, email: receipt.email, closed: cancelled, source_updated_at: receipt.updated_at}) }}
 
             <section class="bg-white rounded-xl border border-neutral-200 p-5 text-sm space-y-1">
                 <h2 class="font-semibold mb-1">{{ t('proforma.section_customer') }}</h2>

@@ -54,6 +54,7 @@ final class EmailTestService
         'order_confirmed' => ['group' => 'orders', 'to' => 'customer', 'source' => 'order', 'fields' => ['name', 'country', 'pairs']],
         'order_admin' => ['group' => 'orders', 'to' => 'admin', 'source' => 'order', 'fields' => ['name', 'country', 'pairs']],
         'proforma' => ['group' => 'orders', 'to' => 'customer', 'source' => 'proforma', 'fields' => ['name', 'country', 'pairs']],
+        'ddt' => ['group' => 'orders', 'to' => 'customer', 'source' => 'ddt', 'fields' => ['name', 'country', 'pairs']],
         'account_invite' => ['group' => 'accounts', 'to' => 'customer', 'source' => 'user', 'fields' => ['name']],
         'account_reset' => ['group' => 'accounts', 'to' => 'customer', 'source' => 'user', 'fields' => ['name']],
         'signup_ack' => ['group' => 'accounts', 'to' => 'customer', 'source' => 'signup', 'fields' => ['name', 'country']],
@@ -82,6 +83,7 @@ final class EmailTestService
         private readonly OrderRequestRepository $orders,
         private readonly ManualReceiptRepository $receipts,
         private readonly TransportDocumentRepository $transportDocuments,
+        private readonly TransportDocumentService $transport,
         private readonly UserRepository $users,
         private readonly AccountRequestRepository $signups,
         private readonly NewsletterRepository $campaigns,
@@ -123,7 +125,7 @@ final class EmailTestService
     public function allRecords(): array
     {
         $all = [];
-        foreach (['order', 'proforma', 'user', 'signup', 'newsletter'] as $source) {
+        foreach (['order', 'proforma', 'ddt', 'user', 'signup', 'newsletter'] as $source) {
             $all[$source] = $this->records($source);
         }
 
@@ -136,6 +138,7 @@ final class EmailTestService
         $rows = match ($source) {
             'order' => $this->orders->paginate(1, self::RECORDS_LIMIT)['items'],
             'proforma' => $this->receipts->paginate(1, self::RECORDS_LIMIT)['items'],
+            'ddt' => $this->transportDocuments->paginate(1, self::RECORDS_LIMIT)['items'],
             'user' => array_slice($this->users->all(), 0, self::RECORDS_LIMIT),
             'signup' => $this->signups->all(null, self::RECORDS_LIMIT),
             'newsletter' => array_slice(array_values(array_filter(
@@ -153,6 +156,7 @@ final class EmailTestService
                 'label' => match ($source) {
                     'order' => '#' . $row['id'] . ' · ' . $who,
                     'proforma' => $row['receipt_number'] . ' · ' . $who,
+                    'ddt' => $row['ddt_number'] . ' · ' . $who,
                     'newsletter' => (string) $row['subject_it'],
                     default => $who . ' · ' . $row['email'],
                 },
@@ -216,8 +220,11 @@ final class EmailTestService
                 'order_confirmed' => $this->orderMailer->sendCustomerConfirmedEmail($this->order($record, $sample, true)),
                 'order_admin' => $this->orderMailer->sendAdminEmail($this->order($record, $sample, false), $record === null ? $this->sampleDropship() : null),
                 'proforma' => $record !== null
-                    ? $this->manualReceipts->deliver($record, $this->transportDocuments->issuedFor($record['id']))
+                    ? $this->manualReceipts->deliver($record, $this->transportDocuments->issuedFor(TransportDocumentRepository::KIND_RECEIPT, $record['id']))
                     : $this->manualReceipts->deliver($this->sampleProforma($sample), self::sampleDdt()),
+                'ddt' => $record !== null
+                    ? $this->transport->deliver($record, array_filter(['locale' => $record['locale'] ?? null]) + ($this->transport->source($record['kind'], $record['source_id']) ?? []))
+                    : $this->transport->deliver(self::sampleDdt(), TransportDocumentService::orderSource($this->sampleOrder($sample, true))),
                 'account_invite' => $this->accountMailer->sendInvite($record ?? $sample, self::FAKE_TOKEN, UserService::INVITE_TTL_HOURS),
                 'account_reset' => $this->accountMailer->sendReset($record ?? $sample, self::FAKE_TOKEN, UserService::RESET_TTL_HOURS),
                 'signup_ack' => $this->accountMailer->sendAccountRequestAck($record ?? $this->sampleSignup($sample)),
@@ -290,6 +297,7 @@ final class EmailTestService
         $record = match ($source) {
             'order' => $this->orders->find($id),
             'proforma' => $this->receipts->find($id),
+            'ddt' => $this->transportDocuments->find($id),
             'user' => $this->users->find($id),
             'signup' => $this->signups->find($id),
             'newsletter' => $this->campaigns->findCampaign($id),

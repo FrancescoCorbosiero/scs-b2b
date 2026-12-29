@@ -6,6 +6,7 @@ namespace App\Service;
 
 use App\Repository\OrderRequestRepository;
 use App\Repository\ProductRepository;
+use App\Repository\TransportDocumentRepository;
 use App\Repository\UserRepository;
 use App\Support\Config;
 use App\Support\Lang;
@@ -43,6 +44,8 @@ final class OrderService
         private readonly Config $config,
         private readonly Lang $lang,
         private readonly LoggerInterface $logger,
+        private readonly TransportDocumentService $transport,
+        private readonly TransportDocumentRepository $transportDocuments,
     ) {
     }
 
@@ -282,10 +285,11 @@ final class OrderService
     /**
      * Conferma admin (pagamento ricevuto): assegna il numero ricevuta e invia
      * al cliente l'email di conferma con la ricevuta pro-forma PDF allegata.
+     * Con $withDdt allega anche il DDT dell'ordine, creandolo se manca.
      *
      * @return array{ok: bool, error: string|null, email_sent: bool}
      */
-    public function confirm(int $orderId): array
+    public function confirm(int $orderId, bool $withDdt = false): array
     {
         $order = $this->orders->find($orderId);
         if ($order === null) {
@@ -310,7 +314,17 @@ final class OrderService
 
         $emailSent = true;
         try {
-            $this->mailer->sendCustomerConfirmedEmail($order);
+            $ddt = $withDdt
+                ? $this->transportDocuments->find($this->transport->createFor(TransportDocumentRepository::KIND_ORDER, $orderId))
+                : null;
+            $this->mailer->sendCustomerConfirmedEmail(
+                $order,
+                $ddt !== null ? $this->transport->pdf($ddt, TransportDocumentService::orderSource($order)) : null,
+                $ddt !== null ? (string) $ddt['ddt_number'] : null,
+            );
+            if ($ddt !== null) {
+                $this->transportDocuments->markSent($ddt['id'], (string) $order['email']);
+            }
         } catch (\Throwable $e) {
             $emailSent = false;
             $this->logger->error('Invio email conferma fallito', ['order_id' => $orderId, 'error' => $e->getMessage()]);
@@ -438,6 +452,7 @@ final class OrderService
         if (($order['status'] ?? 'pending') !== 'pending' || !$this->orders->markCancelled($orderId)) {
             return ['ok' => false, 'error' => $this->lang->t('admin.order_not_pending')];
         }
+        $this->transport->cancelFor(TransportDocumentRepository::KIND_ORDER, $orderId);
 
         return ['ok' => true, 'error' => null];
     }

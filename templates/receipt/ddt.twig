@@ -148,7 +148,7 @@
                 <td class="panel half"><div class="gold center">{{ t('ddt_doc.sign_driver') }}</div><div class="sign"></div></td>
             </tr>
         </table>
-        <div class="foot">{{ t('ddt_doc.footer', {n: total_items, number: receipt_number}) }}</div>
+        <div class="foot">{{ t('ddt_doc.footer', {n: total_items, ref: t('ddt_doc.ref_' ~ kind, {number: reference})}) }}</div>
     </div>
 </body>
 </html>

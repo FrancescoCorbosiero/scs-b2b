@@ -8,6 +8,7 @@
     {% if order.receipt_number %}
         <p style="font-size: 13px; color: #525252;">{{ t('email.confirmed_receipt_note', {number: order.receipt_number}) }}</p>
     {% endif %}
+    {% if ddt_number ?? null %}<p>{{ t('email.proforma_ddt', {number: ddt_number}) }}</p>{% endif %}
 
     <table cellpadding="6" cellspacing="0" border="1" style="border-collapse: collapse; border-color: #d4d4d4; font-size: 13px; margin-top: 12px; width: 100%;">
         <thead>

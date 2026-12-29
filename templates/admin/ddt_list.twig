@@ -1,6 +1,6 @@
 {% extends 'layout.twig' %}
 
-{# Registro dei DDT (docs/06 § /admin/ddt). Si creano dalle pro-forma. #}
+{# Registro dei DDT (docs/06 § /admin/ddt). Si creano da pro-forma e richieste. #}
 
 {% block title %}{{ t('ddt.title') }} — {{ t('admin.title') }}{% endblock %}
 
@@ -21,11 +21,11 @@
                     <th class="px-4 py-2.5 font-medium">{{ t('proforma.col_number') }}</th>
                     <th class="px-4 py-2.5 font-medium">{{ t('proforma.col_date') }}</th>
                     <th class="px-4 py-2.5 font-medium">{{ t('proforma.col_customer') }}</th>
-                    <th class="px-4 py-2.5 font-medium">{{ t('proforma.title') }}</th>
+                    <th class="px-4 py-2.5 font-medium">{{ t('ddt.col_source') }}</th>
                     <th class="px-4 py-2.5 font-medium">{{ t('ddt.field_reason') }}</th>
                     <th class="px-4 py-2.5 font-medium text-right">{{ t('proforma.col_items') }}</th>
                     <th class="px-4 py-2.5 font-medium">{{ t('proforma.col_status') }}</th>
-                    <th class="px-4 py-2.5"></th>
+                    <th class="px-4 py-2.5 font-medium">{{ t('proforma.col_sent') }}</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-neutral-100">
@@ -34,17 +34,27 @@
                     <tr class="hover:bg-neutral-50 whitespace-nowrap {{ cancelled ? 'opacity-60' }}">
                         <td class="px-4 py-2.5 font-mono font-semibold">
                             {% if cancelled %}{{ d.ddt_number }}{% else %}<a href="/admin/ddt/{{ d.id }}/modifica" class="underline decoration-neutral-300 hover:decoration-neutral-900">{{ d.ddt_number }}</a>{% endif %}
+                            <a href="/admin/ddt/{{ d.id }}/pdf" target="_blank" rel="noopener" class="ml-2 font-sans text-xs font-normal text-neutral-500 underline hover:text-neutral-900">PDF ↗</a>
                         </td>
                         <td class="px-4 py-2.5">{{ d.doc_date|date('d/m/Y') }}</td>
                         <td class="px-4 py-2.5"><span class="font-semibold">{{ d.customer_name }}</span>{% if d.company %}<span class="text-neutral-500"> — {{ d.company }}</span>{% endif %}</td>
-                        <td class="px-4 py-2.5"><a href="/admin/proforma/{{ d.manual_receipt_id }}" class="font-mono underline decoration-neutral-300 hover:decoration-neutral-900">{{ d.receipt_number }}</a></td>
+                        <td class="px-4 py-2.5">{% if d.order_request_id %}<a href="/admin/richieste/{{ d.order_request_id }}" class="underline decoration-neutral-300 hover:decoration-neutral-900">{{ t('ddt.order_ref', {id: d.order_request_id}) }}</a>{% else %}<a href="/admin/proforma/{{ d.manual_receipt_id }}" class="font-mono underline decoration-neutral-300 hover:decoration-neutral-900">{{ d.receipt_number }}</a>{% endif %}</td>
                         <td class="px-4 py-2.5">{{ t('ddt_doc.reason_' ~ d.reason) }}</td>
                         <td class="px-4 py-2.5 text-right">{{ d.total_items }}</td>
                         <td class="px-4 py-2.5">
                             <span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase border
                                 {{ cancelled ? 'bg-red-50 border-red-200 text-red-700' : 'bg-emerald-50 border-emerald-200 text-emerald-700' }}">{{ t('ddt.status_' ~ d.status) }}</span>
                         </td>
-                        <td class="px-4 py-2.5 text-right"><a href="/admin/ddt/{{ d.id }}/pdf" target="_blank" rel="noopener" class="underline">PDF ↗</a></td>
+                        <td class="px-4 py-2.5 text-xs {{ d.email_sent_at ? 'text-neutral-600' : 'text-neutral-400' }}">
+                            {% if d.email_sent_at %}{{ d.email_sent_at|date('d/m/Y H:i') }}
+                            {% elseif cancelled or not d.email %}{{ t('ddt.never_sent') }}
+                            {% else %}
+                                <form method="post" action="/admin/ddt/{{ d.id }}/invia" data-confirm="{{ t('ddt.send_confirm', {number: d.ddt_number, email: d.email})|e('html_attr') }}">
+                                    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                                    <button type="submit" class="rounded-lg border border-neutral-300 bg-white px-2.5 py-1 font-semibold text-neutral-900 hover:border-neutral-900">{{ t('ddt.action_send') }}</button>
+                                </form>
+                            {% endif %}
+                        </td>
                     </tr>
                 {% else %}
                     <tr><td colspan="8" class="px-4 py-8 text-center text-neutral-400">{{ t(q ? 'ddt.none_search' : 'ddt.none') }}</td></tr>

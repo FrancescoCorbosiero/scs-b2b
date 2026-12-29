@@ -32,8 +32,8 @@ use Psr\Log\LoggerInterface;
  *   sconto + spedizione.
  * - PDF dallo stesso template della ricevuta degli ordini; email al cliente
  *   nella sua lingua con il PDF allegato.
- * - Su richiesta nasce con il suo DDT (TransportDocumentService), allegato alla
- *   stessa email; annullare la pro-forma annulla anche il DDT.
+ * - Su richiesta nasce con il suo DDT (TransportDocumentService), che si può
+ *   allegare alla stessa email o inviare a parte; annullare la pro-forma annulla anche il DDT.
  */
 final class ManualReceiptService
 {
@@ -419,7 +419,7 @@ final class ManualReceiptService
             $number = $this->receiptService->assignNumber();
             $id = $this->receipts->insert($number, $data);
             if ($withDdt) {
-                $this->transport->createFor($id);
+                $this->transport->createFor(TransportDocumentRepository::KIND_RECEIPT, $id);
             }
             $this->pdo->commit();
         } catch (\Throwable $e) {
@@ -445,9 +445,8 @@ final class ManualReceiptService
         $this->pdo->beginTransaction();
         try {
             $cancelled = $this->receipts->cancel($id);
-            $ddt = $cancelled ? $this->transportDocuments->issuedFor($id) : null;
-            if ($ddt !== null) {
-                $this->transportDocuments->cancel($ddt['id']);
+            if ($cancelled) {
+                $this->transport->cancelFor(TransportDocumentRepository::KIND_RECEIPT, $id);
             }
             $this->pdo->commit();
         } catch (\Throwable $e) {
@@ -477,13 +476,13 @@ final class ManualReceiptService
     }
 
     /**
-     * Invia la pro-forma al cliente (email nella sua lingua, con il PDF e
-     * l'eventuale DDT allegati).
+     * Invia la pro-forma al cliente (email nella sua lingua, con il PDF).
+     * Il DDT emesso si allega solo se l'admin lo chiede ($withDdt).
      *
      * @param array<string, mixed> $receipt
      * @return array{ok: bool, error: string|null}
      */
-    public function send(array $receipt): array
+    public function send(array $receipt, bool $withDdt = false): array
     {
         if (($receipt['status'] ?? '') !== ManualReceiptRepository::STATUS_ISSUED) {
             return ['ok' => false, 'error' => $this->lang->t('proforma.error_send_cancelled')];
@@ -492,8 +491,9 @@ final class ManualReceiptService
         if ($to === '' || filter_var($to, FILTER_VALIDATE_EMAIL) === false) {
             return ['ok' => false, 'error' => $this->lang->t('proforma.error_send_no_email')];
         }
+        $ddt = $withDdt ? $this->transportDocuments->issuedFor(TransportDocumentRepository::KIND_RECEIPT, (int) $receipt['id']) : null;
         try {
-            $this->deliver($receipt, $this->transportDocuments->issuedFor((int) $receipt['id']));
+            $this->deliver($receipt, $ddt);
         } catch (\Throwable $e) {
             $this->logger->error('Invio pro-forma manuale fallito', [
                 'id' => $receipt['id'] ?? null,
@@ -504,6 +504,9 @@ final class ManualReceiptService
             return ['ok' => false, 'error' => $this->lang->t('proforma.error_send_failed', ['error' => $e->getMessage()])];
         }
         $this->receipts->markSent((int) $receipt['id'], $to);
+        if ($ddt !== null) {
+            $this->transportDocuments->markSent($ddt['id'], $to);
+        }
 
         return ['ok' => true, 'error' => null];
     }
