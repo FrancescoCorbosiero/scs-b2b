@@ -45,15 +45,27 @@ final class PricingService
     /**
      * Prezzo netto come stringa decimale a 2 cifre, pronta per DECIMAL(10,2).
      * Un margine negativo non può portare il prezzo sotto zero (clamp a 0).
+     *
+     * Con $minPrice (taglie alternative, MarginResolver::minPrice) chi sta
+     * sotto sale a quella cifra esatta, prezzi fissi compresi; chi è già sopra
+     * non cambia.
      */
-    public function netPrice(string|float $offerPrice, string $marginType, float $marginValue): string
+    public function netPrice(string|float $offerPrice, string $marginType, float $marginValue, ?string $minPrice = null): string
+    {
+        $cents = $this->netCents($offerPrice, $marginType, $marginValue);
+        if ($minPrice !== null) {
+            $cents = max($cents, (int) round((float) $minPrice * 100));
+        }
+
+        return sprintf('%d.%02d', intdiv($cents, 100), $cents % 100);
+    }
+
+    private function netCents(string|float $offerPrice, string $marginType, float $marginValue): int
     {
         // prezzo fisso: è l'admin a decidere la cifra esatta, quindi niente
         // offer_price e niente arrotondamento (99,90 deve restare 99,90)
         if ($marginType === 'fixed_price') {
-            $cents = max(0, (int) round($marginValue * 100));
-
-            return sprintf('%d.%02d', intdiv($cents, 100), $cents % 100);
+            return max(0, (int) round($marginValue * 100));
         }
 
         $offerCents = (int) round((float) $offerPrice * 100);
@@ -69,13 +81,11 @@ final class PricingService
         }
         $numerator = max(0, $numerator);
 
-        $cents = match ($this->rounding) {
+        return match ($this->rounding) {
             'whole' => self::divRoundHalfUp($numerator, $denominator * 100) * 100,
             'half' => self::divRoundHalfUp($numerator, $denominator * 50) * 50,
             default => self::divRoundHalfUp($numerator, $denominator),
         };
-
-        return sprintf('%d.%02d', intdiv($cents, 100), $cents % 100);
     }
 
     private static function divRoundHalfUp(int $numerator, int $denominator): int

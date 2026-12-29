@@ -106,4 +106,17 @@ final class PricingServiceTest extends TestCase
         self::assertSame('0.00', $service->netPrice('2', 'fixed', -5.0));
         self::assertSame('1.00', $service->netPrice('2', 'percent', -50.0));
     }
+
+    /** Minimo delle taglie alternative: chi è sotto sale, chi è sopra resta. */
+    public function testMinPriceRaisesOnlyLowerPrices(): void
+    {
+        $service = new PricingService('whole');
+
+        self::assertSame('82.00', $service->netPrice('47', 'percent', 5.0, '82.00'));
+        self::assertSame('82.50', $service->netPrice('47', 'percent', 5.0, '82.50'), 'cifra esatta, non arrotondata');
+        self::assertSame('82.00', $service->netPrice('47', 'fixed_price', 60.0, '82.00'));
+        self::assertSame('82.00', $service->netPrice('79', 'fixed', 3.0, '82.00'));
+        self::assertSame('103.00', $service->netPrice('100', 'fixed', 3.0, '82.00'));
+        self::assertSame('49.00', $service->netPrice('47', 'percent', 5.0, null));
+    }
 }

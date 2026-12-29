@@ -28,6 +28,8 @@ final class FeedSyncServiceTest extends TestCase
     protected function setUp(): void
     {
         $this->pdo = TestDb::create();
+        // i test sui margini usano anche un GS: il minimo ha i suoi test in fondo
+        (new SettingsRepository($this->pdo))->savePriceFloor(0, []);
         $this->workDir = sys_get_temp_dir() . '/sync-test-' . bin2hex(random_bytes(4));
         mkdir($this->workDir, 0777, true);
     }
@@ -387,6 +389,38 @@ final class FeedSyncServiceTest extends TestCase
 
         // gli altri prodotti restano al margine di default
         self::assertNotSame('129.90', $this->firstPriceOf('NK1001'));
+    }
+
+    // ── Prezzo minimo delle taglie alternative ───────────────────────
+
+    /** Senza nulla di salvato vale il minimo di fabbrica: 82 € su GS e PS. */
+    public function testSyncAppliesFactoryPriceFloorToKidsSizesOnly(): void
+    {
+        $this->pdo->exec("DELETE FROM settings WHERE setting_key LIKE 'floor_%'");
+
+        $this->serviceFor($this->realFixture())->run();
+
+        self::assertSame('82.00', $this->firstPriceOf('JS3801'));
+        $min = $this->pdo->query("SELECT min_price FROM products WHERE sku = 'JS3801'")?->fetchColumn();
+        self::assertSame('82.00', number_format((float) $min, 2, '.', ''));
+        // adulto sotto gli 82: 38 + 30% = 49, invariato
+        self::assertSame('49.00', $this->firstPriceOf('PM5001'));
+    }
+
+    public function testRepriceFollowsTheSavedPriceFloor(): void
+    {
+        $settings = new SettingsRepository($this->pdo);
+        $this->serviceFor($this->realFixture())->run();
+        self::assertSame('61.00', $this->firstPriceOf('JS3801'));
+
+        $settings->savePriceFloor(82, ['gs', 'ps']);
+        $this->serviceFor($this->realFixture())->run(repriceOnly: true);
+        self::assertSame('82.00', $this->firstPriceOf('JS3801'));
+
+        // solo PS: il GS torna al prezzo della sua regola
+        $settings->savePriceFloor(82, ['ps']);
+        $this->serviceFor($this->realFixture())->run(repriceOnly: true);
+        self::assertSame('61.00', $this->firstPriceOf('JS3801'));
     }
 
     private function categoryOf(string $sku): string

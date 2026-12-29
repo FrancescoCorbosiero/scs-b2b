@@ -327,6 +327,12 @@ final class AdminController
             'default_margin_value' => $this->settings->get('default_margin_value', '30'),
             // valori "di fabbrica": alimentano i bottoni Ripristina lato client
             'factory_margin' => SettingsRepository::FACTORY_DEFAULT_MARGIN,
+            'price_floor' => $this->settings->priceFloor(),
+            'factory_floor' => SettingsRepository::FACTORY_PRICE_FLOOR,
+            'floor_counts' => [
+                SizeCategory::GS => $this->marginRules->matchingProductsCount('size_category', SizeCategory::GS),
+                SizeCategory::PS => $this->marginRules->matchingProductsCount('size_category', SizeCategory::PS),
+            ],
             'standard_vat_rates' => VatRateRepository::STANDARD_RATES,
             'vat_rates' => $this->vatRates->all(),
             'brands' => $this->products->activeBrands(),
@@ -412,6 +418,26 @@ final class AdminController
         $this->settings->set('default_margin_type', $type);
         $this->settings->set('default_margin_value', number_format((float) $value, 2, '.', ''));
         $this->session->flash('success', $this->lang->t('margins.default_saved'));
+
+        return $this->repriceAndRedirect($response);
+    }
+
+    /** Prezzo minimo di listino delle taglie alternative (0 = nessun minimo). */
+    public function priceFloorSave(Request $request, Response $response): Response
+    {
+        $body = (array) ($request->getParsedBody() ?? []);
+        $price = $body['floor_price'] ?? null;
+        $posted = is_array($body['floor_categories'] ?? null) ? $body['floor_categories'] : [];
+        if (!is_numeric($price) || (float) $price < 0 || (float) $price > 10000) {
+            $this->session->flash('error', $this->lang->t('margins.error_invalid'));
+
+            return Http::redirect($response, '/admin/margini');
+        }
+
+        // mai sugli adulti: è un minimo per le sole taglie alternative
+        $categories = array_values(array_intersect([SizeCategory::GS, SizeCategory::PS], $posted));
+        $this->settings->savePriceFloor((float) $price, $categories);
+        $this->session->flash('success', $this->lang->t('margins.floor_saved'));
 
         return $this->repriceAndRedirect($response);
     }

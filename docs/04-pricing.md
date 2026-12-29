@@ -65,6 +65,28 @@ taglie del prodotto.
   è anche la regola valutata per prima, quindi un prezzo fisso batte sempre
   le regole di brand/nome/categoria.
 
+### Prezzo minimo delle taglie alternative
+
+Richiesta del titolare (29/12/2026): le scarpe in taglie "alternative" non
+scendono sotto **82 € netti**. Dopo margine e arrotondamento:
+
+```
+prezzo_netto = max( prezzo_netto, minimo )     solo per categoria gs / ps
+```
+
+- Vale sulle categorie `gs` e `ps` (che comprende TD, TS e toddler), scelte con
+  le caselle in `/admin/margini`; mai sugli adulti. `0` lo disattiva.
+- Vale **su qualunque regola**, prezzo fisso compreso. Chi è già sopra non cambia.
+- Sta in `settings` (`floor_price`, `floor_categories`); senza righe valgono i
+  valori di `SettingsRepository::FACTORY_PRICE_FLOOR`, quindi il minimo entra
+  in vigore al primo sync dopo il deploy, senza migrazione.
+- Si applica al precalcolo: catalogo, carrello, export e API catalogo leggono
+  il prezzo già alzato. I siti collegati ci sommano il loro margine
+  (ignaziodalto: 82 + 3 = 85 €).
+- È un minimo sul **listino**, non sul totale di un ordine o di una pro-forma.
+- Riconosce i modelli da `SizeCategory` (docs/03): un modello da ragazzo senza
+  sigle, con size_mapper misto e taglie dalla 35,5 in su, resta "normale".
+
 ## IVA alla richiesta d'ordine
 
 > **Dicembre 2026**: il titolare ha chiesto di mostrare e addebitare l'IVA in

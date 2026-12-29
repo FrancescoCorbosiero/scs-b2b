@@ -6,7 +6,7 @@ namespace App\Service;
 
 /**
  * Categoria di taglia di un prodotto: "normali" (adulti), GS (grade school,
- * ragazzi) e PS (pre-school, bambini — ci rientrano anche le TD/toddler).
+ * ragazzi) e PS (pre-school, bambini — ci rientrano anche le TD/TS/toddler).
  *
  * Il feed GoldenSneakers non ha un campo dedicato (docs/03): la categoria si
  * deduce, in quest'ordine, da
@@ -31,6 +31,12 @@ final class SizeCategory
 
     /** Sigle bambino: PS/TD di Nike, più le diciture estese. */
     private const PS_TOKENS = ['ps', 'td', 'tdv', 'psv', 'bt', 'bp'];
+    /**
+     * "TS" vale solo tra parentesi nel nome ("… (TS)") o come sigla del
+     * size_mapper: sciolta nel nome è anche Travis Scott ("Jordan 1 Low TS").
+     */
+    private const PS_BRACKETED = '/\(\s*ts\s*\)/iu';
+    private const PS_MAPPER_TOKENS = ['ts'];
     private const PS_PHRASES = ['pre school', 'preschool', 'little kid', 'toddler', 'infant', 'crib'];
 
     /** Sigle ragazzo: GS di Nike (BG/GG nelle vecchie referenze), "junior". */
@@ -50,6 +56,9 @@ final class SizeCategory
     {
         // le sigle stanno un po' ovunque nel nome ("Dunk Low 'Panda' (GS)",
         // "Dunk Low GS"): si cercano sul nome intero
+        if (preg_match(self::PS_BRACKETED, $name) === 1) {
+            return self::PS;
+        }
         $fromName = self::fromMarkers($name);
         if ($fromName !== null) {
             return $fromName;
@@ -87,7 +96,8 @@ final class SizeCategory
         $tokens = explode(' ', $haystack);
 
         $found = [];
-        foreach ([self::PS => [self::PS_TOKENS, self::PS_PHRASES],
+        $psTokens = $strict ? [...self::PS_TOKENS, ...self::PS_MAPPER_TOKENS] : self::PS_TOKENS;
+        foreach ([self::PS => [$psTokens, self::PS_PHRASES],
                   self::GS => [self::GS_TOKENS, self::GS_PHRASES],
                   self::ADULT => [self::ADULT_TOKENS, []]] as $category => [$catTokens, $phrases]) {
             foreach ($catTokens as $token) {

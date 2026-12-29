@@ -423,8 +423,8 @@ Minimale, server-rendered (sempre in italiano):
   d'esempio o veri, a quanti indirizzi si vuole; controllo del server SMTP.
 - **/admin/margini — gestione margini** (docs/04): regole per brand o
   nome-contiene (percentuale o importo fisso, priorità, attiva/disattiva,
-  conteggio prodotti corrispondenti), margine di default, aliquote VAT per
-  paese. Ogni modifica alle regole ricalcola subito i prezzi (reprice).
+  conteggio prodotti corrispondenti), margine di default, prezzo minimo
+  delle taglie alternative (GS, PS/TD/TS), aliquote VAT per paese. Ogni modifica alle regole ricalcola subito i prezzi (reprice).
 - **/admin/ordini-fornitore — Ordini GoldenSneakers** (docs/09): elenco in
   tempo reale degli ordini dell'account dall'API ordini (stato, totale,
   pagamento al fornitore, pro-forma/fattura disponibili), collegato alle
