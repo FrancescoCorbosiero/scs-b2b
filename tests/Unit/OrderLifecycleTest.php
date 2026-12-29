@@ -7,8 +7,10 @@ namespace App\Tests\Unit;
 use App\Adapter\GoldenSneakersDropshipClient;
 use App\Adapter\GoldenSneakersOrdersClient;
 use App\Repository\DropshipOrderRepository;
+use App\Repository\ManualReceiptRepository;
 use App\Repository\OrderRequestRepository;
 use App\Repository\ProductRepository;
+use App\Repository\TransportDocumentRepository;
 use App\Service\CartService;
 use App\Service\DropshipOrderService;
 use App\Service\LegalPages;
@@ -16,6 +18,7 @@ use App\Service\OrderMailer;
 use App\Service\OrderService;
 use App\Service\ReceiptService;
 use App\Service\ShippingService;
+use App\Service\TransportDocumentService;
 use App\Service\VatService;
 use App\Repository\UserRepository;
 use App\Repository\VatRateRepository;
@@ -82,11 +85,13 @@ final class OrderLifecycleTest extends TestCase
             new NullLogger(),
         );
         $this->cart = new CartService($session, $products, $config);
+        $mailer = new OrderMailer($config, $twig, $lang, $receipts, new SmtpMailer($config));
+        $documents = new TransportDocumentRepository($this->pdo);
         $this->service = new OrderService(
             $this->cart,
             $products,
             $this->orders,
-            new OrderMailer($config, $twig, $lang, $receipts, new SmtpMailer($config)),
+            $mailer,
             new VatService(new VatRateRepository($this->pdo)),
             new ShippingService($config),
             $receipts,
@@ -96,6 +101,8 @@ final class OrderLifecycleTest extends TestCase
             $config,
             $lang,
             new NullLogger(),
+            new TransportDocumentService($documents, $receipts, $twig, $lang, $config, $this->pdo, new NullLogger(), new ManualReceiptRepository($this->pdo), $this->orders, $mailer),
+            $documents,
         );
     }
 

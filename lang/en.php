@@ -406,6 +406,10 @@ return [
     'email.proforma_title' => 'Pro-forma no. :number',
     'email.proforma_intro' => 'please find attached pro-forma receipt no. :number dated :date (not a tax document).',
     'email.proforma_ddt' => 'The transport document no. :number is attached as well.',
+    'email.ddt_subject' => 'Transport document :number — :company',
+    'email.ddt_title' => 'Transport document no. :number',
+    'email.ddt_intro_proforma' => 'please find attached transport document no. :number dated :date, for pro-forma :ref.',
+    'email.ddt_intro_order' => 'please find attached transport document no. :number dated :date, for your order :ref.',
     'email.proforma_payment_intro' => 'To pay, please make a bank transfer using the details below, quoting the pro-forma number as payment reference.',
 
     // Contacts
@@ -817,5 +821,7 @@ return [
     'ddt_doc.departure_at' => 'DEPARTURE DATE AND TIME',
     'ddt_doc.sign_sender' => 'Sender\'s signature',
     'ddt_doc.sign_driver' => 'Driver\'s signature',
-    'ddt_doc.footer' => 'Total items: :n · Ref. pro-forma :number',
+    'ddt_doc.footer' => 'Total items: :n · :ref',
+    'ddt_doc.ref_proforma' => 'Ref. pro-forma :number',
+    'ddt_doc.ref_order' => 'Ref. order :number',
 ];

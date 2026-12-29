@@ -334,7 +334,7 @@
                 texts: {},
                 current: '',
                 selected: [],
-                record: { order: '', proforma: '', user: '', signup: '', newsletter: '' },
+                record: { order: '', proforma: '', ddt: '', user: '', signup: '', newsletter: '' },
                 locale: '',
                 name: '',
                 country: 'IT',

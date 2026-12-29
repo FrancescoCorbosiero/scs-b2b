@@ -10,6 +10,7 @@ use App\Repository\OrderRequestRepository;
 use App\Repository\ProductRepository;
 use App\Repository\SettingsRepository;
 use App\Repository\SyncLogRepository;
+use App\Repository\TransportDocumentRepository;
 use App\Repository\VatRateRepository;
 use App\Service\AuthService;
 use App\Service\Discount;
@@ -57,6 +58,7 @@ final class AdminController
         private readonly SyncHealth $syncHealth,
         private readonly MarginPreview $marginPreview,
         private readonly LegalPages $legal,
+        private readonly TransportDocumentRepository $transportDocuments,
     ) {
     }
 
@@ -151,7 +153,8 @@ final class AdminController
     public function orderConfirm(Request $request, Response $response, array $args): Response
     {
         $id = (int) ($args['id'] ?? 0);
-        $result = $this->orderService->confirm($id);
+        $body = (array) ($request->getParsedBody() ?? []);
+        $result = $this->orderService->confirm($id, ($body['with_ddt'] ?? '') === '1');
         if (!$result['ok']) {
             $this->session->flash('error', (string) $result['error']);
         } elseif ($result['email_sent']) {
@@ -321,6 +324,7 @@ final class AdminController
         return $this->view->render($response, 'admin/order_detail.twig', [
             'order' => $order,
             'ship' => ShippingAddress::forOrder($order),
+            'documents' => $this->transportDocuments->forSource(TransportDocumentRepository::KIND_ORDER, (int) $order['id']),
             'lines' => $lines,
             'total_cost' => number_format($totalCost, 2, '.', ''),
             'margin' => number_format((float) ($order['total_amount'] ?? 0) - (float) ($order['discount_amount'] ?? 0) - $totalCost, 2, '.', ''),

@@ -191,15 +191,17 @@ Schema indicativo: rifinire in fase di implementazione mantenendo nomi e semanti
 ## `ddt_counters` (numerazione DDT)
 - `year` SMALLINT PK, `last_number` INT — progressivo per anno (DDT-<anno>-<NNNN>)
 
-## `transport_documents` (DDT delle pro-forma, /admin/ddt — docs/06)
+## `transport_documents` (DDT, /admin/ddt — docs/06)
 - `id` PK, `ddt_number` VARCHAR(20) UNIQUE, `status` `issued` | `cancelled`
   (+ `cancelled_at`), mai cancellati
-- `manual_receipt_id` FK — destinatario, merce e lingua si leggono da lì; al
-  massimo un DDT `issued` per pro-forma (garantito da `TransportDocumentService`)
+- `manual_receipt_id` FK NULL **oppure** `order_request_id` FK NULL (migrazione
+  0029): destinatario, merce e lingua si leggono da lì; al massimo un DDT
+  `issued` per documento (garantito da `TransportDocumentService`)
 - `doc_date` DATE, `reason` ('return'|'consignment'|'sale'), `transport_by`
   NULL ('sender'|'recipient'|'carrier'), `carrier`, `notes` NULL
 - `departure_place` NULL (= sede), `delivery_place` NULL (= indirizzo del
   cliente), `departure_date` DATE NULL, `departure_time` 'HH:MM' NULL
+- `email_sent_at`, `email_sent_to` NULL — ultimo invio, da solo o allegato
 - `created_at`, `updated_at`
 
 Il carrello NON è a DB: vive nella sessione server-side (vedi 06/07).

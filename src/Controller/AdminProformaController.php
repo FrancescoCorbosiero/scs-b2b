@@ -101,7 +101,7 @@ final class AdminProformaController
 
         return $this->view->render($response, 'admin/proforma_detail.twig', [
             'receipt' => $receipt,
-            'documents' => $this->transportDocuments->forReceipt($receipt['id']),
+            'documents' => $this->transportDocuments->forSource(TransportDocumentRepository::KIND_RECEIPT, $receipt['id']),
             'linked_user' => $receipt['user_id'] !== null ? $this->users->find($receipt['user_id']) : null,
             'bank_configured' => $this->config->bankDetails()['iban'] !== '',
         ]);
@@ -171,7 +171,8 @@ final class AdminProformaController
         if ($receipt === null) {
             return $this->notFound($response);
         }
-        $result = $this->proforma->send($receipt);
+        $body = (array) ($request->getParsedBody() ?? []);
+        $result = $this->proforma->send($receipt, ($body['with_ddt'] ?? '') === '1');
         if ($result['ok']) {
             $this->session->flash('success', $this->lang->t('proforma.sent', [
                 'number' => (string) $receipt['receipt_number'],

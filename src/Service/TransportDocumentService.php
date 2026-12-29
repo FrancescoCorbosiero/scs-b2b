@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service;
 
 use App\Repository\ManualReceiptRepository;
+use App\Repository\OrderRequestRepository;
 use App\Repository\TransportDocumentRepository;
 use App\Support\Config;
 use App\Support\Lang;
@@ -13,13 +14,15 @@ use Psr\Log\LoggerInterface;
 use Twig\Environment;
 
 /**
- * DDT, documenti di trasporto delle pro-forma manuali (/admin/ddt, docs/06).
+ * DDT, documenti di trasporto (/admin/ddt, docs/06).
  *
- * - Un DDT appartiene sempre a una pro-forma e ne eredita destinatario, merce
- *   e lingua: niente dati ricopiati che possano divergere. Suoi sono solo
+ * - Un DDT appartiene a una pro-forma manuale o a una richiesta d'ordine e ne
+ *   eredita destinatario, merce e lingua: niente dati ricopiati che possano divergere. Suoi sono solo
  *   numero, data, causale e dati del trasporto.
  * - Serie propria DDT-<anno>-<NNNN>, assegnata nella stessa transazione
- *   dell'inserimento; al massimo un DDT emesso per pro-forma.
+ *   dell'inserimento; al massimo un DDT emesso per documento.
+ * - Si invia da solo, quando decide l'admin, oppure allegato all'email della
+ *   pro-forma o della conferma d'ordine.
  * - Il PDF ricalca il modulo cartaceo del titolare: nessun prezzo, e i dati
  *   del trasporto non compilati restano righe da riempire a penna.
  */
@@ -39,15 +42,18 @@ final class TransportDocumentService
         private readonly Config $config,
         private readonly PDO $pdo,
         private readonly LoggerInterface $logger,
+        private readonly ManualReceiptRepository $receipts,
+        private readonly OrderRequestRepository $orders,
+        private readonly OrderMailer $mailer,
     ) {
     }
 
     /**
-     * Crea il DDT di una pro-forma con i valori di partenza (vendita, data di
-     * oggi). Se la pro-forma ne ha già uno emesso restituisce quello. Usa la
+     * Crea il DDT di un documento con i valori di partenza (vendita, data di
+     * oggi). Se il documento ne ha già uno emesso restituisce quello. Usa la
      * transazione aperta dal chiamante, se c'è.
      */
-    public function createFor(int $receiptId): int
+    public function createFor(string $kind, int $sourceId): int
     {
         $ownTransaction = !$this->pdo->inTransaction();
         if ($ownTransaction) {
@@ -56,16 +62,16 @@ final class TransportDocumentService
         try {
             // prima il numero: blocca la serie, così due clic non creano due DDT
             $number = $this->documents->nextNumber((int) date('Y'));
-            $existing = $this->documents->issuedFor($receiptId);
+            $existing = $this->documents->issuedFor($kind, $sourceId);
             if ($existing !== null) {
                 if (!$ownTransaction) {
-                    throw new \LogicException('La pro-forma ha già un DDT emesso');
+                    throw new \LogicException('Il documento ha già un DDT emesso');
                 }
                 $this->pdo->rollBack();
 
                 return $existing['id'];
             }
-            $id = $this->documents->insert($number, $receiptId, self::defaults());
+            $id = $this->documents->insert($number, $kind, $sourceId, self::defaults());
             if ($ownTransaction) {
                 $this->pdo->commit();
             }
@@ -78,6 +84,94 @@ final class TransportDocumentService
         $this->logger->info('DDT creato', ['id' => $id, 'number' => $number]);
 
         return $id;
+    }
+
+    /**
+     * Il documento a cui appartiene un DDT, nella forma che serve a PDF ed
+     * email: dati del cliente, `lines` senza costi, `kind`, `reference` (numero
+     * da citare) e `url` della sua pagina admin.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function source(string $kind, int $id): ?array
+    {
+        if ($kind === TransportDocumentRepository::KIND_RECEIPT) {
+            $receipt = $this->receipts->find($id);
+
+            return $receipt === null ? null : [
+                'kind' => $kind, 'reference' => $receipt['receipt_number'], 'url' => '/admin/proforma/' . $id,
+            ] + $receipt;
+        }
+        $order = $this->orders->find($id);
+
+        return $order === null ? null : self::orderSource($order);
+    }
+
+    /**
+     * @param array<string, mixed> $order riga di order_requests
+     * @return array<string, mixed>
+     */
+    public static function orderSource(array $order): array
+    {
+        if (!isset($order['lines'])) {
+            $snapshot = json_decode(is_string($order['cart_snapshot'] ?? null) ? $order['cart_snapshot'] : '[]', true);
+            $order['lines'] = is_array($snapshot) && is_array($snapshot['lines'] ?? null) ? $snapshot['lines'] : [];
+        }
+        unset($order['cart_snapshot']); // contiene i costi del fornitore
+        $id = (int) ($order['id'] ?? 0);
+
+        return [
+            'kind' => TransportDocumentRepository::KIND_ORDER, 'reference' => '#' . $id, 'url' => '/admin/richieste/' . $id,
+        ] + OrderMailer::stripCosts($order);
+    }
+
+    /**
+     * Invia al cliente il solo DDT, quando lo decide l'admin.
+     *
+     * @param array<string, mixed> $ddt
+     * @param array<string, mixed> $source da source()
+     * @return array{ok: bool, error: string|null}
+     */
+    public function send(array $ddt, array $source): array
+    {
+        if ($ddt['status'] !== TransportDocumentRepository::STATUS_ISSUED || ($source['status'] ?? '') === 'cancelled') {
+            return ['ok' => false, 'error' => $this->lang->t('ddt.error_send_cancelled')];
+        }
+        $to = is_string($source['email'] ?? null) ? $source['email'] : '';
+        if (filter_var($to, FILTER_VALIDATE_EMAIL) === false) {
+            return ['ok' => false, 'error' => $this->lang->t('ddt.error_send_no_email')];
+        }
+        try {
+            $this->deliver($ddt, $source);
+        } catch (\Throwable $e) {
+            $this->logger->error('Invio DDT fallito', ['number' => $ddt['ddt_number'], 'error' => $e->getMessage()]);
+
+            return ['ok' => false, 'error' => $this->lang->t('ddt.error_send_failed', ['error' => $e->getMessage()])];
+        }
+        $this->documents->markSent($ddt['id'], $to);
+
+        return ['ok' => true, 'error' => null];
+    }
+
+    /**
+     * Compone e spedisce l'email senza toccare il DB: la usa anche la prova
+     * email dell'admin (EmailTestService).
+     *
+     * @param array<string, mixed> $ddt
+     * @param array<string, mixed> $source
+     */
+    public function deliver(array $ddt, array $source): void
+    {
+        $this->mailer->sendTransportDocumentEmail($ddt, $source, $this->pdf($ddt, $source));
+    }
+
+    /** Il documento è annullato: con lui il suo DDT. */
+    public function cancelFor(string $kind, int $sourceId): void
+    {
+        $ddt = $this->documents->issuedFor($kind, $sourceId);
+        if ($ddt !== null) {
+            $this->documents->cancel($ddt['id']);
+        }
     }
 
     /** @return array<string, mixed> */
@@ -177,10 +271,10 @@ final class TransportDocumentService
     }
 
     /**
-     * PDF nella lingua della pro-forma.
+     * PDF nella lingua del documento collegato.
      *
      * @param array<string, mixed> $ddt
-     * @param array<string, mixed> $receipt pro-forma collegata (con `lines`)
+     * @param array<string, mixed> $receipt da source(), o la pro-forma (con `lines`)
      * @return array{content: string, name: string}
      */
     public function pdf(array $ddt, array $receipt): array
@@ -213,7 +307,8 @@ final class TransportDocumentService
                 'ddt' => $ddt,
                 'cancelled' => ($ddt['status'] ?? '') === TransportDocumentRepository::STATUS_CANCELLED
                     || ($receipt['status'] ?? '') === ManualReceiptRepository::STATUS_CANCELLED,
-                'receipt_number' => (string) ($receipt['receipt_number'] ?? ''),
+                'kind' => $receipt['kind'] ?? TransportDocumentRepository::KIND_RECEIPT,
+                'reference' => (string) ($receipt['reference'] ?? $receipt['receipt_number'] ?? ''),
                 'rows' => $rows,
                 'empty_rows' => max(0, self::FORM_ROWS - count($rows)),
                 'total_items' => array_sum(array_column($rows, 'qty')),
@@ -231,7 +326,7 @@ final class TransportDocumentService
                     'phone' => (string) ($receipt['phone'] ?? ''),
                 ],
                 'departure_place' => $ddt['departure_place'] ?? $senderAddress,
-                'delivery_place' => $ddt['delivery_place'] ?? $recipientAddress,
+                'delivery_place' => $ddt['delivery_place'] ?? self::deliveryAddress($receipt, $this->lang),
             ]);
         } finally {
             $this->lang->setLocale($previous);
@@ -255,6 +350,24 @@ final class TransportDocumentService
         }
 
         return implode(', ', $parts);
+    }
+
+    /**
+     * Dove va la merce se il DDT non dice altro: l'indirizzo del cliente o, se
+     * il rivenditore ha chiesto la consegna al suo cliente, il destinatario
+     * finale con il suo nome («Spedire a» della richiesta).
+     *
+     * @param array<string, mixed> $source
+     */
+    public static function deliveryAddress(array $source, Lang $lang): string
+    {
+        $ship = ShippingAddress::forOrder($source);
+        $address = self::recipientAddress([
+            'address_street' => $ship['street'], 'address_zip' => $ship['zip'],
+            'address_city' => $ship['city'], 'country_code' => $ship['country'],
+        ], $lang);
+
+        return $ship['source'] === 'recipient' ? implode(', ', array_filter([$ship['name'], $address])) : $address;
     }
 
     private static function isDate(?string $value): bool

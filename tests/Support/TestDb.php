@@ -324,7 +324,8 @@ final class TestDb
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             ddt_number TEXT NOT NULL UNIQUE,
             status TEXT NOT NULL DEFAULT "issued",
-            manual_receipt_id INTEGER NOT NULL REFERENCES manual_receipts (id),
+            manual_receipt_id INTEGER NULL REFERENCES manual_receipts (id),
+            order_request_id INTEGER NULL REFERENCES order_requests (id),
             doc_date TEXT NOT NULL,
             reason TEXT NOT NULL DEFAULT "sale",
             transport_by TEXT NULL,
@@ -334,6 +335,8 @@ final class TestDb
             departure_date TEXT NULL,
             departure_time TEXT NULL,
             notes TEXT NULL,
+            email_sent_at TEXT NULL,
+            email_sent_to TEXT NULL,
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL,
             cancelled_at TEXT NULL

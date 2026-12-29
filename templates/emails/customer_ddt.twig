@@ -1,0 +1,14 @@
+{# Email cliente con il solo DDT in allegato (/admin/ddt), nella lingua del
+   documento a cui appartiene. Nessun prezzo. #}
+<div style="font-family: Arial, Helvetica, sans-serif; color: #171717; max-width: 680px;">
+    <h1 style="font-size: 20px;">{{ t('email.ddt_title', {number: ddt.ddt_number}) }}</h1>
+    <p>{{ t('email.customer_greeting', {name: doc.customer_name}) }}</p>
+    <p>{{ t('email.ddt_intro_' ~ kind, {number: ddt.ddt_number, date: ddt.doc_date|date('d/m/Y'), ref: reference}) }}</p>
+
+    <p style="margin-top: 18px;">{{ t('email.customer_closing') }}</p>
+    <p style="margin: 4px 0;"><strong>{{ company_name }}</strong>{% if company_owner %}<br><span style="color: #525252; font-size: 13px;">{{ t('legal.owner_line', {owner: company_owner}) }}</span>{% endif %}</p>
+
+    <p style="color: #525252; font-size: 13px; margin-top: 18px;">
+        {{ t('email.customer_contacts') }}: {{ contact_email }} · {{ contact_phone }}{% if contact_whatsapp %} · WhatsApp {{ contact_whatsapp }}{% endif %}
+    </p>
+</div>

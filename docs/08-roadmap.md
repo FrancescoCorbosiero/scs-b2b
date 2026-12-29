@@ -95,7 +95,9 @@ cliente — prerequisito consigliato prima di `DROPSHIP_MODE=live`.
   nelle richieste d'ordine, PDF e invio email al cliente, modifica, duplica e
   annullamento. Migrazione: 0016_manual_receipts.sql.
 - **DDT** (`/admin/ddt`, docs/06): documento di trasporto allegato alle
-  pro-forma, serie propria. Migrazione: 0027_transport_documents.sql.
+  pro-forma, serie propria. Migrazione: 0027_transport_documents.sql. Dal
+  29/12/2026 anche dalle richieste d'ordine e con invio separato
+  (0029_transport_documents_orders.sql).
 ✔ Done quando: test unitari su client ordini (payload, esiti certi/incerti,
 paginazione, link documenti), vetrina senza prezzi (HTML, JSON, frammenti) e
 import (formati, errori, collisioni con il feed) e pro-forma manuali (calcoli,

@@ -119,8 +119,9 @@ final class OrderMailer
      * Email alla conferma admin (pagamento ricevuto): ricevuta pro-forma PDF allegata.
      *
      * @param array<string, mixed> $order
+     * @param array{content: string, name: string}|null $ddtPdf DDT da allegare, se richiesto
      */
-    public function sendCustomerConfirmedEmail(array $order): void
+    public function sendCustomerConfirmedEmail(array $order, ?array $ddtPdf = null, ?string $ddtNumber = null): void
     {
         $order = self::stripCosts($order);
         $locale = is_string($order['locale'] ?? null) && $order['locale'] !== '' ? $order['locale'] : 'it';
@@ -130,6 +131,7 @@ final class OrderMailer
         try {
             $html = $this->twig->render('emails/customer_confirmed.twig', [
                 'order' => $order,
+                'ddt_number' => $ddtNumber,
                 'company_name' => $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING'),
                 'company_owner' => $this->config->str('CONTACT_OWNER_NAME'),
                 'contact_email' => $this->config->str('CONTACT_EMAIL'),
@@ -154,6 +156,9 @@ final class OrderMailer
         } catch (\Throwable) {
             $attachments = [];
         }
+        if ($ddtPdf !== null) {
+            $attachments[] = $ddtPdf;
+        }
 
         $email = $order['email'] ?? '';
         if (is_string($email) && $email !== '') {
@@ -162,9 +167,8 @@ final class OrderMailer
     }
 
     /**
-     * Pro-forma manuale al cliente, con il PDF in allegato e, se
-     * c'è, il suo DDT. A differenza delle
-     * email del ciclo ordine un errore di invio NON viene assorbito: l'admin
+     * Pro-forma manuale al cliente, con il PDF in allegato e, se l'admin lo
+     * chiede, il suo DDT. A differenza delle email del ciclo ordine un errore di invio NON viene assorbito: l'admin
      * ha premuto "Invia" e deve sapere subito se non è partita.
      *
      * @param array<string, mixed> $receipt riga di manual_receipts (con `lines`)
@@ -197,6 +201,41 @@ final class OrderMailer
         ]);
 
         $this->send((string) ($receipt['email'] ?? ''), $subject, $html, null, $attachments);
+    }
+
+    /**
+     * Il solo DDT al cliente, quando lo invia l'admin. Come per la pro-forma
+     * un errore di invio non viene assorbito.
+     *
+     * @param array<string, mixed> $ddt
+     * @param array<string, mixed> $source documento collegato (TransportDocumentService::source)
+     * @param array{content: string, name: string} $pdf
+     */
+    public function sendTransportDocumentEmail(array $ddt, array $source, array $pdf): void
+    {
+        $locale = is_string($source['locale'] ?? null) && $source['locale'] !== '' ? $source['locale'] : 'it';
+        $company = $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING');
+
+        $previousLocale = $this->lang->locale();
+        $this->lang->setLocale($locale);
+        try {
+            $html = $this->twig->render('emails/customer_ddt.twig', [
+                'ddt' => $ddt,
+                'doc' => self::stripCosts($source),
+                'kind' => $source['kind'],
+                'reference' => $source['reference'],
+                'company_name' => $company,
+                'company_owner' => $this->config->str('CONTACT_OWNER_NAME'),
+                'contact_email' => $this->config->str('CONTACT_EMAIL'),
+                'contact_phone' => $this->config->str('CONTACT_PHONE'),
+                'contact_whatsapp' => $this->config->str('CONTACT_WHATSAPP'),
+            ]);
+        } finally {
+            $this->lang->setLocale($previousLocale);
+        }
+        $subject = $this->lang->tIn($locale, 'email.ddt_subject', ['number' => (string) $ddt['ddt_number'], 'company' => $company]);
+
+        $this->send((string) ($source['email'] ?? ''), $subject, $html, null, [$pdf]);
     }
 
     /**
