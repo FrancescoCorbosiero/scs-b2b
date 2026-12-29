@@ -83,6 +83,30 @@ final class OrderRequestRepository
         return (int) $this->pdo->lastInsertId();
     }
 
+    /**
+     * Per ogni account, l'ultima richiesta che ha un indirizzo di spedizione completo.
+     *
+     * @return array<int, array<string, mixed>> user_id => dati dell'indirizzo
+     */
+    public function lastAddressByUser(): array
+    {
+        $stmt = $this->pdo->query(
+            "SELECT id, user_id, customer_name, company, phone, address_street, address_city, address_zip, country_code
+             FROM order_requests
+             WHERE id IN (
+                SELECT MAX(id) FROM order_requests
+                WHERE user_id IS NOT NULL AND address_street <> '' AND address_city <> '' AND address_zip <> ''
+                GROUP BY user_id
+             )"
+        );
+        $byUser = [];
+        foreach ($stmt === false ? [] : $stmt->fetchAll() as $row) {
+            $byUser[(int) $row['user_id']] = $row;
+        }
+
+        return $byUser;
+    }
+
     /** Conferma (pagamento ricevuto): registra stato, timestamp e numero ricevuta. */
     public function markConfirmed(int $id, string $receiptNumber): bool
     {

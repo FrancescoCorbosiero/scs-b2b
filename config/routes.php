@@ -169,6 +169,7 @@ return static function (App $app): void {
         $group->get('/clienti/export.xlsx', [AdminUserController::class, 'export']);
         $group->post('/clienti/{id:[0-9]+}/invito', [AdminUserController::class, 'sendLink']);
         $group->post('/clienti/{id:[0-9]+}/sconto', [AdminUserController::class, 'saveDiscount']);
+        $group->post('/clienti/{id:[0-9]+}/spedizione', [AdminUserController::class, 'saveShipping']);
         $group->post('/clienti/{id:[0-9]+}/attiva', [AdminUserController::class, 'toggleActive']);
 
         // gestione margini: regole per brand/nome, margine default, aliquote VAT

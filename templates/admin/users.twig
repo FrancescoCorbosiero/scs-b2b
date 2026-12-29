@@ -1,16 +1,24 @@
 {% extends 'layout.twig' %}
 {% import 'components/_reset.twig' as reset %}
+{% import 'components/_ui.twig' as ui %}
+{% import 'admin/_shipping.twig' as shipping %}
 
 {% block title %}{{ t('users.title') }} — {{ t('admin.title') }}{% endblock %}
 
 {% block content %}
+{% set missing = users|filter(u => u.is_active and not u.ship.complete)|length %}
 <div x-data="{
-        newOpen: false, q: '', rows: [],
-        init() { this.rows = [...this.$root.querySelectorAll('tbody tr[data-s]')].map(el => el.dataset.s) },
-        match(s) { const q = this.q.trim().toLowerCase(); return !q || s.includes(q) },
-        get shown() { return this.rows.filter(s => this.match(s)).length },
+        newOpen: false, shipOpen: false, ship: {}, q: '', onlyMissing: false, rows: [],
+        init() { this.rows = [...this.$root.querySelectorAll('tbody tr[data-s]')] },
+        match(el) {
+            const q = this.q.trim().toLowerCase();
+            return (!q || el.dataset.s.includes(q)) && (!this.onlyMissing || el.dataset.missing === '1');
+        },
+        get filtered() { return this.q.trim() !== '' || this.onlyMissing },
+        get shown() { return this.rows.filter(el => this.match(el)).length },
         openNew() { this.newOpen = true; this.$nextTick(() => this.$refs.firstField.focus()) },
-     }" @keydown.escape.window="newOpen = false">
+        openShip(el) { this.ship = JSON.parse(el.dataset.ship); this.shipOpen = true; this.$nextTick(() => this.$refs.shipStreet.focus()) },
+     }" @keydown.escape.window="newOpen = false; shipOpen = false">
     <div class="flex flex-wrap items-center gap-3 mb-2">
         <h1 class="scs-cond text-[1.9rem] leading-none">{{ t('users.title') }} <span class="font-sans text-neutral-400 font-normal text-lg">({{ users|length }})</span></h1>
         <div class="ml-auto flex items-center gap-2">
@@ -34,83 +42,111 @@
         <div class="mb-4 flex flex-wrap items-center gap-3">
             <input type="search" x-model="q" placeholder="{{ t('users.search_placeholder') }}" aria-label="{{ t('users.search_label') }}"
                    class="min-w-0 grow sm:grow-0 sm:w-96 rounded-lg border-neutral-300 text-sm">
-            <span class="text-xs text-neutral-500" x-show="q.trim()" x-cloak
+            {% if missing %}
+                <button type="button" class="ui-chip" :class="onlyMissing && 'ui-chip-on'" :aria-pressed="onlyMissing.toString()" @click="onlyMissing = !onlyMissing">
+                    {{ t('users.missing_filter') }} <span class="text-xs font-normal opacity-70">({{ missing }})</span>
+                </button>
+            {% endif %}
+            <span class="text-xs text-neutral-500" x-show="filtered" x-cloak
                   x-text="{{ t('users.count', {shown: '__S__', total: '__T__'})|json_encode|e('html_attr') }}.replace('__S__', shown).replace('__T__', rows.length)"></span>
         </div>
-        <p x-show="q.trim() && shown === 0" x-cloak class="mb-4 rounded-xl border border-neutral-200 bg-white px-4 py-8 text-center text-sm text-neutral-400">{{ t('users.search_none') }}</p>
+        <p x-show="filtered && shown === 0" x-cloak class="mb-4 rounded-xl border border-neutral-200 bg-white px-4 py-8 text-center text-sm text-neutral-400">{{ t('users.search_none') }}</p>
     {% endif %}
 
-    {# Telefono: una scheda per cliente #}
-    <ul class="sm:hidden space-y-2">
+    {% if not users %}{{ ui.empty(t('users.none')) }}{% endif %}
+
+    {# Telefono e tablet: una scheda per cliente, con l'indirizzo in primo piano #}
+    <ul class="grid gap-3 sm:grid-cols-2 lg:hidden">
         {% for u in users %}
-            {% set s = [u.name, u.company, u.email, u.vat_number, u.country_code]|join(' ')|lower %}
-            <li class="rounded-xl border border-neutral-200 bg-white p-3.5 text-sm {{ u.is_active ? '' : 'opacity-50' }}"
-                x-show="match({{ s|json_encode|e('html_attr') }})">
+            <li class="flex flex-col ui-card p-4 text-sm {{ u.is_active ? '' : 'opacity-50' }}"
+                data-s="{{ _self.haystack(u) }}" data-missing="{{ u.is_active and not u.ship.complete ? 1 : 0 }}" x-show="match($el)">
                 <div class="flex items-start gap-2">
-                    <div class="min-w-0">
-                        <p class="font-semibold truncate">{{ u.name }}{% if u.company %} <span class="font-normal text-neutral-400">({{ u.company }})</span>{% endif %}</p>
-                        <p class="text-xs text-neutral-500 break-all">{{ u.email }}</p>
-                    </div>
+                    <div class="min-w-0">{{ _self.identity(u) }}</div>
                     <span class="ml-auto shrink-0">{{ _self.status_badge(u) }}</span>
                 </div>
-                <p class="mt-1.5 text-xs text-neutral-500">
-                    {{ u.country_code }} · {{ u.locale|upper }}{% if u.vat_number %} · {{ u.vat_number }}{% endif %}
-                    · {{ u.orders_count }} {{ t('admin.orders')|lower }}
-                    · {{ t('users.col_last_login') }}: {{ u.last_login_at|when }}
-                    {% if u.newsletter_opt_in %}· {{ t('newsletter.title') }}: <span class="font-semibold text-emerald-700">✓ {{ t('users.newsletter_yes') }}</span>{% if u.newsletter_opt_in_source == 'admin' %} <span class="font-normal text-neutral-500" title="{{ u.newsletter_opt_in_note|e('html_attr') }}">({{ t('users.newsletter_declared', {date: u.newsletter_opt_in_at|date('d/m/Y')}) }})</span>{% endif %}{% endif %}
-                </p>
-                <div class="mt-2.5 flex items-center gap-2 text-xs text-neutral-600">{{ t('users.col_discount') }} {{ _self.discount(u, csrf_token) }}</div>
-                <div class="mt-2.5 pt-2.5 border-t border-neutral-100">{{ _self.actions(u, csrf_token) }}</div>
+                <div class="mt-3 rounded-lg bg-neutral-50 p-3">{{ _self.address(u) }}</div>
+                <div class="mt-3">{{ _self.contacts(u) }}</div>
+                <p class="mt-3 text-xs text-muted">{{ _self.account(u) }}</p>
+                <div class="mt-3 border-t border-neutral-100 pt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                    {{ _self.discount(u, csrf_token) }}
+                    {{ _self.actions(u, csrf_token) }}
+                </div>
             </li>
-        {% else %}
-            <li class="rounded-xl border border-neutral-200 bg-white px-4 py-8 text-center text-neutral-400">{{ t('users.none') }}</li>
         {% endfor %}
     </ul>
 
-        <div class="hidden sm:block bg-white rounded-xl border border-neutral-200 overflow-x-auto" x-show="!q.trim() || shown > 0">
-            <table class="w-full text-sm">
+    {% if users %}
+        <div class="hidden lg:block ui-card overflow-x-auto" x-show="!filtered || shown > 0">
+            <table class="ui-table table-fixed">
                 <thead>
-                    <tr class="bg-neutral-50 text-neutral-500 text-left">
-                        <th class="px-4 py-2.5 font-medium">{{ t('admin.customer') }}</th>
-                        <th class="px-4 py-2.5 font-medium">{{ t('login.email') }}</th>
-                        <th class="px-4 py-2.5 font-medium">{{ t('users.col_status') }}</th>
-                        <th class="px-4 py-2.5 font-medium">{{ t('users.col_last_login') }}</th>
-                        <th class="px-4 py-2.5 font-medium">{{ t('newsletter.title') }}</th>
-                        <th class="px-4 py-2.5 font-medium">{{ t('users.col_discount') }}</th>
-                        <th class="px-4 py-2.5 font-medium text-right">{{ t('admin.orders') }}</th>
-                        <th class="px-4 py-2.5"></th>
+                    <tr>
+                        <th class="w-[21%]">{{ t('admin.customer') }}</th>
+                        <th class="w-[26%]">{{ t('shipping_view.title') }}</th>
+                        <th class="w-[19%]">{{ t('users.col_contacts') }}</th>
+                        <th class="w-[15%]">{{ t('users.col_status') }}</th>
+                        <th class="w-[19%]">{{ t('users.col_manage') }}</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-neutral-100">
+                <tbody>
                     {% for u in users %}
-                        {% set s = [u.name, u.company, u.email, u.vat_number, u.country_code]|join(' ')|lower %}
-                        <tr class="{{ u.is_active ? '' : 'opacity-50' }}" data-s="{{ s }}" x-show="match($el.dataset.s)">
-                            <td class="px-4 py-2.5">
-                                <strong>{{ u.name }}</strong>
-                                {% if u.company %}<span class="text-neutral-400"> ({{ u.company }})</span>{% endif %}
-                                <span class="block text-xs text-neutral-400">{{ u.country_code }} · {{ u.locale|upper }}{% if u.vat_number %} · {{ u.vat_number }}{% endif %}</span>
-                            </td>
-                            <td class="px-4 py-2.5 break-all">{{ u.email }}</td>
-                            <td class="px-4 py-2.5 whitespace-nowrap">
+                        <tr class="align-top {{ u.is_active ? '' : 'opacity-50' }}"
+                            data-s="{{ _self.haystack(u) }}" data-missing="{{ u.is_active and not u.ship.complete ? 1 : 0 }}" x-show="match($el)">
+                            <td>{{ _self.identity(u) }}</td>
+                            <td>{{ _self.address(u) }}</td>
+                            <td>{{ _self.contacts(u) }}</td>
+                            <td>
                                 {{ _self.status_badge(u) }}
+                                <span class="mt-1.5 block text-xs text-muted">{{ _self.account(u) }}</span>
                             </td>
-                            <td class="px-4 py-2.5 whitespace-nowrap text-xs text-neutral-500">{{ u.last_login_at|when }}</td>
-                            {# consenso newsletter: solo lettura (docs/11) #}
-                            <td class="px-4 py-2.5 whitespace-nowrap text-xs">
-                                {% if u.newsletter_opt_in %}<span class="text-emerald-700 font-semibold">✓ {{ t('users.newsletter_yes') }}</span>{% if u.newsletter_opt_in_source == 'admin' %} <span class="block font-normal text-neutral-500" title="{{ u.newsletter_opt_in_note|e('html_attr') }}">({{ t('users.newsletter_declared', {date: u.newsletter_opt_in_at|date('d/m/Y')}) }})</span>{% endif %}{% else %}<span class="text-neutral-400">—</span>{% endif %}
-                            </td>
-                            <td class="px-4 py-2.5">{{ _self.discount(u, csrf_token) }}</td>
-                            <td class="px-4 py-2.5 text-right">{{ u.orders_count }}</td>
-                            <td class="px-4 py-2.5">
-                                <div class="flex justify-end">{{ _self.actions(u, csrf_token) }}</div>
+                            <td>
+                                {{ _self.discount(u, csrf_token) }}
+                                <div class="mt-2.5">{{ _self.actions(u, csrf_token) }}</div>
                             </td>
                         </tr>
-                    {% else %}
-                        <tr><td colspan="8" class="px-4 py-8 text-center text-neutral-400">{{ t('users.none') }}</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
+    {% endif %}
+
+    {# ── Dati di spedizione: pannello laterale ── #}
+    <div x-show="shipOpen" x-cloak class="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby="ship-user-title">
+        <div class="absolute inset-0 bg-neutral-900/40" x-show="shipOpen" x-transition.opacity @click="shipOpen = false"></div>
+        <form method="post" :action="'/admin/clienti/' + ship.id + '/spedizione'"
+              class="absolute inset-y-0 right-0 w-full max-w-md overflow-y-auto bg-white shadow-xl p-5 sm:p-6 space-y-3 text-sm">
+            <div class="flex items-start gap-2">
+                <div class="min-w-0">
+                    <h2 id="ship-user-title" class="font-bold text-lg">{{ t('users.shipping_title') }}</h2>
+                    <p class="text-muted break-words" x-text="ship.name"></p>
+                </div>
+                <button type="button" @click="shipOpen = false" class="ml-auto rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900" aria-label="{{ t('users.close') }}">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
+            </div>
+            <p x-show="ship.from_order" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">{{ t('users.shipping_order_hint') }}</p>
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+            <div>
+                <label for="s-street" class="block font-medium mb-1">{{ t('order.street') }}</label>
+                <input type="text" id="s-street" name="address_street" x-ref="shipStreet" x-model="ship.street" required maxlength="255" class="ui-input w-full">
+            </div>
+            <div class="grid grid-cols-3 gap-3">
+                <div>
+                    <label for="s-zip" class="block font-medium mb-1">{{ t('order.zip') }}</label>
+                    <input type="text" id="s-zip" name="address_zip" x-model="ship.zip" required maxlength="16" class="ui-input w-full">
+                </div>
+                <div class="col-span-2">
+                    <label for="s-city" class="block font-medium mb-1">{{ t('order.city') }}</label>
+                    <input type="text" id="s-city" name="address_city" x-model="ship.city" required maxlength="128" class="ui-input w-full">
+                </div>
+            </div>
+            <div>
+                <label for="s-phone" class="block font-medium mb-1">{{ t('contact.phone') }}</label>
+                <input type="tel" id="s-phone" name="phone" x-model="ship.phone" maxlength="32" class="ui-input w-full">
+            </div>
+            <p class="text-xs text-muted">{{ t('admin.country') }}: <strong x-text="ship.country"></strong>. {{ t('users.shipping_country_hint') }}</p>
+            <button type="submit" class="ui-btn ui-btn-primary w-full">{{ t('users.shipping_save') }}</button>
+        </form>
+    </div>
 
     {# ── Nuovo cliente: pannello laterale ── #}
     <div x-show="newOpen" x-cloak class="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby="new-user-title" id="nuovo-cliente">
@@ -147,6 +183,20 @@
                 <input type="tel" id="u-phone" name="phone" maxlength="32" class="w-full rounded-lg border-neutral-300">
             </div>
             <div>
+                <label for="u-street" class="block font-medium mb-1">{{ t('proforma.field_address_street') }}</label>
+                <input type="text" id="u-street" name="address_street" maxlength="255" class="w-full rounded-lg border-neutral-300">
+            </div>
+            <div class="grid grid-cols-3 gap-3">
+                <div>
+                    <label for="u-zip" class="block font-medium mb-1">{{ t('proforma.field_address_zip') }}</label>
+                    <input type="text" id="u-zip" name="address_zip" maxlength="16" class="w-full rounded-lg border-neutral-300">
+                </div>
+                <div class="col-span-2">
+                    <label for="u-city" class="block font-medium mb-1">{{ t('proforma.field_address_city') }}</label>
+                    <input type="text" id="u-city" name="address_city" maxlength="128" class="w-full rounded-lg border-neutral-300">
+                </div>
+            </div>
+            <div>
                 <label for="u-vat" class="block font-medium mb-1">{{ t('order.vat_number') }}</label>
                 <input type="text" id="u-vat" name="vat_number" required maxlength="32" class="w-full rounded-lg border-neutral-300">
             </div>
@@ -176,6 +226,58 @@
 </div>
 {% endblock %}
 
+{# testo su cui cerca il campo in alto #}
+{% macro haystack(u) %}{{ [u.name, u.company, u.email, u.vat_number, u.country_code, u.phone, u.ship.phone, u.ship.street, u.ship.zip, u.ship.city, t('country.' ~ u.country_code)]|filter(v => v)|join(' ')|lower }}{% endmacro %}
+
+{% macro identity(u) %}
+    {% if u.company %}
+        <span class="block font-semibold text-ink break-words">{{ u.company }}</span>
+        <span class="block break-words">{{ u.name }}</span>
+    {% else %}
+        <span class="block font-semibold text-ink break-words">{{ u.name }}</span>
+    {% endif %}
+    {% if u.vat_number %}<span class="block text-xs text-muted">{{ t('admin.vat_number') }} {{ u.vat_number }}</span>{% endif %}
+{% endmacro %}
+
+{# indirizzo con "Copia" e "Modifica"; se manca nel profilo, quello dell'ultima richiesta #}
+{% macro address(u) %}
+    {% import 'admin/_shipping.twig' as shipping %}
+    {% import 'components/_ui.twig' as ui %}
+    {% set ship = u.ship %}
+    {% set partial = ship.street or ship.zip or ship.city %}
+    {# il paese non si modifica qui: un indirizzo di un altro paese non si propone #}
+    {% set prefill = ship.country == u.country_code %}
+    {% set data = {
+        id: u.id, name: u.company ?: u.name, from_order: ship.source == 'order' and prefill,
+        street: prefill ? ship.street : '', zip: prefill ? ship.zip : '', city: prefill ? ship.city : '',
+        phone: u.phone ?: (prefill ? ship.phone : ''), country: t('country.' ~ u.country_code),
+    } %}
+    {% if partial %}{{ shipping.lines(ship) }}{% endif %}
+    {% if ship.source == 'order' %}
+        <a href="/admin/richieste/{{ ship.order_id }}" class="block text-xs text-warn underline">{{ t('shipping_view.from_order', {id: ship.order_id}) }}</a>
+    {% elseif not ship.complete %}
+        <span class="{{ partial ? 'mt-1' : '' }} block">{{ ui.badge(t(partial ? 'shipping_view.incomplete' : 'shipping_view.missing'), 'warn') }}</span>
+    {% endif %}
+    <div class="mt-2 flex flex-wrap items-center gap-2">
+        {% if ship.complete %}{{ shipping.copy_button(ship) }}{% endif %}
+        <button type="button" data-ship="{{ data|json_encode }}" @click="openShip($el)" class="ui-btn {{ ship.complete ? 'ui-btn-ghost' : 'ui-btn-secondary' }} !px-2.5 !py-1 text-xs">{{ t(partial ? 'shipping_view.edit' : 'shipping_view.add') }}</button>
+    </div>
+{% endmacro %}
+
+{% macro contacts(u) %}
+    {% import 'admin/_shipping.twig' as shipping %}
+    {% set number = u.phone ?: u.ship.phone %}
+    <span class="block">{% if number %}{{ shipping.phone(number) }}{% else %}<span class="text-xs text-warn">{{ t('shipping_view.phone_missing') }}</span>{% endif %}</span>
+    <a href="mailto:{{ u.email }}" class="mt-0.5 block text-ink-2 [overflow-wrap:anywhere] hover:underline">{{ u.email }}</a>
+{% endmacro %}
+
+{# ultimo accesso, richieste d'ordine e consenso newsletter (sola lettura, docs/11) #}
+{% macro account(u) %}
+    <span class="block">{{ t('users.col_last_login') }}: {{ u.last_login_at|when }}</span>
+    <span class="block">{% if u.orders_count %}<a href="/admin/richieste?{{ {q: u.email}|url_encode }}" class="font-semibold text-ink underline">{{ u.orders_count == 1 ? t('users.orders_one') : t('users.orders_many', {n: u.orders_count}) }}</a>{% else %}{{ t('users.orders_many', {n: 0}) }}{% endif %}</span>
+    {% if u.newsletter_opt_in %}<span class="block"{% if u.newsletter_opt_in_source == 'admin' %} title="{{ u.newsletter_opt_in_note }}"{% endif %}><span class="font-semibold text-ok">✓ {{ t('newsletter.title') }}</span>{% if u.newsletter_opt_in_source == 'admin' %} ({{ t('users.newsletter_declared', {date: u.newsletter_opt_in_at|date('d/m/Y')}) }}){% endif %}</span>{% endif %}
+{% endmacro %}
+
 {% macro status_badge(u) %}
     {% if not u.is_active %}
         <span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase border bg-red-50 border-red-200 text-red-700">{{ t('users.status_disabled') }}</span>
@@ -191,6 +293,7 @@
     {% set value = (u.discount_percent ?? 0) > 0 ? u.discount_percent|rate : '' %}
     <form method="post" action="/admin/clienti/{{ u.id }}/sconto" class="flex items-center gap-1.5 text-xs">
         <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <span class="text-muted">{{ t('users.discount_short') }}</span>
         <input type="text" name="discount_percent" value="{{ value }}" inputmode="decimal" placeholder="0" maxlength="6"
                aria-label="{{ t('users.discount_label', {name: u.name})|e('html_attr') }}"
                class="w-14 rounded-md px-1.5 py-1 text-right text-xs {{ value ? 'border-amber-400 bg-amber-50 font-semibold' : 'border-neutral-300' }}">
@@ -200,7 +303,7 @@
 {% endmacro %}
 
 {% macro actions(u, csrf_token) %}
-    <div class="flex items-center gap-3 whitespace-nowrap text-xs font-semibold">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold">
         <form method="post" action="/admin/clienti/{{ u.id }}/invito">
             <input type="hidden" name="_csrf" value="{{ csrf_token }}">
             <button type="submit" class="underline text-neutral-600 hover:text-neutral-900">

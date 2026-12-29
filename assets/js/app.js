@@ -992,6 +992,8 @@
                 var text = btn.getAttribute('data-copy') || '';
                 var done = function () {
                     btn.classList.add('text-emerald-500');
+                    var message = btn.getAttribute('data-copy-toast');
+                    if (message) toast(message);
                     setTimeout(function () { btn.classList.remove('text-emerald-500'); }, 1200);
                 };
                 if (navigator.clipboard && navigator.clipboard.writeText) {

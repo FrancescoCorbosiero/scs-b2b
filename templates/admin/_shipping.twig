@@ -1,0 +1,23 @@
+{# Indirizzo di spedizione (App\Service\ShippingAddress): stesso aspetto in
+   /admin/clienti e nel dettaglio richiesta. #}
+
+{# Righe dell'indirizzo; il nome sta fuori (in lista è già nella colonna cliente) #}
+{% macro lines(ship) %}
+    <span class="block font-semibold text-ink break-words">{{ ship.street ?: '—' }}</span>
+    <span class="block font-semibold text-ink break-words">{{ (ship.zip ~ ' ' ~ ship.city)|trim ?: '—' }}</span>
+    <span class="block text-xs text-muted">{{ t('country.' ~ ship.country) }}</span>
+{% endmacro %}
+
+{# "Copia": destinatario completo su più righe, pronto per l'etichetta #}
+{% macro copy_button(ship, class = '') %}
+    {% set text = [ship.company, ship.name, ship.street, (ship.zip ~ ' ' ~ ship.city)|trim, t('country.' ~ ship.country), ship.phone ? 'Tel. ' ~ ship.phone : '']|filter(v => v)|join("\n") %}
+    <button type="button" data-copy="{{ text }}" data-copy-toast="{{ t('shipping_view.copied') }}" title="{{ t('shipping_view.copy_hint') }}"
+            class="ui-btn ui-btn-secondary !px-2.5 !py-1 text-xs {{ class }}">
+        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M5 15V6a2 2 0 012-2h9"/></svg>
+        {{ t('shipping_view.copy') }}
+    </button>
+{% endmacro %}
+
+{% macro phone(number) %}
+    {% if number %}<a href="tel:{{ number|replace({' ': ''}) }}" class="whitespace-nowrap font-semibold text-ink hover:underline">{{ number }}</a>{% endif %}
+{% endmacro %}
