@@ -17,11 +17,11 @@ final class SettingsRepository
     public const FACTORY_DEFAULT_MARGIN = ['type' => 'percent', 'value' => '5.00'];
 
     /**
-     * Prezzo minimo di listino delle taglie "alternative" (GS e PS/TD/TS):
-     * 82 € netti, richiesta del titolare del 29/12/2026. Vale finché
+     * Prezzo minimo di listino delle taglie "alternative": 82 € netti, solo
+     * sui GS (il titolare ha escluso PS/TD/TS il 29/12/2026). Vale finché
      * /admin/margini non salva un valore diverso; 0 = nessun minimo.
      */
-    public const FACTORY_PRICE_FLOOR = ['price' => '82.00', 'categories' => ['gs', 'ps']];
+    public const FACTORY_PRICE_FLOOR = ['price' => '82.00', 'categories' => ['gs']];
 
     public function __construct(private readonly PDO $pdo)
     {

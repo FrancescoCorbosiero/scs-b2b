@@ -393,10 +393,15 @@ final class FeedSyncServiceTest extends TestCase
 
     // ── Prezzo minimo delle taglie alternative ───────────────────────
 
-    /** Senza nulla di salvato vale il minimo di fabbrica: 82 € su GS e PS. */
-    public function testSyncAppliesFactoryPriceFloorToKidsSizesOnly(): void
+    /** Senza nulla di salvato vale il minimo di fabbrica: 82 € sui soli GS. */
+    public function testSyncAppliesFactoryPriceFloorToGsOnly(): void
     {
         $this->pdo->exec("DELETE FROM settings WHERE setting_key LIKE 'floor_%'");
+        $settings = new SettingsRepository($this->pdo);
+        $resolver = new MarginResolver(new MarginRuleRepository($this->pdo), $settings);
+        self::assertSame('82.00', $resolver->minPrice('gs'));
+        self::assertNull($resolver->minPrice('ps'), 'PS, TD e TS seguono il prezzo normale');
+        self::assertNull($resolver->minPrice('adult'));
 
         $this->serviceFor($this->realFixture())->run();
 
