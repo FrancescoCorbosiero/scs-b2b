@@ -226,11 +226,12 @@ final class FeedSyncService
                 array_column($product['sizes'], 'size_eu'),
             );
             $margin = $this->margins->resolve($product['brand'], $product['name'], $sku, $category);
+            $minPrice = $this->margins->minPrice($category);
             $sizes = [];
             $totalQuantity = 0;
             $min = null;
             foreach ($product['sizes'] as $size) {
-                $price = $this->pricing->netPrice($size['offer_price'], $margin['margin_type'], $margin['margin_value']);
+                $price = $this->pricing->netPrice($size['offer_price'], $margin['margin_type'], $margin['margin_value'], $minPrice);
                 $sizes[] = [
                     'size_eu' => $size['size_eu'],
                     'size_us' => $size['size_us'],
@@ -301,7 +302,12 @@ final class FeedSyncService
                 );
                 $this->products->updateSizePrice(
                     $size['id'],
-                    $this->pricing->netPrice($size['offer_price'], $margin['margin_type'], $margin['margin_value']),
+                    $this->pricing->netPrice(
+                        $size['offer_price'],
+                        $margin['margin_type'],
+                        $margin['margin_value'],
+                        $this->margins->minPrice($categories[$productId] ?? SizeCategory::ADULT),
+                    ),
                 );
                 $counters['rows_read']++;
             }

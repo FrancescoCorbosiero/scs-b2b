@@ -25,7 +25,8 @@ final class MarginPreview
 
     /**
      * @return array{product: array<string, mixed>, margin: array{margin_type: string, margin_value: float, rule_id: int|null},
-     *   rule: array<string, mixed>|null, sizes: list<array{size_eu: string, cost: string|null, price: string, preview: string|null}>}|null
+     *   rule: array<string, mixed>|null, min_price: string|null,
+     *   sizes: list<array{size_eu: string, cost: string|null, price: string, preview: string|null, floored: bool}>}|null
      */
     public function forSku(string $sku): ?array
     {
@@ -51,20 +52,26 @@ final class MarginPreview
             }
         }
 
+        $minPrice = $this->resolver->minPrice((string) ($product['size_category'] ?? ''));
         $costs = $this->products->costBySkuSize([(string) $product['sku']])[(string) $product['sku']] ?? [];
         $sizes = [];
         foreach ($this->products->sizesForSku((string) $product['sku']) as $size) {
             $cost = $costs[$size['size_eu']]['offer_price'] ?? null;
             $cost = $cost === null ? null : number_format((float) $cost, 2, '.', '');
+            $plain = $cost === null ? null
+                : $this->pricing->netPrice($cost, $margin['margin_type'], $margin['margin_value']);
+            $preview = $cost === null ? null
+                : $this->pricing->netPrice($cost, $margin['margin_type'], $margin['margin_value'], $minPrice);
             $sizes[] = [
                 'size_eu' => $size['size_eu'],
                 'cost' => $cost,
                 'price' => number_format((float) $size['price'], 2, '.', ''),
-                'preview' => $cost === null ? null
-                    : $this->pricing->netPrice($cost, $margin['margin_type'], $margin['margin_value']),
+                'preview' => $preview,
+                // il minimo delle taglie alternative ha alzato il prezzo della regola
+                'floored' => $preview !== $plain,
             ];
         }
 
-        return ['product' => $product, 'margin' => $margin, 'rule' => $rule, 'sizes' => $sizes];
+        return ['product' => $product, 'margin' => $margin, 'rule' => $rule, 'min_price' => $minPrice, 'sizes' => $sizes];
     }
 }

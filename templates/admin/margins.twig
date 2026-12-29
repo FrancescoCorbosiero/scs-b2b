@@ -39,6 +39,9 @@
                             {{ t('margins.preview_default', {margin: m}) }}
                         {% endif %}
                     </p>
+                    {% if preview.min_price %}
+                        <p class="mt-1 text-sm text-ink">{{ t('margins.preview_floor', {price: preview.min_price|eur}) }}</p>
+                    {% endif %}
                     <div class="mt-3 overflow-x-auto rounded-lg border border-line">
                         <table class="ui-table">
                             <thead><tr>
@@ -53,7 +56,7 @@
                                         <td class="font-semibold">{{ size.size_eu }}</td>
                                         <td class="text-right text-muted">{{ size.cost is null ? '—' : size.cost|eur }}</td>
                                         <td class="text-right">{{ size.price|eur }}</td>
-                                        <td class="text-right"><span class="scs-cond text-base {{ size.preview is not null and size.preview != size.price ? 'text-warn' }}">{{ size.preview is null ? '—' : size.preview|eur }}</span></td>
+                                        <td class="text-right"><span class="scs-cond text-base {{ size.preview is not null and size.preview != size.price ? 'text-warn' }}">{{ size.preview is null ? '—' : size.preview|eur }}</span>{% if size.floored %} <span class="ui-badge ui-badge-info">{{ t('margins.floor_badge') }}</span>{% endif %}</td>
                                     </tr>
                                 {% endfor %}
                             </tbody>
@@ -235,6 +238,33 @@
                     <input type="number" name="margin_value" value="{{ default_margin_value }}" data-default="{{ factory_margin.value }}"
                            required step="0.01" min="-100" max="10000"
                            class="w-20 shrink-0 rounded-lg border-neutral-300">
+                    <button type="submit" class="shrink-0 rounded-lg bg-neutral-900 text-white px-4 font-semibold hover:bg-neutral-700">{{ t('margins.save') }}</button>
+                </div>
+            </form>
+
+            {# ── Prezzo minimo delle taglie alternative ── #}
+            <form method="post" action="/admin/margini/minimo" class="bg-white rounded-xl border border-neutral-200 p-5 space-y-3 text-sm" id="minimo"
+                  data-reset-group>
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="font-bold">{{ t('margins.floor_title') }}</h2>
+                </div>
+                <p class="text-xs text-neutral-500">{{ t('margins.floor_hint') }}</p>
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <fieldset class="space-y-1.5">
+                    <legend class="sr-only">{{ t('margins.floor_categories') }}</legend>
+                    {% for category, count in floor_counts %}
+                        <label class="flex items-center gap-2">
+                            <input type="checkbox" name="floor_categories[]" value="{{ category }}" {{ category in price_floor.categories ? 'checked' }}
+                                   class="rounded border-neutral-300">
+                            <span class="min-w-0 flex-1">{{ t('margins.floor_category_' ~ category) }}</span>
+                            <span class="text-xs text-neutral-400">{{ t('margins.floor_count', {n: count}) }}</span>
+                        </label>
+                    {% endfor %}
+                </fieldset>
+                <div class="flex gap-2">
+                    <input type="number" name="floor_price" value="{{ price_floor.price }}" data-default="{{ factory_floor.price }}"
+                           required step="0.01" min="0" max="10000" aria-label="{{ t('margins.floor_price') }}"
+                           class="min-w-0 flex-1 rounded-lg border-neutral-300">
                     <button type="submit" class="shrink-0 rounded-lg bg-neutral-900 text-white px-4 font-semibold hover:bg-neutral-700">{{ t('margins.save') }}</button>
                 </div>
             </form>

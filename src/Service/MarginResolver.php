@@ -24,6 +24,9 @@ final class MarginResolver
     /** @var array{margin_type: string, margin_value: float, rule_id: int|null}|null */
     private ?array $default = null;
 
+    /** @var array{price: string, categories: list<string>}|null */
+    private ?array $floor = null;
+
     public function __construct(
         private readonly MarginRuleRepository $ruleRepo,
         private readonly SettingsRepository $settings,
@@ -79,10 +82,24 @@ final class MarginResolver
         return $this->default;
     }
 
+    /**
+     * Prezzo minimo di listino per la categoria di taglia (docs/04), o null.
+     * È indipendente dalla regola che ha dato il margine: vale su tutte.
+     */
+    public function minPrice(string $sizeCategory): ?string
+    {
+        $this->floor ??= $this->settings->priceFloor();
+
+        return (float) $this->floor['price'] > 0 && in_array($sizeCategory, $this->floor['categories'], true)
+            ? $this->floor['price']
+            : null;
+    }
+
     /** Da richiamare dopo un salvataggio regole nello stesso processo (es. reprice post-save). */
     public function clearCache(): void
     {
         $this->rules = null;
         $this->default = null;
+        $this->floor = null;
     }
 }

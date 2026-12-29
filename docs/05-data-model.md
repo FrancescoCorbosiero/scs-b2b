@@ -141,7 +141,8 @@ Schema indicativo: rifinire in fase di implementazione mantenendo nomi e semanti
 
 ## `settings` (chiave/valore)
 - `setting_key` VARCHAR(64) PK, `setting_value` VARCHAR(255), `updated_at`
-- Oggi: `default_margin_type`, `default_margin_value` (margine di fallback)
+- Oggi: `default_margin_type`, `default_margin_value` (margine di fallback),
+  `floor_price`, `floor_categories` (prezzo minimo GS/PS, docs/04; assenti = 82 € su entrambe)
 
 ## `vat_rates` (aliquote per paese — docs/04)
 - `country_code` CHAR(2) PK, `vat_rate` DECIMAL(5,2)
