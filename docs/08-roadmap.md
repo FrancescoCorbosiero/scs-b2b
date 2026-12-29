@@ -94,6 +94,8 @@ cliente — prerequisito consigliato prima di `DROPSHIP_MODE=live`.
   righe libere con ricerca SKU (prezzo di listino, mai il costo), IVA come
   nelle richieste d'ordine, PDF e invio email al cliente, modifica, duplica e
   annullamento. Migrazione: 0016_manual_receipts.sql.
+- **DDT** (`/admin/ddt`, docs/06): documento di trasporto allegato alle
+  pro-forma, serie propria. Migrazione: 0027_transport_documents.sql.
 ✔ Done quando: test unitari su client ordini (payload, esiti certi/incerti,
 paginazione, link documenti), vetrina senza prezzi (HTML, JSON, frammenti) e
 import (formati, errori, collisioni con il feed) e pro-forma manuali (calcoli,

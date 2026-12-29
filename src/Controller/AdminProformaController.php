@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Repository\ManualReceiptRepository;
+use App\Repository\TransportDocumentRepository;
 use App\Repository\UserRepository;
 use App\Repository\VatRateRepository;
 use App\Service\ManualReceiptService;
@@ -37,6 +38,7 @@ final class AdminProformaController
         private readonly VatRateRepository $vatRates,
         private readonly ShippingService $shipping,
         private readonly Config $config,
+        private readonly TransportDocumentRepository $transportDocuments,
     ) {
     }
 
@@ -82,7 +84,7 @@ final class AdminProformaController
         if (!$result['ok'] || $result['data'] === null) {
             return $this->renderForm($response->withStatus(422), $result['form'], $result['errors'], null);
         }
-        $id = $this->proforma->create($result['data']);
+        $id = $this->proforma->create($result['data'], $result['form']['with_ddt']);
         $receipt = $this->receipts->find($id);
         $this->session->flash('success', $this->lang->t('proforma.created', ['number' => (string) ($receipt['receipt_number'] ?? '')]));
 
@@ -99,6 +101,7 @@ final class AdminProformaController
 
         return $this->view->render($response, 'admin/proforma_detail.twig', [
             'receipt' => $receipt,
+            'documents' => $this->transportDocuments->forReceipt($receipt['id']),
             'linked_user' => $receipt['user_id'] !== null ? $this->users->find($receipt['user_id']) : null,
             'bank_configured' => $this->config->bankDetails()['iban'] !== '',
         ]);

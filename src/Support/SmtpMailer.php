@@ -48,7 +48,7 @@ final class SmtpMailer
      * producono i mailer veri, senza template né testi duplicati.
      *
      * @param callable(): void $send
-     * @return list<array{to: string, subject: string, html: string, reply_to: string|null, attachment: array{content: string, name: string}|null}>
+     * @return list<array{to: string, subject: string, html: string, reply_to: string|null, attachments: list<array{content: string, name: string}>}>
      */
     public function capture(callable $send): array
     {
@@ -57,7 +57,7 @@ final class SmtpMailer
         try {
             $send();
 
-            /** @var list<array{to: string, subject: string, html: string, reply_to: string|null, attachment: array{content: string, name: string}|null}> */
+            /** @var list<array{to: string, subject: string, html: string, reply_to: string|null, attachments: list<array{content: string, name: string}>}> */
             return $this->captured;
         } finally {
             $this->captured = $previous;
@@ -87,13 +87,13 @@ final class SmtpMailer
     }
 
     /**
-     * @param array{content: string, name: string}|null $attachment
+     * @param list<array{content: string, name: string}> $attachments PDF
      * @param array<string, string> $headers header aggiuntivi (es. List-Unsubscribe della newsletter)
      */
-    public function send(string $to, string $subject, string $html, ?string $replyTo = null, ?array $attachment = null, array $headers = []): void
+    public function send(string $to, string $subject, string $html, ?string $replyTo = null, array $attachments = [], array $headers = []): void
     {
         if ($this->captured !== null) {
-            $this->captured[] = ['to' => $to, 'subject' => $subject, 'html' => $html, 'reply_to' => $replyTo, 'attachment' => $attachment];
+            $this->captured[] = ['to' => $to, 'subject' => $subject, 'html' => $html, 'reply_to' => $replyTo, 'attachments' => $attachments];
 
             return;
         }
@@ -122,7 +122,7 @@ final class SmtpMailer
         if ($replyTo !== null) {
             $mailer->addReplyTo($replyTo);
         }
-        if ($attachment !== null) {
+        foreach ($attachments as $attachment) {
             $mailer->addStringAttachment($attachment['content'], $attachment['name'], PHPMailer::ENCODING_BASE64, 'application/pdf');
         }
         foreach ($headers as $name => $value) {

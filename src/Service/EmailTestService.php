@@ -8,6 +8,7 @@ use App\Repository\AccountRequestRepository;
 use App\Repository\ManualReceiptRepository;
 use App\Repository\NewsletterRepository;
 use App\Repository\OrderRequestRepository;
+use App\Repository\TransportDocumentRepository;
 use App\Repository\UserRepository;
 use App\Support\Config;
 use App\Support\Lang;
@@ -80,6 +81,7 @@ final class EmailTestService
         private readonly ManualReceiptService $manualReceipts,
         private readonly OrderRequestRepository $orders,
         private readonly ManualReceiptRepository $receipts,
+        private readonly TransportDocumentRepository $transportDocuments,
         private readonly UserRepository $users,
         private readonly AccountRequestRepository $signups,
         private readonly NewsletterRepository $campaigns,
@@ -167,7 +169,7 @@ final class EmailTestService
      * del record, o italiano), nome, paese, paia.
      *
      * @param array<string, mixed> $input
-     * @return array{subject: string, html: string, reply_to: string|null, attachment: array{content: string, name: string}|null}
+     * @return array{subject: string, html: string, reply_to: string|null, attachments: list<array{content: string, name: string}>}
      * @throws \InvalidArgumentException email o record inesistente (messaggio per l'admin)
      */
     public function compose(string $type, array $input): array
@@ -204,7 +206,7 @@ final class EmailTestService
             default => null,
         };
         if ($direct !== null) {
-            return $direct + ['reply_to' => null, 'attachment' => null];
+            return $direct + ['reply_to' => null, 'attachments' => []];
         }
 
         $captured = $this->smtp->capture(function () use ($type, $record, $sample): void {
@@ -213,7 +215,9 @@ final class EmailTestService
                 'order_updated' => $this->orderMailer->sendCustomerEmail($this->order($record, $sample, false), isUpdate: true),
                 'order_confirmed' => $this->orderMailer->sendCustomerConfirmedEmail($this->order($record, $sample, true)),
                 'order_admin' => $this->orderMailer->sendAdminEmail($this->order($record, $sample, false), $record === null ? $this->sampleDropship() : null),
-                'proforma' => $this->sendProforma($record ?? $this->sampleProforma($sample)),
+                'proforma' => $record !== null
+                    ? $this->manualReceipts->deliver($record, $this->transportDocuments->issuedFor($record['id']))
+                    : $this->manualReceipts->deliver($this->sampleProforma($sample), self::sampleDdt()),
                 'account_invite' => $this->accountMailer->sendInvite($record ?? $sample, self::FAKE_TOKEN, UserService::INVITE_TTL_HOURS),
                 'account_reset' => $this->accountMailer->sendReset($record ?? $sample, self::FAKE_TOKEN, UserService::RESET_TTL_HOURS),
                 'signup_ack' => $this->accountMailer->sendAccountRequestAck($record ?? $this->sampleSignup($sample)),
@@ -229,7 +233,7 @@ final class EmailTestService
             'subject' => $captured[0]['subject'],
             'html' => $captured[0]['html'],
             'reply_to' => $captured[0]['reply_to'],
-            'attachment' => $captured[0]['attachment'],
+            'attachments' => $captured[0]['attachments'],
         ];
     }
 
@@ -249,7 +253,7 @@ final class EmailTestService
         try {
             $message = $this->compose($type, $input);
             $prefix = ($input['prefisso'] ?? '') === '1' ? '[PROVA] ' : '';
-            $this->smtp->send($to, $prefix . $message['subject'], $message['html'], null, $message['attachment']);
+            $this->smtp->send($to, $prefix . $message['subject'], $message['html'], null, $message['attachments']);
         } catch (\InvalidArgumentException $e) {
             return ['ok' => false, 'error' => $e->getMessage()];
         } catch (\Throwable $e) {
@@ -314,12 +318,6 @@ final class EmailTestService
         $record['lines'] = is_array($snapshot) && is_array($snapshot['lines'] ?? null) ? $snapshot['lines'] : [];
 
         return OrderMailer::stripCosts($record);
-    }
-
-    /** @param array<string, mixed> $receipt */
-    private function sendProforma(array $receipt): void
-    {
-        $this->orderMailer->sendManualReceiptEmail($receipt, $this->manualReceipts->pdf($receipt));
     }
 
     // ── Dati d'esempio ───────────────────────────────────────────────
@@ -471,6 +469,16 @@ final class EmailTestService
             'notes' => '',
             'ip_address' => '192.0.2.1',
         ];
+    }
+
+    /** DDT fuori serie, come sampleNumber(). @return array<string, mixed> */
+    private static function sampleDdt(): array
+    {
+        return [
+            'id' => 0,
+            'ddt_number' => 'DDT-' . date('Y') . '-0000',
+            'status' => TransportDocumentRepository::STATUS_ISSUED,
+        ] + TransportDocumentService::defaults();
     }
 
     /** Riquadro dell'ordine automatico, solo se la funzione è accesa. @return array<string, mixed>|null */

@@ -11,6 +11,7 @@ use App\Controller\AdminIntegrationController;
 use App\Controller\AdminMailingController;
 use App\Controller\AdminNewsletterController;
 use App\Controller\AdminProformaController;
+use App\Controller\AdminTransportDocumentController;
 use App\Controller\AdminUserController;
 use App\Controller\CartController;
 use App\Controller\CatalogApiController;
@@ -197,6 +198,13 @@ return static function (App $app): void {
         $group->get('/proforma/{id:[0-9]+}/pdf', [AdminProformaController::class, 'pdf']);
         $group->post('/proforma/{id:[0-9]+}/invia', [AdminProformaController::class, 'send']);
         $group->post('/proforma/{id:[0-9]+}/annulla', [AdminProformaController::class, 'cancel']);
+        // DDT delle pro-forma (docs/06)
+        $group->post('/proforma/{id:[0-9]+}/ddt', [AdminTransportDocumentController::class, 'create']);
+        $group->get('/ddt', [AdminTransportDocumentController::class, 'index']);
+        $group->get('/ddt/{id:[0-9]+}/modifica', [AdminTransportDocumentController::class, 'editForm']);
+        $group->post('/ddt/{id:[0-9]+}/modifica', [AdminTransportDocumentController::class, 'update']);
+        $group->get('/ddt/{id:[0-9]+}/pdf', [AdminTransportDocumentController::class, 'pdf']);
+        $group->post('/ddt/{id:[0-9]+}/annulla', [AdminTransportDocumentController::class, 'cancel']);
 
         // email libere a indirizzi, clienti e liste (docs/14): stessa coda della newsletter
         $group->get('/email', [AdminMailingController::class, 'index']);

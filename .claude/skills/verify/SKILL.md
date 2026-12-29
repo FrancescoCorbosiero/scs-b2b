@@ -120,7 +120,7 @@ php -S 127.0.0.1:8090 -t public router.php
   l'invio email serve un SMTP locale: un sink Python minimale su
   `127.0.0.1:2525` che salva i messaggi in file, e nel `.env` `SMTP_HOST`,
   `SMTP_PORT=2525` (fuori produzione niente TLS). Il DB SQLite di sviluppo
-  vuole la tabella `manual_receipts` (DDL in `tests/Support/TestDb.php`).
+  vuole le tabelle `manual_receipts`, `transport_documents` e `ddt_counters` (DDL in `tests/Support/TestDb.php`).
 - Per fermare i server in background senza uccidere la propria shell:
   `pkill -f 'php -S 127.0.0.1:809[0-9]'` (il pattern tra parentesi non
   combacia con la riga di comando di pkill stesso).

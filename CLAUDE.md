@@ -22,7 +22,8 @@ Oltre al feed, l'admin può importare **prodotti propri** (JSON/CSV nello stesso
 formato del feed) da `/admin/prodotti-propri`: stanno in una sezione separata
 del catalogo ("Disponibili in sede") e non vengono mai ordinati al fornitore.
 Da `/admin/proforma` l'admin crea anche **pro-forma manuali** (stessa serie PF
-delle ricevute degli ordini), le scarica in PDF e le invia al cliente.
+delle ricevute degli ordini), le scarica in PDF e le invia al cliente, con il **DDT** (documento di trasporto,
+serie propria, registro in `/admin/ddt`) allegato alla stessa email.
 Da `/admin/newsletter` l'admin scrive e invia una **newsletter** ai soli clienti
 registrati che hanno dato il consenso (casella facoltativa al form di accesso o
 dall'account), senza prezzi e con disiscrizione in ogni email (docs/11).
