@@ -67,19 +67,20 @@ taglie del prodotto.
 
 ### Prezzo minimo delle taglie alternative
 
-Richiesta del titolare (29/12/2026): le scarpe in taglie "alternative" non
-scendono sotto **82 € netti**. Dopo margine e arrotondamento:
+Richiesta del titolare (29/12/2026): le scarpe **GS** non scendono sotto
+**82 € netti**; PS, TD e TS seguono il prezzo normale. Dopo margine e arrotondamento:
 
 ```
-prezzo_netto = max( prezzo_netto, minimo )     solo per categoria gs / ps
+prezzo_netto = max( prezzo_netto, minimo )     solo per le categorie scelte (gs)
 ```
 
-- Vale sulle categorie `gs` e `ps` (che comprende TD, TS e toddler), scelte con
-  le caselle in `/admin/margini`; mai sugli adulti. `0` lo disattiva.
+- Le categorie si scelgono con le caselle in `/admin/margini`: di partenza solo
+  `gs`; `ps` (che comprende TD, TS e toddler) si può aggiungere, gli adulti mai. `0` lo disattiva.
 - Vale **su qualunque regola**, prezzo fisso compreso. Chi è già sopra non cambia.
 - Sta in `settings` (`floor_price`, `floor_categories`); senza righe valgono i
   valori di `SettingsRepository::FACTORY_PRICE_FLOOR`, quindi il minimo entra
-  in vigore al primo sync dopo il deploy, senza migrazione.
+  in vigore al primo sync dopo il deploy. La migrazione 0028 toglie `ps` a chi avesse già
+  salvato la prima versione (GS + PS).
 - Si applica al precalcolo: catalogo, carrello, export e API catalogo leggono
   il prezzo già alzato. I siti collegati ci sommano il loro margine
   (ignaziodalto: 82 + 3 = 85 €).
