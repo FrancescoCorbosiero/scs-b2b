@@ -408,6 +408,27 @@ Minimale, server-rendered (sempre in italiano):
     dettaglio ricorda di inviarla di nuovo. **Annullata**: non si modifica né
     si invia, il PDF è marcato "Documento annullato" e il numero resta
     occupato (mai cancellata).
+- **/admin/ddt — DDT, documenti di trasporto** (12/2026, richiesta del
+  titolare): il DDT viaggia **allegato alla pro-forma manuale**, nella stessa
+  email.
+  - Casella "Crea e allega anche il DDT" nella nuova pro-forma (attiva di
+    partenza): i due documenti nascono nella stessa transazione. Senza, si crea
+    dopo dal dettaglio della pro-forma. **Un solo DDT emesso per pro-forma**;
+    annullare la pro-forma annulla anche il DDT.
+  - **Serie propria** DDT-<anno>-<NNNN> (`ddt_counters`), separata dalla PF. La
+    data è modificabile ma resta nell'anno del numero. Un DDT annullato
+    conserva il numero e se ne può creare un altro.
+  - **Destinatario e merce si leggono dalla pro-forma**, mai ricopiati:
+    modificandola cambia anche il DDT. Le righe con stesso SKU e descrizione
+    diventano una sola, con le taglie ("42 ×2, 43 ×1").
+  - Suoi sono: data, causale (reso, conto estimatorio, vendita normale),
+    trasporto a cura di, vettore, luogo di partenza (vuoto = sede), luogo di
+    consegna (vuoto = indirizzo del cliente), data e ora di partenza, note. I
+    campi vuoti si stampano come righe da compilare a penna.
+  - **PDF** (`receipt/ddt.twig`) sul modulo cartaceo del titolare, 10 righe
+    minime, **senza prezzi**, nella lingua della pro-forma; mittente dai
+    `CONTACT_*` del `.env`.
+  - Registro con ricerca (numero DDT o pro-forma, cliente, azienda).
 - **/admin/newsletter — Newsletter** (docs/11): scelta tra modelli
   grafici pronti (Natale, nuovi arrivi, …) e testo libero, editor semplice (oggetto,
   testo con formattazione minima, fino a 6 prodotti in evidenza senza prezzo,

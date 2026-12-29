@@ -82,8 +82,12 @@ final class ReceiptService
      */
     public function buildPdf(array $order, string $locale, array $extra = []): string
     {
-        $html = $this->renderHtml($order, $locale, $extra);
+        return $this->pdfFromHtml($this->renderHtml($order, $locale, $extra));
+    }
 
+    /** A4 da HTML già composto: ricevute, pro-forma e DDT (TransportDocumentService). */
+    public function pdfFromHtml(string $html): string
+    {
         $options = new Options();
         $options->set('isRemoteEnabled', false); // nessuna risorsa esterna nel PDF
         $options->setChroot($this->config->rootPath());

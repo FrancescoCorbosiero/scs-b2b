@@ -1,0 +1,64 @@
+{% extends 'layout.twig' %}
+
+{# Registro dei DDT (docs/06 § /admin/ddt). Si creano dalle pro-forma. #}
+
+{% block title %}{{ t('ddt.title') }} — {{ t('admin.title') }}{% endblock %}
+
+{% block content %}
+    <h1 class="scs-cond text-[1.9rem] leading-none mb-2">{{ t('ddt.title') }}</h1>
+    <p class="text-sm text-neutral-500 mb-5 max-w-3xl">{{ t('ddt.intro') }}</p>
+
+    <form method="get" action="/admin/ddt" class="mb-4 flex gap-2 max-w-md">
+        <input type="search" name="q" value="{{ q }}" placeholder="{{ t('ddt.search_placeholder') }}" aria-label="{{ t('proforma.search') }}"
+               class="min-w-0 grow rounded-lg border-neutral-300 text-sm">
+        <button type="submit" class="rounded-lg border border-neutral-300 bg-white px-4 text-sm font-semibold hover:border-neutral-900">{{ t('proforma.search') }}</button>
+    </form>
+
+    <div class="bg-white rounded-xl border border-neutral-200 overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="bg-neutral-50 text-neutral-500 text-left">
+                    <th class="px-4 py-2.5 font-medium">{{ t('proforma.col_number') }}</th>
+                    <th class="px-4 py-2.5 font-medium">{{ t('proforma.col_date') }}</th>
+                    <th class="px-4 py-2.5 font-medium">{{ t('proforma.col_customer') }}</th>
+                    <th class="px-4 py-2.5 font-medium">{{ t('proforma.title') }}</th>
+                    <th class="px-4 py-2.5 font-medium">{{ t('ddt.field_reason') }}</th>
+                    <th class="px-4 py-2.5 font-medium text-right">{{ t('proforma.col_items') }}</th>
+                    <th class="px-4 py-2.5 font-medium">{{ t('proforma.col_status') }}</th>
+                    <th class="px-4 py-2.5"></th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-neutral-100">
+                {% for d in documents %}
+                    {% set cancelled = d.status == 'cancelled' %}
+                    <tr class="hover:bg-neutral-50 whitespace-nowrap {{ cancelled ? 'opacity-60' }}">
+                        <td class="px-4 py-2.5 font-mono font-semibold">
+                            {% if cancelled %}{{ d.ddt_number }}{% else %}<a href="/admin/ddt/{{ d.id }}/modifica" class="underline decoration-neutral-300 hover:decoration-neutral-900">{{ d.ddt_number }}</a>{% endif %}
+                        </td>
+                        <td class="px-4 py-2.5">{{ d.doc_date|date('d/m/Y') }}</td>
+                        <td class="px-4 py-2.5"><span class="font-semibold">{{ d.customer_name }}</span>{% if d.company %}<span class="text-neutral-500"> — {{ d.company }}</span>{% endif %}</td>
+                        <td class="px-4 py-2.5"><a href="/admin/proforma/{{ d.manual_receipt_id }}" class="font-mono underline decoration-neutral-300 hover:decoration-neutral-900">{{ d.receipt_number }}</a></td>
+                        <td class="px-4 py-2.5">{{ t('ddt_doc.reason_' ~ d.reason) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ d.total_items }}</td>
+                        <td class="px-4 py-2.5">
+                            <span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase border
+                                {{ cancelled ? 'bg-red-50 border-red-200 text-red-700' : 'bg-emerald-50 border-emerald-200 text-emerald-700' }}">{{ t('ddt.status_' ~ d.status) }}</span>
+                        </td>
+                        <td class="px-4 py-2.5 text-right"><a href="/admin/ddt/{{ d.id }}/pdf" target="_blank" rel="noopener" class="underline">PDF ↗</a></td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="8" class="px-4 py-8 text-center text-neutral-400">{{ t(q ? 'ddt.none_search' : 'ddt.none') }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if total_pages > 1 %}
+        <nav class="mt-4 flex items-center justify-center gap-2 text-sm">
+            {% set qs = q ? '&q=' ~ q|url_encode : '' %}
+            {% if page > 1 %}<a href="/admin/ddt?page={{ page - 1 }}{{ qs }}" class="rounded-lg border border-neutral-300 bg-white px-3 py-1.5 hover:border-neutral-900">←</a>{% endif %}
+            <span class="text-neutral-500">{{ page }} / {{ total_pages }}</span>
+            {% if page < total_pages %}<a href="/admin/ddt?page={{ page + 1 }}{{ qs }}" class="rounded-lg border border-neutral-300 bg-white px-3 py-1.5 hover:border-neutral-900">→</a>{% endif %}
+        </nav>
+    {% endif %}
+{% endblock %}

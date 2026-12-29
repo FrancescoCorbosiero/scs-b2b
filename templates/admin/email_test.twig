@@ -141,7 +141,9 @@
                 <div class="border-t border-line px-4 py-3 text-sm">
                     <p class="break-words"><span class="text-muted">{{ t('emailtest.subject') }}:</span> <strong x-text="details.subject || '…'"></strong></p>
                     <p x-show="details.reply_to" x-cloak class="mt-1 break-words"><span class="text-muted">{{ t('emailtest.reply_to') }}:</span> <span x-text="details.reply_to"></span> <span class="text-xs text-muted">{{ t('emailtest.reply_to_note') }}</span></p>
-                    <p x-show="details.attachment" x-cloak class="mt-1"><span class="text-muted">{{ t('emailtest.attachment') }}:</span> <a :href="url('allegato')" target="_blank" rel="noopener" class="underline" x-text="details.attachment"></a></p>
+                    <p x-show="(details.attachments || []).length" x-cloak class="mt-1"><span class="text-muted">{{ t('emailtest.attachment') }}:</span>
+                        <template x-for="(name, i) in details.attachments || []" :key="i"><a :href="url('allegato') + '&allegato=' + i" target="_blank" rel="noopener" class="mr-3 underline" x-text="name"></a></template>
+                    </p>
                     <p x-show="previewError" x-cloak x-text="previewError" class="mt-1 font-semibold text-danger"></p>
                 </div>
 

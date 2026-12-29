@@ -6,11 +6,13 @@ namespace App\Tests\Unit;
 
 use App\Repository\ManualReceiptRepository;
 use App\Repository\ProductRepository;
+use App\Repository\TransportDocumentRepository;
 use App\Repository\UserRepository;
 use App\Repository\VatRateRepository;
 use App\Service\ManualReceiptService;
 use App\Service\OrderMailer;
 use App\Service\ReceiptService;
+use App\Service\TransportDocumentService;
 use App\Service\VatService;
 use App\Support\Config;
 use App\Support\Lang;
@@ -62,6 +64,8 @@ final class ManualReceiptServiceTest extends TestCase
         $this->receiptService = new ReceiptService($this->pdo, $this->twig, $this->lang, $config, $vat);
         $this->repository = new ManualReceiptRepository($this->pdo);
 
+        $documents = new TransportDocumentRepository($this->pdo);
+
         return new ManualReceiptService(
             $this->repository,
             $this->receiptService,
@@ -72,6 +76,8 @@ final class ManualReceiptServiceTest extends TestCase
             $this->lang,
             $this->pdo,
             new NullLogger(),
+            new TransportDocumentService($documents, $this->receiptService, $this->twig, $this->lang, $config, $this->pdo, new NullLogger()),
+            $documents,
         );
     }
 

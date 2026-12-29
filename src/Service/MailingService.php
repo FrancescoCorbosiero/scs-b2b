@@ -505,7 +505,7 @@ final class MailingService
             }
             try {
                 $message = $this->render($form, $row['name'], $row['locale'], $unsubscribeUrl, $row['user_id'] !== null);
-                $this->smtp->send($row['email'], $message['subject'], $message['html'], self::replyTo($form), null, $headers);
+                $this->smtp->send($row['email'], $message['subject'], $message['html'], self::replyTo($form), [], $headers);
                 $this->messages->markSent($row['id']);
                 $result['sent']++;
             } catch (\Throwable $e) {

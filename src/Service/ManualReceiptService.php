@@ -6,6 +6,7 @@ namespace App\Service;
 
 use App\Repository\ManualReceiptRepository;
 use App\Repository\ProductRepository;
+use App\Repository\TransportDocumentRepository;
 use App\Repository\UserRepository;
 use App\Support\Lang;
 use PDO;
@@ -30,6 +31,8 @@ use Psr\Log\LoggerInterface;
  *   prima dell'IVA: imponibile = righe − sconto + spedizione.
  * - PDF dallo stesso template della ricevuta degli ordini; email al cliente
  *   nella sua lingua con il PDF allegato.
+ * - Su richiesta nasce con il suo DDT (TransportDocumentService), allegato alla
+ *   stessa email; annullare la pro-forma annulla anche il DDT.
  */
 final class ManualReceiptService
 {
@@ -55,6 +58,8 @@ final class ManualReceiptService
         private readonly Lang $lang,
         private readonly PDO $pdo,
         private readonly LoggerInterface $logger,
+        private readonly TransportDocumentService $transport,
+        private readonly TransportDocumentRepository $transportDocuments,
     ) {
     }
 
@@ -69,6 +74,7 @@ final class ManualReceiptService
             'country' => 'IT', 'vat_number' => '', 'shipping' => '', 'notes' => '', 'show_bank' => true,
             'vat_mode' => 'auto', 'vat_custom_rate' => '', 'vat_reason' => '',
             'discount_type' => 'none', 'discount_value' => '', 'discount_label' => '',
+            'with_ddt' => true,
             'lines' => [self::blankLine()],
         ];
     }
@@ -152,6 +158,7 @@ final class ManualReceiptService
             'discount_type' => $discountType,
             'discount_value' => $discountType === 'none' ? '' : rtrim(rtrim(self::formatInput((string) ($receipt['discount_value'] ?? '0')), '0'), ','),
             'discount_label' => (string) ($receipt['discount_label'] ?? ''),
+            'with_ddt' => true,
             'lines' => $lines !== [] ? $lines : [self::blankLine()],
         ];
     }
@@ -187,6 +194,7 @@ final class ManualReceiptService
             'discount_type' => $str('discount_type'),
             'discount_value' => $str('discount_value'),
             'discount_label' => str_replace(["\r\n", "\n"], ' ', $str('discount_label')),
+            'with_ddt' => ($input['with_ddt'] ?? '') === '1',
             'lines' => [],
         ];
         $errors = [];
@@ -396,13 +404,17 @@ final class ManualReceiptService
      * stessa transazione dell'inserimento.
      *
      * @param array<string, mixed> $data da validate()
+     * @param bool $withDdt crea nella stessa transazione anche il DDT
      */
-    public function create(array $data): int
+    public function create(array $data, bool $withDdt = false): int
     {
         $this->pdo->beginTransaction();
         try {
             $number = $this->receiptService->assignNumber();
             $id = $this->receipts->insert($number, $data);
+            if ($withDdt) {
+                $this->transport->createFor($id);
+            }
             $this->pdo->commit();
         } catch (\Throwable $e) {
             if ($this->pdo->inTransaction()) {
@@ -421,9 +433,25 @@ final class ManualReceiptService
         return $this->receipts->update($id, $data);
     }
 
+    /** Annulla la pro-forma e, con lei, il suo DDT. */
     public function cancel(int $id): bool
     {
-        return $this->receipts->cancel($id);
+        $this->pdo->beginTransaction();
+        try {
+            $cancelled = $this->receipts->cancel($id);
+            $ddt = $cancelled ? $this->transportDocuments->issuedFor($id) : null;
+            if ($ddt !== null) {
+                $this->transportDocuments->cancel($ddt['id']);
+            }
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $cancelled;
     }
 
     /**
@@ -443,7 +471,8 @@ final class ManualReceiptService
     }
 
     /**
-     * Invia la pro-forma al cliente (email nella sua lingua, PDF allegato).
+     * Invia la pro-forma al cliente (email nella sua lingua, con il PDF e
+     * l'eventuale DDT allegati).
      *
      * @param array<string, mixed> $receipt
      * @return array{ok: bool, error: string|null}
@@ -458,7 +487,7 @@ final class ManualReceiptService
             return ['ok' => false, 'error' => $this->lang->t('proforma.error_send_no_email')];
         }
         try {
-            $this->mailer->sendManualReceiptEmail($receipt, $this->pdf($receipt));
+            $this->deliver($receipt, $this->transportDocuments->issuedFor((int) $receipt['id']));
         } catch (\Throwable $e) {
             $this->logger->error('Invio pro-forma manuale fallito', [
                 'id' => $receipt['id'] ?? null,
@@ -471,6 +500,22 @@ final class ManualReceiptService
         $this->receipts->markSent((int) $receipt['id'], $to);
 
         return ['ok' => true, 'error' => null];
+    }
+
+    /**
+     * Compone e spedisce l'email con i suoi allegati, senza toccare il DB:
+     * la usa anche la prova email dell'admin (EmailTestService).
+     *
+     * @param array<string, mixed> $receipt
+     * @param array<string, mixed>|null $ddt DDT da allegare
+     */
+    public function deliver(array $receipt, ?array $ddt): void
+    {
+        $attachments = [$this->pdf($receipt)];
+        if ($ddt !== null) {
+            $attachments[] = $this->transport->pdf($ddt, $receipt);
+        }
+        $this->mailer->sendManualReceiptEmail($receipt, $attachments, $ddt !== null ? (string) $ddt['ddt_number'] : null);
     }
 
     /**

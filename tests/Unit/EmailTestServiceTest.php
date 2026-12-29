@@ -147,11 +147,15 @@ final class EmailTestServiceTest extends TestCase
     public function testReceiptsAreAttachedWithoutConsumingANumber(): void
     {
         foreach (['order_confirmed', 'proforma'] as $type) {
-            $attachment = $this->service->compose($type, [])['attachment'];
-            self::assertNotNull($attachment);
-            self::assertStringStartsWith('%PDF', $attachment['content']);
-            self::assertStringContainsString('-0000.pdf', $attachment['name']);
+            $attachments = $this->service->compose($type, [])['attachments'];
+            // la pro-forma porta con sé anche il DDT
+            self::assertCount($type === 'proforma' ? 2 : 1, $attachments);
+            foreach ($attachments as $attachment) {
+                self::assertStringStartsWith('%PDF', $attachment['content']);
+                self::assertStringContainsString('-0000.pdf', $attachment['name']);
+            }
         }
+        self::assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM ddt_counters')->fetchColumn());
         self::assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM receipt_counters')->fetchColumn());
     }
 

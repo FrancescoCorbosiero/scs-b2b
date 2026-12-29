@@ -29,7 +29,7 @@ mailer, senza passare dalla logica che segna l'avviso come notificato.
 
 ## Garanzie (testate in `EmailTestServiceTest`)
 
-- Nessuna scrittura a DB: nessun numero PF consumato, nessun token emesso (i
+- Nessuna scrittura a DB: nessun numero PF o DDT consumato, nessun token emesso (i
   link di invito e reset sono finti), nessuno stato "inviata".
 - Parte solo verso l'indirizzo scritto, mai al cliente del record scelto, e
   senza `Reply-To`.

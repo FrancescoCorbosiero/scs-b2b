@@ -731,7 +731,7 @@ final class NewsletterService
                     $headers['List-Unsubscribe'] = '<' . $this->appUrl() . '/newsletter/disiscrivi/' . $token . '>';
                     $headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
                 }
-                $this->smtp->send((string) $user['email'], $message['subject'], $message['html'], null, null, $headers);
+                $this->smtp->send((string) $user['email'], $message['subject'], $message['html'], null, [], $headers);
                 $this->newsletters->markSent($row['id']);
                 if ($isInvite) {
                     $this->newsletters->markInvited((int) $user['id']);

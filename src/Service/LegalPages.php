@@ -116,6 +116,12 @@ final class LegalPages
     /** Numero come configurato in CONTACT_VAT, senza l'etichetta ("P.IVA 012…"). */
     private function vatNumber(): string
     {
-        return trim((string) preg_replace('/^\s*(p\.?\s*iva|partita\s+iva|vat)\b[\s:.]*/iu', '', $this->config->str('CONTACT_VAT')));
+        return self::stripVatLabel($this->config->str('CONTACT_VAT'));
+    }
+
+    /** "P.IVA 012…" → "012…" */
+    public static function stripVatLabel(string $vat): string
+    {
+        return trim((string) preg_replace('/^\s*(p\.?\s*iva|partita\s+iva|vat)\b[\s:.]*/iu', '', $vat));
     }
 }

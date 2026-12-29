@@ -1,0 +1,154 @@
+{# DDT, documento di trasporto (PDF via dompdf): ricalca il modulo cartaceo del
+   titolare. Nessun prezzo. I campi del trasporto vuoti restano righe da
+   compilare a penna; le righe merce vuote completano le 10 del modulo. #}
+<!doctype html>
+<html lang="{{ locale ?? 'it' }}">
+<head>
+    <meta charset="utf-8">
+    <style>
+        @page { margin: 26px 30px; }
+        body { font-family: DejaVu Sans, sans-serif; font-size: 10px; color: #111; margin: 0; }
+        h1 { font-size: 21px; margin: 0 0 10px; text-align: center; }
+        table { width: 100%; border-collapse: collapse; }
+        td, th { vertical-align: top; }
+        .gold { background: #e3ba60; font-weight: bold; font-size: 11.5px; text-transform: uppercase; padding: 6px 10px; text-align: left; }
+        .meta td { padding: 0 0 12px; font-size: 12px; text-align: center; width: 50%; }
+        .number { border: 1px solid #a5803a; padding: 3px 10px; font-weight: bold; }
+        .panel { border: 1px solid #a5803a; }
+        .panel .body { padding: 7px 10px 8px; }
+        .gap { width: 2%; }
+        .half { width: 49%; }
+        .strong { font-size: 12px; font-weight: bold; margin-bottom: 3px; }
+        .fields td { padding: 3px 0; }
+        .fields .label { white-space: nowrap; width: 1%; padding-right: 6px; }
+        .fields .value { border-bottom: 1px solid #111; }
+        .block { margin-top: 12px; }
+        .reasons td { width: 33.3%; text-align: center; padding: 8px 4px; font-size: 11px; vertical-align: middle; }
+        .check { display: inline-block; width: 13px; height: 13px; line-height: 12px; border: 1px solid #111; text-align: center; font-weight: bold; margin-right: 6px; vertical-align: middle; }
+        .goods th, .goods td { border: 1px solid #111; }
+        .goods th { text-align: center; }
+        .goods td { padding: 5px 6px; height: 13px; vertical-align: middle; }
+        .goods tr { page-break-inside: avoid; }
+        .center { text-align: center; }
+        .transport { border: 1px solid #111; }
+        .transport > tbody > tr > td { width: 50%; padding: 6px 10px; }
+        .divider { border-right: 1px solid #111; }
+        .keep { page-break-inside: avoid; }
+        .sign { height: 62px; }
+        .foot { margin-top: 8px; font-size: 8.5px; color: #525252; }
+        .cancelled { margin-bottom: 10px; border: 2px solid #b91c1c; color: #b91c1c; padding: 6px; font-weight: bold; text-align: center; }
+    </style>
+</head>
+<body>
+{% macro field(label, value) %}
+    <tr><td class="label">{{ label }}:</td><td class="value">{{ value ?: ' ' }}</td></tr>
+{% endmacro %}
+    <h1>{{ t('ddt_doc.title') }}</h1>
+    {% if cancelled %}<div class="cancelled">{{ t('receipt.cancelled') }}</div>{% endif %}
+    <table class="meta">
+        <tr>
+            <td><strong>{{ t('ddt_doc.number') }}:</strong> &nbsp;<span class="number">{{ ddt.ddt_number }}</span></td>
+            <td><strong>{{ t('ddt_doc.date') }}:</strong> &nbsp;{{ ddt.doc_date|date('d/m/Y') }}</td>
+        </tr>
+    </table>
+
+    <table>
+        <tr>
+            <td class="panel half">
+                <div class="gold">{{ t('ddt_doc.sender') }}</div>
+                <div class="body">
+                    <div class="strong">{{ sender.name }}</div>
+                    {% if sender.phone %}{{ t('ddt_doc.phone') }}: {{ sender.phone }}<br>{% endif %}
+                    {% if sender.email %}{{ t('ddt_doc.email') }}: {{ sender.email }}<br>{% endif %}
+                    {% if sender.address %}{{ t('ddt_doc.address') }}: {{ sender.address }}<br>{% endif %}
+                    {% if sender.vat %}{{ t('ddt_doc.vat') }}: {{ sender.vat }}{% endif %}
+                </div>
+            </td>
+            <td class="gap"></td>
+            <td class="panel half">
+                <div class="gold">{{ t('ddt_doc.recipient') }}</div>
+                <div class="body">
+                    <table class="fields">
+                        {{ _self.field(t('ddt_doc.company'), recipient.name) }}
+                        {{ _self.field(t('ddt_doc.address'), recipient.address) }}
+                        {{ _self.field(t('ddt_doc.vat'), recipient.vat) }}
+                        {{ _self.field(t('ddt_doc.phone_short'), recipient.phone) }}
+                    </table>
+                </div>
+            </td>
+        </tr>
+    </table>
+
+    <div class="panel block">
+        <div class="gold">{{ t('ddt_doc.reason') }}</div>
+        <table class="reasons">
+            <tr>
+                {% for reason in ['return', 'consignment', 'sale'] %}
+                    <td><span class="check">{{ ddt.reason == reason ? 'X' : ' ' }}</span>{{ t('ddt_doc.reason_' ~ reason) }}</td>
+                {% endfor %}
+            </tr>
+        </table>
+    </div>
+
+    <table class="goods block">
+        <thead>
+            <tr>
+                <th class="gold" style="width: 5%;"></th>
+                <th class="gold" style="width: 18%;">SKU</th>
+                <th class="gold" style="width: 9%;">{{ t('ddt_doc.qty') }}</th>
+                <th class="gold" style="width: 44%;">{{ t('ddt_doc.description') }}</th>
+                <th class="gold" style="width: 24%;">{{ t('ddt_doc.sizes') }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in rows %}
+                <tr>
+                    <td class="center"><strong>{{ loop.index }}</strong></td>
+                    <td>{{ row.sku }}</td>
+                    <td class="center">{{ row.qty }}</td>
+                    <td>{{ row.name }}</td>
+                    <td>{{ row.sizes }}</td>
+                </tr>
+            {% endfor %}
+            {% if empty_rows > 0 %}
+                {% for i in 1..empty_rows %}
+                    <tr><td class="center"><strong>{{ rows|length + i }}</strong></td><td></td><td></td><td></td><td></td></tr>
+                {% endfor %}
+            {% endif %}
+        </tbody>
+    </table>
+
+    <div class="keep">
+        <table class="transport block">
+            <tr>
+                <td class="divider">
+                    <table class="fields">
+                        {{ _self.field(t('ddt_doc.transport_by'), ddt.transport_by ? t('ddt_doc.by_' ~ ddt.transport_by) : '') }}
+                        {{ _self.field(t('ddt_doc.carrier'), ddt.carrier) }}
+                        {{ _self.field(t('ddt_doc.notes'), ddt.notes) }}
+                    </table>
+                </td>
+                <td>
+                    <table class="fields">
+                        {{ _self.field(t('ddt_doc.departure_place'), departure_place) }}
+                        {{ _self.field(t('ddt_doc.delivery_place'), delivery_place) }}
+                        <tr>
+                            <td class="label">{{ t('ddt_doc.departure_at') }}:</td>
+                            <td>{{ ddt.departure_date ? ddt.departure_date|date('d/m/Y') : '___/___/______' }} - {{ ddt.departure_time ?: '___:___' }}</td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+        </table>
+
+        <table class="block">
+            <tr>
+                <td class="panel half"><div class="gold center">{{ t('ddt_doc.sign_sender') }}</div><div class="sign"></div></td>
+                <td class="gap"></td>
+                <td class="panel half"><div class="gold center">{{ t('ddt_doc.sign_driver') }}</div><div class="sign"></div></td>
+            </tr>
+        </table>
+        <div class="foot">{{ t('ddt_doc.footer', {n: total_items, number: receipt_number}) }}</div>
+    </div>
+</body>
+</html>

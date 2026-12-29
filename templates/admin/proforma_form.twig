@@ -281,6 +281,17 @@
                         <p class="mt-1 ml-6 text-xs font-semibold text-amber-700">{{ t('proforma.bank_missing') }}</p>
                     {% endif %}
                 </div>
+                {# il DDT nasce con la pro-forma; dopo si gestisce dal dettaglio #}
+                {% if not editing %}
+                    <div>
+                        <label class="flex items-start gap-2">
+                            <input type="checkbox" name="with_ddt" value="1" {{ form.with_ddt ? 'checked' }}
+                                   class="mt-0.5 rounded border-neutral-300 text-amber-500 focus:ring-amber-500">
+                            <span>{{ t('ddt.with_ddt') }}</span>
+                        </label>
+                        <p class="mt-1 ml-6 text-xs text-neutral-400">{{ t('ddt.with_ddt_hint') }}</p>
+                    </div>
+                {% endif %}
             </section>
 
             <aside class="rounded-xl border border-neutral-200 bg-white p-5 text-sm space-y-2 lg:sticky lg:top-28">

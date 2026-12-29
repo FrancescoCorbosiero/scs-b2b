@@ -145,31 +145,33 @@ final class OrderMailer
         ]);
 
         // ricevuta pro-forma in allegato: se la generazione fallisce l'email parte comunque
-        $attachment = null;
+        $attachments = [];
         try {
-            $attachment = [
+            $attachments[] = [
                 'content' => $this->receipts->buildPdf($order, $locale),
                 'name' => $this->receipts->fileName($order, $locale),
             ];
         } catch (\Throwable) {
-            $attachment = null;
+            $attachments = [];
         }
 
         $email = $order['email'] ?? '';
         if (is_string($email) && $email !== '') {
-            $this->send($email, $subject, $html, null, $attachment);
+            $this->send($email, $subject, $html, null, $attachments);
         }
     }
 
     /**
-     * Pro-forma manuale al cliente, con il PDF in allegato. A differenza delle
+     * Pro-forma manuale al cliente, con il PDF in allegato e, se
+     * c'è, il suo DDT. A differenza delle
      * email del ciclo ordine un errore di invio NON viene assorbito: l'admin
      * ha premuto "Invia" e deve sapere subito se non è partita.
      *
      * @param array<string, mixed> $receipt riga di manual_receipts (con `lines`)
-     * @param array{content: string, name: string} $pdf
+     * @param list<array{content: string, name: string}> $attachments
+     * @param string|null $ddtNumber numero del DDT allegato, citato nel testo
      */
-    public function sendManualReceiptEmail(array $receipt, array $pdf): void
+    public function sendManualReceiptEmail(array $receipt, array $attachments, ?string $ddtNumber = null): void
     {
         $locale = is_string($receipt['locale'] ?? null) && $receipt['locale'] !== '' ? $receipt['locale'] : 'it';
 
@@ -178,6 +180,7 @@ final class OrderMailer
         try {
             $html = $this->twig->render('emails/customer_proforma.twig', [
                 'doc' => self::stripCosts($receipt),
+                'ddt_number' => $ddtNumber,
                 'bank' => $this->config->bankDetails(),
                 'company_name' => $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING'),
                 'company_owner' => $this->config->str('CONTACT_OWNER_NAME'),
@@ -193,7 +196,7 @@ final class OrderMailer
             'company' => $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING'),
         ]);
 
-        $this->send((string) ($receipt['email'] ?? ''), $subject, $html, null, $pdf);
+        $this->send((string) ($receipt['email'] ?? ''), $subject, $html, null, $attachments);
     }
 
     /**
@@ -218,9 +221,9 @@ final class OrderMailer
         return $order;
     }
 
-    /** @param array{content: string, name: string}|null $attachment */
-    private function send(string $to, string $subject, string $html, ?string $replyTo = null, ?array $attachment = null): void
+    /** @param list<array{content: string, name: string}> $attachments */
+    private function send(string $to, string $subject, string $html, ?string $replyTo = null, array $attachments = []): void
     {
-        $this->smtp->send($to, $subject, $html, $replyTo, $attachment);
+        $this->smtp->send($to, $subject, $html, $replyTo, $attachments);
     }
 }

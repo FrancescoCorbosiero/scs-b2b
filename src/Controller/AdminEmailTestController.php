@@ -54,7 +54,7 @@ final class AdminEmailTestController
         return Http::json($response, [
             'subject' => $message['subject'],
             'reply_to' => $message['reply_to'],
-            'attachment' => $message['attachment']['name'] ?? null,
+            'attachments' => array_column($message['attachments'], 'name'),
             'text' => SmtpMailer::plainText($message['html']),
         ]);
     }
@@ -86,12 +86,12 @@ final class AdminEmailTestController
             ->withHeader('Content-Security-Policy', "default-src 'none'; img-src 'self' https: data:; style-src 'unsafe-inline'; font-src 'self'; frame-ancestors 'self'; form-action 'none'");
     }
 
-    /** PDF allegato, com'è nell'email. */
+    /** PDF allegato, com'è nell'email (?allegato=N, da 0). */
     public function attachment(Request $request, Response $response): Response
     {
         $query = $request->getQueryParams();
         try {
-            $attachment = $this->emails->compose(self::type($query), $query)['attachment'];
+            $attachment = $this->emails->compose(self::type($query), $query)['attachments'][(int) ($query['allegato'] ?? 0)] ?? null;
         } catch (\InvalidArgumentException) {
             $attachment = null;
         }

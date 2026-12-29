@@ -310,6 +310,30 @@ final class TestDb
             cancelled_at TEXT NULL
         )');
 
+        $pdo->exec('CREATE TABLE ddt_counters (
+            year INTEGER PRIMARY KEY,
+            last_number INTEGER NOT NULL DEFAULT 0
+        )');
+
+        $pdo->exec('CREATE TABLE transport_documents (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ddt_number TEXT NOT NULL UNIQUE,
+            status TEXT NOT NULL DEFAULT "issued",
+            manual_receipt_id INTEGER NOT NULL REFERENCES manual_receipts (id),
+            doc_date TEXT NOT NULL,
+            reason TEXT NOT NULL DEFAULT "sale",
+            transport_by TEXT NULL,
+            carrier TEXT NULL,
+            departure_place TEXT NULL,
+            delivery_place TEXT NULL,
+            departure_date TEXT NULL,
+            departure_time TEXT NULL,
+            notes TEXT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            cancelled_at TEXT NULL
+        )');
+
         $pdo->exec('CREATE TABLE newsletter_campaigns (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             kind TEXT NOT NULL DEFAULT "newsletter",
