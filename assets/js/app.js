@@ -50,8 +50,57 @@
         return isNaN(n) ? 0 : n;
     }
 
+    // Sconto in centesimi su una base in centesimi, come Discount::cents() lato
+    // server; mai oltre la base (lì il server risponde con un errore).
+    function discountCents(type, value, baseCents) {
+        var v = parseAmount(String(value || '').replace('%', ''));
+        if (v <= 0 || (type !== 'percent' && type !== 'amount')) return 0;
+        var cents = type === 'percent' ? Math.round(baseCents * Math.min(v, 100) / 100) : Math.round(v * 100);
+        return Math.min(cents, baseCents);
+    }
+
     document.addEventListener('alpine:init', function () {
         var uid = 0;
+
+        // Modifica di una richiesta d'ordine: quantità, sconti e margine dal vivo
+        window.Alpine.data('orderEdit', function () {
+            return {
+                rows: [],
+                discount: { type: 'none', value: '' },
+                vatRate: 0,
+                shippingFee: 0,
+                shippingFreeFrom: 0,
+                init: function () {
+                    this.rows = JSON.parse(this.$el.getAttribute('data-rows') || '[]');
+                    this.discount = JSON.parse(this.$el.getAttribute('data-discount') || '{}');
+                    this.vatRate = parseFloat(this.$el.getAttribute('data-vat-rate')) || 0;
+                    this.shippingFee = this.cents(this.$el.getAttribute('data-shipping-fee'));
+                    this.shippingFreeFrom = parseInt(this.$el.getAttribute('data-shipping-free-from'), 10) || 0;
+                },
+                cents: function (amount) { return Math.round((parseFloat(amount) || 0) * 100); },
+                qty: function (row) { return Math.max(0, parseInt(row.qty, 10) || 0); },
+                unit: function (row) {
+                    var list = this.cents(row.list_price);
+                    return list - discountCents(row.type, row.value, list);
+                },
+                subtotal: function (row) { return this.unit(row) * this.qty(row); },
+                sum: function (fn) {
+                    return this.rows.reduce(function (total, row) { return total + fn(row); }, 0);
+                },
+                get items() { return this.sum(this.qty); },
+                get goods() { var self = this; return this.sum(function (row) { return self.subtotal(row); }); },
+                get totalDiscount() { return discountCents(this.discount.type, this.discount.value, this.goods); },
+                get shipping() { return this.items >= this.shippingFreeFrom ? 0 : this.shippingFee; },
+                get net() { return this.goods - this.totalDiscount + this.shipping; },
+                get vat() { return Math.round(this.net * this.vatRate / 100); },
+                get margin() {
+                    var self = this;
+                    return this.goods - this.totalDiscount - this.sum(function (row) { return self.cents(row.cost) * self.qty(row); });
+                },
+                eur: formatEur
+            };
+        });
+
         window.Alpine.data('proformaLines', function () {
             return {
                 lines: [],
@@ -89,6 +138,7 @@
                         sku: line.sku || '', name: line.name || '', size_eu: line.size_eu || '',
                         size_us: line.size_us || '', barcode: line.barcode || '',
                         qty: line.qty || '1', unit_price: line.unit_price || '',
+                        discount_type: line.discount_type || 'percent', discount_value: line.discount_value || '',
                         sizes: [], state: '', message: ''
                     };
                 },
@@ -103,7 +153,8 @@
                     return line.name !== '' || line.sku !== '' || line.unit_price !== '';
                 },
                 subtotal: function (line) {
-                    return (parseInt(line.qty, 10) || 0) * parseAmount(line.unit_price);
+                    var list = Math.round(parseAmount(line.unit_price) * 100);
+                    return (parseInt(line.qty, 10) || 0) * (list - discountCents(line.discount_type, line.discount_value, list)) / 100;
                 },
                 get items() {
                     var self = this;
@@ -114,11 +165,7 @@
                     return this.lines.reduce(function (sum, l) { return sum + (self.filled(l) ? self.subtotal(l) : 0); }, 0);
                 },
                 get discount() {
-                    var netCents = Math.round(this.net * 100);
-                    var v = parseAmount(String(this.discountValue).replace('%', ''));
-                    if (this.discountType === 'none' || v <= 0) return 0;
-                    var cents = this.discountType === 'percent' ? Math.round(netCents * Math.min(v, 100) / 100) : Math.round(v * 100);
-                    return Math.min(cents, netCents) / 100;
+                    return discountCents(this.discountType, this.discountValue, Math.round(this.net * 100)) / 100;
                 },
                 get total() {
                     return this.net - this.discount + parseAmount(this.shipping);
@@ -1353,6 +1400,7 @@
 
                 setAllText('[data-summary-items]', data.total_items);
                 setAllText('[data-summary-total]', formatEur(data.total_amount));
+                setAllText('[data-summary-discount]', formatEur(data.discount_amount));
 
                 // spedizione: gratuita da N pezzi in su (il server resta la verità)
                 var summary = document.querySelector('[data-shipping-free-from]');
@@ -1371,11 +1419,12 @@
                 }
 
                 // stima VAT/totale lordo dal rate del paese selezionato
-                // (imponibile = merce + spedizione)
+                // (imponibile = merce − sconto + spedizione)
                 var rateEl = document.querySelector('[data-vat-rate]');
                 if (rateEl) {
                     var rate = parseFloat(rateEl.getAttribute('data-vat-rate')) || 0;
-                    var netCents = Math.round(parseFloat(data.total_amount) * 100) + shippingCents;
+                    var netCents = Math.round(parseFloat(data.total_amount) * 100)
+                        - Math.round(parseFloat(data.discount_amount || '0') * 100) + shippingCents;
                     var vatCents = Math.round(netCents * rate / 100);
                     // imposta non addebitata: la riga resta "—", il totale è il netto
                     if (rateEl.getAttribute('data-vat-charged') === '0') {

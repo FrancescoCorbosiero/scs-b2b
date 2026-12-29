@@ -17,6 +17,7 @@ use App\Service\OrderService;
 use App\Service\ReceiptService;
 use App\Service\ShippingService;
 use App\Service\VatService;
+use App\Repository\UserRepository;
 use App\Repository\VatRateRepository;
 use App\Support\Config;
 use App\Support\Lang;
@@ -43,6 +44,8 @@ final class OrderLifecycleTest extends TestCase
     private CartService $cart;
     private DropshipOrderService $dropship;
     private DropshipOrderRepository $dropshipOrders;
+    private ReceiptService $receipts;
+    private Environment $twig;
 
     protected function setUp(): void
     {
@@ -66,6 +69,8 @@ final class OrderLifecycleTest extends TestCase
         $this->orders = new OrderRequestRepository($this->pdo);
         $this->dropshipOrders = new DropshipOrderRepository($this->pdo);
         $receipts = new ReceiptService($this->pdo, $twig, $lang, $config, new VatService(new VatRateRepository($this->pdo)));
+        $this->receipts = $receipts;
+        $this->twig = $twig;
         $this->dropship = new DropshipOrderService(
             $products,
             $this->dropshipOrders,
@@ -86,6 +91,7 @@ final class OrderLifecycleTest extends TestCase
             new ShippingService($config),
             $receipts,
             $this->dropship,
+            new UserRepository($this->pdo),
             $session,
             $config,
             $lang,
@@ -414,5 +420,119 @@ final class OrderLifecycleTest extends TestCase
         $lines = json_decode((string) $order['cart_snapshot'], true)['lines'] ?? [];
         $sources = array_column($lines, 'source', 'sku');
         self::assertSame(['NK1001' => 'feed', 'LOCAL-01' => 'custom'], $sources);
+    }
+
+    // ── Sconti (docs/04 § Sconti) ────────────────────────────────────
+
+    /** @return array<string, string> importi normalizzati a 2 decimali */
+    private static function amounts(array $order): array
+    {
+        $out = [];
+        foreach (['total_amount', 'discount_amount', 'shipping_amount', 'vat_amount', 'total_gross'] as $key) {
+            $out[$key] = number_format((float) $order[$key], 2, '.', '');
+        }
+
+        return $out;
+    }
+
+    public function testAdminAppliesLineAndTotalDiscounts(): void
+    {
+        $id = $this->seedPendingOrder();
+
+        // 101,67 − 10% = 91,50 × 6 = 549,00; − 49,00 = 500,00 + 10,00 di spedizione
+        $result = $this->service->adminUpdate($id, [0 => 6], false, [0 => ['type' => 'percent', 'value' => '10']], [
+            'type' => 'amount', 'value' => '49,00', 'label' => 'Accordo telefonico',
+        ]);
+
+        self::assertTrue($result['ok'], (string) $result['error']);
+        $order = $this->orders->find($id);
+        self::assertNotNull($order);
+        self::assertSame([
+            'total_amount' => '549.00', 'discount_amount' => '49.00', 'shipping_amount' => '10.00',
+            'vat_amount' => '112.20', 'total_gross' => '622.20',
+        ], self::amounts($order));
+        self::assertSame('Accordo telefonico', $order['discount_label']);
+        $line = json_decode((string) $order['cart_snapshot'], true)['lines'][0];
+        self::assertSame(['91.50', '101.67'], [$line['unit_price'], $line['list_price']]);
+
+        // quantità soltanto: gli sconti già dati restano e non si sommano
+        self::assertTrue($this->service->adminUpdate($id, [0 => 7], renotify: false)['ok']);
+        $order = $this->orders->find($id);
+        self::assertSame('640.50', self::amounts($order)['total_amount']);
+        self::assertSame('49.00', self::amounts($order)['discount_amount']);
+
+        // elenco e dashboard al netto dello sconto
+        self::assertSame('591.50', $this->orders->dashboardSummary('2000-01-01 00:00:00')['pending_amount']);
+
+        // tolti: si torna ai prezzi quotati
+        self::assertTrue($this->service->adminUpdate($id, [0 => 6], false, [0 => ['type' => 'percent', 'value' => '']], [
+            'type' => 'none', 'value' => '10', 'label' => 'x',
+        ])['ok']);
+        $order = $this->orders->find($id);
+        self::assertSame(['none', null], [$order['discount_type'], $order['discount_label']]);
+        self::assertSame('610.02', self::amounts($order)['total_amount']);
+        self::assertArrayNotHasKey('list_price', json_decode((string) $order['cart_snapshot'], true)['lines'][0]);
+    }
+
+    public function testInvalidDiscountsChangeNothing(): void
+    {
+        $id = $this->seedPendingOrder();
+        $before = $this->orders->find($id);
+        $none = ['type' => 'none', 'value' => '', 'label' => ''];
+
+        foreach ([
+            [[0 => ['type' => 'percent', 'value' => '101']], $none],
+            [[0 => ['type' => 'amount', 'value' => '101,68']], $none],
+            [[], ['type' => 'percent', 'value' => 'abc', 'label' => '']],
+            [[], ['type' => 'amount', 'value' => '9999', 'label' => '']],
+        ] as [$lines, $total]) {
+            self::assertFalse($this->service->adminUpdate($id, [0 => 6], false, $lines, $total)['ok']);
+        }
+        self::assertSame($before, $this->orders->find($id));
+    }
+
+    public function testCustomerDiscountAppliesToNewRequestsOnly(): void
+    {
+        $users = new UserRepository($this->pdo);
+        $userId = $users->insert([
+            'email' => 'mario.rossi@example.it', 'name' => 'Mario Rossi', 'company' => null, 'phone' => null,
+            'vat_number' => 'IT01234567890', 'country_code' => 'IT', 'locale' => 'it',
+        ]);
+        $_SESSION['user_id'] = $userId;
+
+        $this->seedCart();
+        $plain = $this->service->submit($this->orderInput(), '127.0.0.1', '');
+        $users->setDiscount($userId, 7.5);
+        $this->seedCart();
+        $discounted = $this->service->submit($this->orderInput(), '127.0.0.2', '');
+
+        $first = $this->orders->find((int) $plain['order_id']);
+        self::assertSame(['610.00', '0.00'], [self::amounts($first)['total_gross'], self::amounts($first)['discount_amount']]);
+        $second = $this->orders->find((int) $discounted['order_id']);
+        self::assertSame('percent', $second['discount_type']);
+        // 600,00 − 45,00 + 10,00 di spedizione
+        self::assertSame(['565.00', '45.00'], [self::amounts($second)['total_gross'], self::amounts($second)['discount_amount']]);
+    }
+
+    /** Lo sconto si legge in tutte le email dell'ordine e nella ricevuta, mai il costo. */
+    public function testDiscountsAreShownToTheCustomer(): void
+    {
+        $id = $this->seedPendingOrder();
+        $this->service->adminUpdate($id, [0 => 6], false, [0 => ['type' => 'percent', 'value' => '10']], [
+            'type' => 'percent', 'value' => '5', 'label' => 'Sconto fedeltà',
+        ]);
+        $order = $this->orders->find($id);
+        $order['lines'] = json_decode((string) $order['cart_snapshot'], true)['lines'];
+
+        $documents = ['ricevuta' => $this->receipts->renderHtml(OrderMailer::stripCosts($order), 'it')];
+        foreach (['customer_order', 'customer_confirmed', 'admin_order'] as $template) {
+            $documents[$template] = $this->twig->render("emails/{$template}.twig", ['order' => OrderMailer::stripCosts($order)]);
+        }
+        foreach ($documents as $name => $html) {
+            $text = (string) preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($html)));
+            self::assertStringContainsString('Listino 101,67 € −10%', $text, $name);
+            self::assertStringContainsString('Sconto 5% — Sconto fedeltà', $text, $name);
+            self::assertStringContainsString('−27,45 €', $text, $name);
+        }
     }
 }

@@ -326,7 +326,9 @@ avrebbe con l'IVA di legge, solo indicativo (docs/04). **Annulla**
 **Riallineamento admin** (`/admin/richieste/{id}/modifica`, solo `pending`):
 se lo stock cambia durante l'attesa del bonifico, l'admin corregge le
 quantità riga per riga (0 = rimuovi; stock corrente mostrato a fianco, righe
-oltre stock evidenziate); prezzi unitari quotati invariati, totali, spedizione
+oltre stock evidenziate) e applica gli **sconti** che vuole, di riga e sul
+totale merce (docs/04 § Sconti), con totale e margine dal vivo; prezzi unitari
+quotati invariati, totali, spedizione
 (la soglia gratis vale sui nuovi pezzi) e VAT ricalcolati; con la spunta
 "rinotifica" il cliente riceve le istruzioni di
 pagamento AGGIORNATE. Poi conferma/annulla come sempre. Con l'ordine
@@ -349,7 +351,7 @@ Minimale, server-rendered (sempre in italiano):
 - **/admin/clienti — gestione account**: lista con stato (attivo / invito in
   attesa / disattivato), ultimo accesso e conteggio ordini; creazione con
   invio automatico dell'invito nella lingua del cliente; reinvio invito o
-  reset; disattivazione immediata (le sessioni attive decadono); **export
+  reset; **sconto fisso** in percentuale (docs/04 § Sconti); disattivazione immediata (le sessioni attive decadono); **export
   Excel** (`/admin/clienti/export.xlsx`) di tutti gli account con anagrafica,
   P.IVA, indirizzo, paese/lingua, stato, date e conteggio richieste (mai
   hash password o token).
@@ -381,7 +383,8 @@ Minimale, server-rendered (sempre in italiano):
     (`VatService`), aliquota azzerata con `VAT_ON_ORDER=0`, imponibile =
     righe + spedizione; con l'IVA non addebitata il PDF porta la Nota IVA
     indicativa "di questo documento".
-  - **Sconto** (12/2026, richiesta del titolare): nessuno, percentuale
+  - **Sconto di riga** sul prezzo di ogni paio, in % o in € (docs/04 § Sconti).
+  - **Sconto sul totale** (12/2026, richiesta del titolare): nessuno, percentuale
     (0–100%) o importo fisso in euro, con descrizione facoltativa. Si applica
     al totale merce prima dell'IVA (riduce l'imponibile, come uno sconto in
     fattura); la spedizione resta fuori; mai oltre il totale righe. Riga

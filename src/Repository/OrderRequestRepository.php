@@ -23,6 +23,7 @@ final class OrderRequestRepository
      *   notes: string|null, locale: string, country_code: string, vat_number: string|null,
      *   vat_scheme: string, vat_rate: string, vat_amount: string, total_gross: string,
      *   total_items: int, total_amount: string, shipping_amount?: string,
+     *   discount_type?: string, discount_value?: string, discount_amount?: string, discount_label?: string|null,
      *   cart_snapshot: string, ip_address: string, user_agent: string|null,
      *   ship_to?: string, recipient_name?: string|null, recipient_street?: string|null,
      *   recipient_city?: string|null, recipient_zip?: string|null, recipient_country?: string|null,
@@ -34,10 +35,11 @@ final class OrderRequestRepository
             'INSERT INTO order_requests (user_id, created_at, customer_name, company, email, phone,
                 address_street, address_city, address_zip, notes, status,
                 locale, country_code, vat_number, vat_scheme, vat_rate, vat_amount, total_gross,
-                total_items, total_amount, shipping_amount, cart_snapshot, email_admin_sent, email_customer_sent,
+                total_items, total_amount, discount_type, discount_value, discount_amount, discount_label,
+                shipping_amount, cart_snapshot, email_admin_sent, email_customer_sent,
                 ship_to, recipient_name, recipient_street, recipient_city, recipient_zip, recipient_country,
                 recipient_phone, client_provides_label, ip_address, user_agent, terms_version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'pending\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'pending\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $stmt->execute([
             $data['user_id'] ?? null,
@@ -59,6 +61,10 @@ final class OrderRequestRepository
             $data['total_gross'],
             $data['total_items'],
             $data['total_amount'],
+            $data['discount_type'] ?? 'none',
+            $data['discount_value'] ?? '0.00',
+            $data['discount_amount'] ?? '0.00',
+            $data['discount_label'] ?? null,
             $data['shipping_amount'] ?? '0.00',
             $data['cart_snapshot'],
             $data['ship_to'] ?? 'reseller',
@@ -89,7 +95,11 @@ final class OrderRequestRepository
         return $stmt->rowCount() > 0;
     }
 
-    /** Riallineamento righe/totali da /admin (solo richieste ancora in attesa). */
+    /**
+     * Riallineamento righe/totali/sconto da /admin (solo richieste ancora in attesa).
+     *
+     * @param array{discount_type: string, discount_value: string, discount_amount: string, discount_label: string|null} $discount
+     */
     public function updateTotalsAndSnapshot(
         int $id,
         int $totalItems,
@@ -98,13 +108,19 @@ final class OrderRequestRepository
         string $vatAmount,
         string $totalGross,
         string $snapshotJson,
+        array $discount,
     ): bool {
         $stmt = $this->pdo->prepare(
             "UPDATE order_requests
-             SET total_items = ?, total_amount = ?, shipping_amount = ?, vat_amount = ?, total_gross = ?, cart_snapshot = ?
+             SET total_items = ?, total_amount = ?, discount_type = ?, discount_value = ?, discount_amount = ?,
+                 discount_label = ?, shipping_amount = ?, vat_amount = ?, total_gross = ?, cart_snapshot = ?
              WHERE id = ? AND status = 'pending'"
         );
-        $stmt->execute([$totalItems, $totalAmount, $shippingAmount, $vatAmount, $totalGross, $snapshotJson, $id]);
+        $stmt->execute([
+            $totalItems, $totalAmount, $discount['discount_type'], $discount['discount_value'],
+            $discount['discount_amount'], $discount['discount_label'],
+            $shippingAmount, $vatAmount, $totalGross, $snapshotJson, $id,
+        ]);
 
         return $stmt->rowCount() > 0;
     }
@@ -148,7 +164,7 @@ final class OrderRequestRepository
     {
         $stmt = $this->pdo->prepare(
             'SELECT id, created_at, status, receipt_number, country_code, vat_scheme,
-                    total_items, total_amount, shipping_amount, vat_amount, total_gross
+                    total_items, total_amount, discount_amount, shipping_amount, vat_amount, total_gross
              FROM order_requests
              WHERE user_id = ? OR (user_id IS NULL AND LOWER(email) = LOWER(?))
              ORDER BY id DESC LIMIT 200'
@@ -215,7 +231,7 @@ final class OrderRequestRepository
         $offset = max(0, ($page - 1) * $perPage);
         $stmt = $this->pdo->prepare(
             "SELECT id, created_at, customer_name, company, email, phone, status, country_code, vat_scheme,
-                    receipt_number, total_items, total_amount, shipping_amount, vat_amount, total_gross,
+                    receipt_number, total_items, total_amount, discount_amount, shipping_amount, vat_amount, total_gross,
                     email_admin_sent, email_customer_sent
              FROM order_requests {$where} ORDER BY id DESC LIMIT {$perPage} OFFSET {$offset}"
         );
@@ -245,7 +261,7 @@ final class OrderRequestRepository
      * Numeri della dashboard «Da fare»: richieste in attesa di bonifico
      * (quante, importo, la più vecchia), confermato e richieste dal
      * $since (inizio mese), email non partite sulle richieste non annullate.
-     * Importi = imponibile merce (total_amount), come nell'elenco.
+     * Importi = merce al netto dello sconto, come nell'elenco.
      *
      * @return array{pending_count: int, pending_amount: string, oldest_pending_at: string|null,
      *   confirmed_count: int, confirmed_amount: string, requests_since: int, emails_failed: int}
@@ -253,12 +269,12 @@ final class OrderRequestRepository
     public function dashboardSummary(string $since): array
     {
         $pending = $this->pdo->query(
-            "SELECT COUNT(*) AS n, COALESCE(SUM(total_amount), 0) AS amount, MIN(created_at) AS oldest
+            "SELECT COUNT(*) AS n, COALESCE(SUM(total_amount - discount_amount), 0) AS amount, MIN(created_at) AS oldest
              FROM order_requests WHERE status = 'pending'"
         )?->fetch() ?: [];
 
         $confirmed = $this->pdo->prepare(
-            "SELECT COUNT(*) AS n, COALESCE(SUM(total_amount), 0) AS amount
+            "SELECT COUNT(*) AS n, COALESCE(SUM(total_amount - discount_amount), 0) AS amount
              FROM order_requests WHERE status = 'confirmed' AND confirmed_at >= ?"
         );
         $confirmed->execute([$since]);

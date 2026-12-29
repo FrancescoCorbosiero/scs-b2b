@@ -185,6 +185,19 @@
                             <label class="sm:sr-only block text-xs font-medium text-neutral-600" :for="'pf-price-' + line.key">{{ t('proforma.col_unit_price') }}</label>
                             <input type="text" inputmode="decimal" placeholder="0,00" :id="'pf-price-' + line.key" :name="'lines[' + index + '][unit_price]'" x-model="line.unit_price"
                                    class="w-full rounded-md border-neutral-300 text-sm text-right">
+                            {# sconto di riga: sul prezzo unitario, % o € a paio #}
+                            <div class="mt-1 flex items-center gap-1.5">
+                                <label class="grow text-xs text-neutral-500" :for="'pf-disc-' + line.key">{{ t('receipt.discount') }}</label>
+                                <div class="flex">
+                                    <input type="text" inputmode="decimal" placeholder="0" :id="'pf-disc-' + line.key" :name="'lines[' + index + '][discount_value]'" x-model="line.discount_value"
+                                           class="w-14 rounded-l-md border-neutral-300 px-1.5 py-1 text-right text-xs">
+                                    <select :name="'lines[' + index + '][discount_type]'" x-model="line.discount_type" aria-label="{{ t('discount.type_label') }}"
+                                            class="-ml-px rounded-r-md border-neutral-300 py-1 pl-1.5 pr-6 text-xs">
+                                        <option value="percent">%</option>
+                                        <option value="amount">€</option>
+                                    </select>
+                                </div>
+                            </div>
                         </div>
                         <div class="col-span-3 sm:col-span-1 flex sm:flex-col items-center sm:items-end justify-between gap-1 self-end sm:self-center min-w-0">
                             <span class="font-semibold whitespace-nowrap" x-text="filled(line) ? eur(subtotal(line)) : '—'"></span>

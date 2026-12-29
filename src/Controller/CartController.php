@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Repository\UserRepository;
 use App\Service\CartService;
+use App\Service\Discount;
+use App\Service\OrderService;
 use App\Service\ShippingService;
 use App\Service\VatService;
 use App\Support\Http;
@@ -23,6 +26,7 @@ final class CartController
         private readonly VatService $vat,
         private readonly ShippingService $shipping,
         private readonly Lang $lang,
+        private readonly UserRepository $users,
     ) {
     }
 
@@ -35,9 +39,8 @@ final class CartController
         // La spedizione è parte dell'imponibile (spesa accessoria).
         $vat = $this->vat->resolve($this->session->country(), null);
         $shipping = $this->shipping->quote($detail['total_items']);
-        $taxable = CartService::money(
-            CartService::cents($detail['total_amount']) + CartService::cents($shipping['amount'])
-        );
+        $discount = $this->customerDiscount($detail['total_amount']);
+        $taxable = OrderService::taxableBase($detail['total_amount'], $shipping['amount'], $discount['discount_amount']);
         $vatAmount = VatService::vatAmount($taxable, $vat['rate']);
 
         return $this->view->render($response, 'cart/index.twig', [
@@ -49,6 +52,7 @@ final class CartController
                 'amount' => $vatAmount,
                 'gross' => VatService::grossTotal($taxable, $vatAmount),
             ],
+            'discount' => $discount,
             'shipping' => $shipping,
             'min_order_items' => $this->cart->minOrderItems(),
             'meets_minimum' => $detail['total_items'] >= $this->cart->minOrderItems(),
@@ -102,6 +106,7 @@ final class CartController
                 'product_total' => $productTotal,
                 'total_items' => $detail['total_items'],
                 'total_amount' => $detail['total_amount'],
+                'discount_amount' => $this->customerDiscount($detail['total_amount'])['discount_amount'],
                 'shipping_amount' => $shipping['amount'],
                 'shipping_free' => $shipping['free'],
                 'shipping_items_to_free' => $shipping['items_to_free'],
@@ -140,6 +145,14 @@ final class CartController
         }
 
         return Http::redirect($response, '/carrello');
+    }
+
+    /** @return array{discount_type: string, discount_value: string, discount_amount: string, discount_label: string|null} */
+    private function customerDiscount(string $goodsAmount): array
+    {
+        $userId = $this->session->userId();
+
+        return Discount::forCustomer($userId !== null ? $this->users->findActive($userId) : null, $goodsAmount);
     }
 
     private function skuFrom(Request $request): string

@@ -386,6 +386,7 @@ return [
     'receipt.vat_manual' => ':rate% rate on the taxable amount of :taxable (:base) = VAT :vat. The total of this document, :total, includes VAT.',
     'receipt.vat_manual_zero' => 'VAT 0%: no tax applied on this document.',
     'receipt.discount' => 'Discount',
+    'discount.line_note' => 'List :price −:discount',
     'receipt.taxable_discounted' => 'Taxable amount (discounted goods + shipping)',
     'receipt.base_plain' => 'goods + shipping',
     'receipt.base_discounted' => 'discounted goods + shipping',

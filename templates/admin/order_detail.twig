@@ -1,6 +1,7 @@
 {% extends 'layout.twig' %}
 {% import 'admin/_supplier_macros.twig' as sup %}
 {% import 'components/_ui.twig' as ui %}
+{% import 'components/_discount.twig' as disc %}
 
 {% block title %}{{ t('admin.order_detail') }} #{{ order.id }} — {{ t('admin.title') }}{% endblock %}
 
@@ -57,7 +58,7 @@
                             <td class="px-3 py-2 whitespace-nowrap">{{ line.size_eu }}{% if line.size_us %} / {{ line.size_us }}{% endif %}</td>
                             <td class="px-3 py-2 font-mono text-xs">{{ line.barcode }}</td>
                             <td class="px-3 py-2 text-right">{{ line.qty }}</td>
-                            <td class="px-3 py-2 text-right whitespace-nowrap">{{ line.unit_price|eur }}</td>
+                            <td class="px-3 py-2 text-right whitespace-nowrap">{{ line.unit_price|eur }}{% if line.list_price ?? null %}<span class="block text-[11px] text-amber-700">{{ disc.line_note(line) }}</span>{% endif %}</td>
                             <td class="px-3 py-2 text-right font-semibold whitespace-nowrap">{{ line.subtotal|eur }}</td>
                             <td class="px-3 py-2 text-right text-neutral-500 whitespace-nowrap">{{ line.offer_price ? line.offer_price|eur : '—' }}</td>
                         </tr>
@@ -96,7 +97,10 @@
             </div>
             <div class="bg-white rounded-xl border border-neutral-200 p-5 text-sm space-y-2">
                 <div class="flex justify-between"><span class="text-neutral-500">{{ t('admin.items') }}</span><strong>{{ order.total_items }}</strong></div>
-                <div class="flex justify-between"><span class="text-neutral-500">{{ t('admin.total_net') }}</span><strong>{{ order.total_amount|eur }}</strong></div>
+                <div class="flex justify-between"><span class="text-neutral-500">{{ t((order.discount_amount ?? 0) > 0 ? 'receipt.total_goods' : 'admin.total_net') }}</span><strong>{{ order.total_amount|eur }}</strong></div>
+                {% if (order.discount_amount ?? 0) > 0 %}
+                    <div class="flex justify-between gap-3 text-amber-700"><span>{{ disc.label(order) }}</span><strong class="whitespace-nowrap">−{{ order.discount_amount|eur }}</strong></div>
+                {% endif %}
                 <div class="flex justify-between">
                     <span class="text-neutral-500">{{ t('cart.shipping') }}</span>
                     <span>{{ (order.shipping_amount ?? 0) > 0 ? (order.shipping_amount|eur) : t('cart.shipping_free') }}</span>
@@ -105,9 +109,9 @@
                     <span class="text-neutral-500">{{ t('vat.scheme_short.' ~ (order.vat_scheme ?? 'domestic')) }}{% if (order.vat_rate ?? 0) > 0 %} ({{ order.vat_rate }}%){% endif %}</span>
                     <span>{{ (order.vat_amount ?? '0')|eur }}</span>
                 </div>
-                <div class="flex justify-between"><span class="text-neutral-500">{{ t('admin.total_gross') }}</span><strong>{{ ((order.total_gross is defined and order.total_gross > 0) ? order.total_gross : order.total_amount)|eur }}</strong></div>
+                <div class="flex justify-between"><span class="text-neutral-500">{{ t('admin.total_gross') }}</span><strong>{{ disc.payable(order) }}</strong></div>
                 <div class="flex justify-between border-t border-neutral-100 pt-2"><span class="text-neutral-500">{{ t('admin.cost') }}</span><span>{{ total_cost|eur }}</span></div>
-                <div class="flex justify-between"><span class="text-neutral-500">{{ t('admin.margin') }}</span><strong class="text-emerald-600">{{ margin|eur }}</strong></div>
+                <div class="flex justify-between"><span class="text-neutral-500">{{ t('admin.margin') }}</span><strong class="{{ margin < 0 ? 'text-red-600' : 'text-emerald-600' }}">{{ margin|eur }}</strong></div>
             </div>
 
             <div class="bg-white rounded-xl border border-neutral-200 p-5 text-sm space-y-2">

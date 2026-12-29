@@ -28,7 +28,7 @@
             </a>
         </div>
     </div>
-    <p class="text-sm text-neutral-500 mb-6 max-w-3xl">{{ t('users.intro') }}</p>
+    <p class="text-sm text-neutral-500 mb-6 max-w-3xl">{{ t('users.intro') }} {{ t('users.discount_hint') }}</p>
 
     {% if users %}
         <div class="mb-4 flex flex-wrap items-center gap-3">
@@ -59,6 +59,7 @@
                     · {{ t('users.col_last_login') }}: {{ u.last_login_at|when }}
                     {% if u.newsletter_opt_in %}· {{ t('newsletter.title') }}: <span class="font-semibold text-emerald-700">✓ {{ t('users.newsletter_yes') }}</span>{% if u.newsletter_opt_in_source == 'admin' %} <span class="font-normal text-neutral-500" title="{{ u.newsletter_opt_in_note|e('html_attr') }}">({{ t('users.newsletter_declared', {date: u.newsletter_opt_in_at|date('d/m/Y')}) }})</span>{% endif %}{% endif %}
                 </p>
+                <div class="mt-2.5 flex items-center gap-2 text-xs text-neutral-600">{{ t('users.col_discount') }} {{ _self.discount(u, csrf_token) }}</div>
                 <div class="mt-2.5 pt-2.5 border-t border-neutral-100">{{ _self.actions(u, csrf_token) }}</div>
             </li>
         {% else %}
@@ -75,6 +76,7 @@
                         <th class="px-4 py-2.5 font-medium">{{ t('users.col_status') }}</th>
                         <th class="px-4 py-2.5 font-medium">{{ t('users.col_last_login') }}</th>
                         <th class="px-4 py-2.5 font-medium">{{ t('newsletter.title') }}</th>
+                        <th class="px-4 py-2.5 font-medium">{{ t('users.col_discount') }}</th>
                         <th class="px-4 py-2.5 font-medium text-right">{{ t('admin.orders') }}</th>
                         <th class="px-4 py-2.5"></th>
                     </tr>
@@ -97,13 +99,14 @@
                             <td class="px-4 py-2.5 whitespace-nowrap text-xs">
                                 {% if u.newsletter_opt_in %}<span class="text-emerald-700 font-semibold">✓ {{ t('users.newsletter_yes') }}</span>{% if u.newsletter_opt_in_source == 'admin' %} <span class="block font-normal text-neutral-500" title="{{ u.newsletter_opt_in_note|e('html_attr') }}">({{ t('users.newsletter_declared', {date: u.newsletter_opt_in_at|date('d/m/Y')}) }})</span>{% endif %}{% else %}<span class="text-neutral-400">—</span>{% endif %}
                             </td>
+                            <td class="px-4 py-2.5">{{ _self.discount(u, csrf_token) }}</td>
                             <td class="px-4 py-2.5 text-right">{{ u.orders_count }}</td>
                             <td class="px-4 py-2.5">
                                 <div class="flex justify-end">{{ _self.actions(u, csrf_token) }}</div>
                             </td>
                         </tr>
                     {% else %}
-                        <tr><td colspan="7" class="px-4 py-8 text-center text-neutral-400">{{ t('users.none') }}</td></tr>
+                        <tr><td colspan="8" class="px-4 py-8 text-center text-neutral-400">{{ t('users.none') }}</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
@@ -181,6 +184,19 @@
     {% else %}
         <span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase border bg-amber-50 border-amber-200 text-amber-800">{{ t('users.status_invited') }}</span>
     {% endif %}
+{% endmacro %}
+
+{# sconto fisso del cliente (docs/04 § Sconti): vuoto o 0 = nessuno #}
+{% macro discount(u, csrf_token) %}
+    {% set value = (u.discount_percent ?? 0) > 0 ? u.discount_percent|rate : '' %}
+    <form method="post" action="/admin/clienti/{{ u.id }}/sconto" class="flex items-center gap-1.5 text-xs">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <input type="text" name="discount_percent" value="{{ value }}" inputmode="decimal" placeholder="0" maxlength="6"
+               aria-label="{{ t('users.discount_label', {name: u.name})|e('html_attr') }}"
+               class="w-14 rounded-md px-1.5 py-1 text-right text-xs {{ value ? 'border-amber-400 bg-amber-50 font-semibold' : 'border-neutral-300' }}">
+        <span>%</span>
+        <button type="submit" class="font-semibold underline text-neutral-600 hover:text-neutral-900">{{ t('users.discount_save') }}</button>
+    </form>
 {% endmacro %}
 
 {% macro actions(u, csrf_token) %}

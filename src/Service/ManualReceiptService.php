@@ -27,8 +27,9 @@ use Psr\Log\LoggerInterface;
  *   righe + spedizione. In più l'admin può forzarla a mano (vat_mode):
  *   'zero' (0%) o 'custom' (aliquota libera 0–100%), con una motivazione
  *   facoltativa stampata sul PDF; si salva con vat_scheme = 'manual'.
- * - Sconto facoltativo (percentuale o importo fisso) sul totale MERCE,
- *   prima dell'IVA: imponibile = righe − sconto + spedizione.
+ * - Sconti facoltativi, percentuali o in euro (Discount, docs/04): sul prezzo
+ *   di ogni riga e sul totale MERCE, prima dell'IVA: imponibile = righe −
+ *   sconto + spedizione.
  * - PDF dallo stesso template della ricevuta degli ordini; email al cliente
  *   nella sua lingua con il PDF allegato.
  * - Su richiesta nasce con il suo DDT (TransportDocumentService), allegato alla
@@ -45,8 +46,6 @@ final class ManualReceiptService
     public const VAT_MODES = ['auto', 'zero', 'custom'];
     public const SCHEME_MANUAL = 'manual';
     private const MAX_VAT_REASON = 500;
-    public const DISCOUNT_TYPES = ['none', 'percent', 'amount'];
-    private const MAX_DISCOUNT_LABEL = 255;
 
     public function __construct(
         private readonly ManualReceiptRepository $receipts,
@@ -101,6 +100,9 @@ final class ManualReceiptService
             'address_zip' => (string) ($user['address_zip'] ?? ''),
             'country' => (string) ($user['country_code'] ?? 'IT'),
             'vat_number' => (string) ($user['vat_number'] ?? ''),
+            // sconto fisso del cliente: proposto, l'admin può cambiarlo o toglierlo
+            'discount_type' => (float) ($user['discount_percent'] ?? 0) > 0 ? 'percent' : 'none',
+            'discount_value' => (float) ($user['discount_percent'] ?? 0) > 0 ? self::trimZeros((string) $user['discount_percent']) : '',
         ] + $this->emptyForm();
     }
 
@@ -125,7 +127,9 @@ final class ManualReceiptService
                 'size_us' => (string) ($line['size_us'] ?? ''),
                 'barcode' => (string) ($line['barcode'] ?? ''),
                 'qty' => (string) (int) ($line['qty'] ?? 1),
-                'unit_price' => self::formatInput((string) ($line['unit_price'] ?? '0')),
+                'unit_price' => self::formatInput(Discount::listPrice($line)),
+                'discount_type' => ($line['discount_type'] ?? '') === 'amount' ? 'amount' : 'percent',
+                'discount_value' => isset($line['discount_value']) ? self::trimZeros((string) $line['discount_value']) : '',
             ];
         }
         $shipping = (string) ($receipt['shipping_amount'] ?? '0');
@@ -133,7 +137,7 @@ final class ManualReceiptService
         if (($receipt['vat_scheme'] ?? '') === self::SCHEME_MANUAL) {
             $vatMode = (float) ($receipt['vat_rate'] ?? 0) > 0 ? 'custom' : 'zero';
         }
-        $discountType = in_array($receipt['discount_type'] ?? 'none', self::DISCOUNT_TYPES, true)
+        $discountType = in_array($receipt['discount_type'] ?? 'none', Discount::TYPES, true)
             ? (string) $receipt['discount_type']
             : 'none';
 
@@ -156,7 +160,7 @@ final class ManualReceiptService
             'vat_custom_rate' => $vatMode === 'custom' ? rtrim(rtrim(self::formatInput((string) ($receipt['vat_rate'] ?? '0')), '0'), ',') : '',
             'vat_reason' => (string) ($receipt['vat_reason'] ?? ''),
             'discount_type' => $discountType,
-            'discount_value' => $discountType === 'none' ? '' : rtrim(rtrim(self::formatInput((string) ($receipt['discount_value'] ?? '0')), '0'), ','),
+            'discount_value' => $discountType === 'none' ? '' : self::trimZeros((string) ($receipt['discount_value'] ?? '0')),
             'discount_label' => (string) ($receipt['discount_label'] ?? ''),
             'with_ddt' => true,
             'lines' => $lines !== [] ? $lines : [self::blankLine()],
@@ -234,21 +238,18 @@ final class ManualReceiptService
                 $customRate = round((float) $rate, 2);
             }
         }
-        if (!in_array($form['discount_type'], self::DISCOUNT_TYPES, true)) {
+        if (!in_array($form['discount_type'], Discount::TYPES, true)) {
             $form['discount_type'] = 'none';
         }
         $discountValue = null;
         if ($form['discount_type'] !== 'none') {
-            $raw = CustomProductService::decimal(rtrim($form['discount_value'], '% '));
-            $max = $form['discount_type'] === 'percent' ? 100 : self::MAX_TOTAL_CENTS / 100;
-            if ($form['discount_value'] === '' || !is_numeric($raw) || (float) $raw <= 0 || (float) $raw > $max) {
+            $discountValue = Discount::parse($form['discount_type'], $form['discount_value']);
+            if ($discountValue === null) {
                 $errors[] = $t($form['discount_type'] === 'percent' ? 'error_discount_percent' : 'error_discount_amount');
-            } else {
-                $discountValue = round((float) $raw, 2);
             }
         }
-        if (mb_strlen($form['discount_label']) > self::MAX_DISCOUNT_LABEL) {
-            $errors[] = $t('error_too_long', ['field' => $t('field_discount_label'), 'max' => self::MAX_DISCOUNT_LABEL]);
+        if (mb_strlen($form['discount_label']) > Discount::MAX_LABEL) {
+            $errors[] = $t('error_too_long', ['field' => $t('field_discount_label'), 'max' => Discount::MAX_LABEL]);
         }
         if (mb_strlen($form['vat_reason']) > self::MAX_VAT_REASON) {
             $errors[] = $t('error_too_long', ['field' => $t('field_vat_reason'), 'max' => self::MAX_VAT_REASON]);
@@ -283,6 +284,8 @@ final class ManualReceiptService
                 'sku' => $field('sku'), 'name' => $field('name'), 'size_eu' => $field('size_eu'),
                 'size_us' => $field('size_us'), 'barcode' => $field('barcode'),
                 'qty' => $field('qty'), 'unit_price' => $field('unit_price'),
+                'discount_type' => $field('discount_type') === 'amount' ? 'amount' : 'percent',
+                'discount_value' => $field('discount_value'),
             ];
             $form['lines'][] = $line;
             if ($line['name'] === '' && $line['sku'] === '' && $line['unit_price'] === '') {
@@ -307,11 +310,15 @@ final class ManualReceiptService
             if ($line['unit_price'] === '' || $unitCents < 0 || $unitCents > self::MAX_UNIT_CENTS) {
                 $lineErrors[] = $t('error_line_price', ['row' => $row]);
             }
+            $lineDiscount = Discount::isBlank($line['discount_value']) ? 0.0 : Discount::parse($line['discount_type'], $line['discount_value']);
+            if ($lineDiscount === null) {
+                $lineErrors[] = $t('error_line_discount', ['row' => $row]);
+            }
             if ($lineErrors !== []) {
                 array_push($errors, ...$lineErrors);
                 continue;
             }
-            $lines[] = [
+            $priced = Discount::applyToLine([
                 'sku' => $line['sku'],
                 'name' => $line['name'],
                 'size_eu' => $line['size_eu'],
@@ -319,10 +326,14 @@ final class ManualReceiptService
                 'barcode' => $line['barcode'],
                 'qty' => $qty,
                 'unit_price' => CartService::money($unitCents),
-                'subtotal' => CartService::money($unitCents * $qty),
-            ];
+            ], $line['discount_type'], (float) $lineDiscount);
+            if ($priced === null) {
+                $errors[] = $t('error_line_discount_too_high', ['row' => $row]);
+                continue;
+            }
+            $lines[] = $priced;
             $totalItems += $qty;
-            $totalCents += $unitCents * $qty;
+            $totalCents += CartService::cents((string) $priced['subtotal']);
         }
         if ($form['lines'] === []) {
             $form['lines'][] = self::blankLine();
@@ -337,9 +348,7 @@ final class ManualReceiptService
         // ── sconto sul totale merce, prima dell'IVA ──
         $discountCents = 0;
         if ($discountValue !== null) {
-            $discountCents = $form['discount_type'] === 'percent'
-                ? (int) round($totalCents * $discountValue / 100)
-                : (int) round($discountValue * 100);
+            $discountCents = Discount::cents($form['discount_type'], $discountValue, $totalCents);
             if ($discountCents > $totalCents) {
                 $errors[] = $t('error_discount_too_high');
             }
@@ -384,10 +393,7 @@ final class ManualReceiptService
             'lines_json' => json_encode($lines, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             'total_items' => $totalItems,
             'total_amount' => $totalAmount,
-            'discount_type' => $discountCents > 0 ? $form['discount_type'] : 'none',
-            'discount_value' => $discountCents > 0 ? number_format((float) $discountValue, 2, '.', '') : '0.00',
-            'discount_amount' => CartService::money($discountCents),
-            'discount_label' => $discountCents > 0 ? $nullable($form['discount_label']) : null,
+            ...Discount::fields($form['discount_type'], (float) $discountValue, $totalCents, $form['discount_label']),
             'shipping_amount' => $shippingAmount,
             'total_gross' => VatService::grossTotal($taxable, $vatAmount),
             'notes' => $nullable($form['notes']),
@@ -562,10 +568,17 @@ final class ManualReceiptService
         return in_array($locale, self::LOCALES, true) ? $locale : 'it';
     }
 
-    /** @return array{sku: string, name: string, size_eu: string, size_us: string, barcode: string, qty: string, unit_price: string} */
+    /** @return array<string, string> */
     private static function blankLine(): array
     {
-        return ['sku' => '', 'name' => '', 'size_eu' => '', 'size_us' => '', 'barcode' => '', 'qty' => '1', 'unit_price' => ''];
+        return ['sku' => '', 'name' => '', 'size_eu' => '', 'size_us' => '', 'barcode' => '', 'qty' => '1', 'unit_price' => '',
+            'discount_type' => 'percent', 'discount_value' => ''];
+    }
+
+    /** "10.00" → "10", "7.50" → "7,5" per i campi percentuale/sconto del form. */
+    private static function trimZeros(string $value): string
+    {
+        return rtrim(rtrim(self::formatInput($value), '0'), ',');
     }
 
     /** "89.90" → "89,90" per i campi del form (il parser accetta entrambi). */

@@ -6,6 +6,7 @@ namespace App\Service;
 
 use App\Repository\OrderRequestRepository;
 use App\Repository\ProductRepository;
+use App\Repository\UserRepository;
 use App\Support\Config;
 use App\Support\Lang;
 use App\Support\Session;
@@ -37,6 +38,7 @@ final class OrderService
         private readonly ShippingService $shipping,
         private readonly ReceiptService $receipts,
         private readonly DropshipOrderService $dropship,
+        private readonly UserRepository $users,
         private readonly Session $session,
         private readonly Config $config,
         private readonly Lang $lang,
@@ -160,14 +162,17 @@ final class OrderService
         // spedizione: forfait sotto soglia, gratuita da FREE_SHIPPING_MIN_ITEMS
         // pezzi; è accessoria ai beni, quindi entra nell'imponibile VAT
         $shipping = $this->shipping->amountFor($detail['total_items']);
-        $taxable = self::taxableBase($detail['total_amount'], $shipping);
+        // sconto fisso del cliente (/admin/clienti): sulla merce, prima dell'IVA
+        $userId = $this->session->userId();
+        $discount = Discount::forCustomer($userId !== null ? $this->users->findActive($userId) : null, $detail['total_amount']);
+        $taxable = self::taxableBase($detail['total_amount'], $shipping, $discount['discount_amount']);
         $vatAmount = VatService::vatAmount($taxable, $vat['rate']);
         $totalGross = VatService::grossTotal($taxable, $vatAmount);
         $snapshot = $this->buildSnapshot($detail);
         $snapshotJson = (string) json_encode($snapshot, JSON_UNESCAPED_UNICODE);
 
         $orderId = $this->orders->insert([
-            'user_id' => $this->session->userId(),
+            'user_id' => $userId,
             'customer_name' => $name,
             'company' => $company !== '' ? $company : null,
             'email' => $email,
@@ -185,6 +190,7 @@ final class OrderService
             'total_gross' => $totalGross,
             'total_items' => $detail['total_items'],
             'total_amount' => $detail['total_amount'],
+            ...$discount,
             'shipping_amount' => $shipping,
             'cart_snapshot' => $snapshotJson,
             'ship_to' => $shipTo,
@@ -222,6 +228,7 @@ final class OrderService
             'receipt_number' => null,
             'total_items' => $detail['total_items'],
             'total_amount' => $detail['total_amount'],
+            ...$discount,
             'shipping_amount' => $shipping,
             'cart_snapshot' => $snapshotJson,
             'ship_to' => $shipTo,
@@ -313,15 +320,18 @@ final class OrderService
     }
 
     /**
-     * Riallineamento admin delle quantità (es. stock cambiato durante l'attesa
-     * del bonifico): ricalcola subtotali, imponibile, VAT e totale mantenendo i
-     * prezzi unitari quotati alla richiesta. Con $renotify invia al cliente le
+     * Modifica admin di una richiesta: quantità (es. stock cambiato durante
+     * l'attesa del bonifico) e sconti, di riga e sul totale merce. Ricalcola
+     * subtotali, imponibile, VAT e totale partendo dai prezzi unitari quotati
+     * alla richiesta. Uno sconto non passato resta com'era. Con $renotify invia al cliente le
      * istruzioni di pagamento aggiornate. Solo per richieste 'pending'.
      *
      * @param array<int, mixed> $quantities indice riga snapshot => nuova qty (0 = rimuovi)
+     * @param array<int, mixed> $lineDiscounts indice riga snapshot => {type, value}; value vuoto = nessuno sconto
+     * @param array{type: string, value: string, label: string}|null $totalDiscount null = invariato
      * @return array{ok: bool, error: string|null, email_sent: bool|null}
      */
-    public function adminUpdate(int $orderId, array $quantities, bool $renotify): array
+    public function adminUpdate(int $orderId, array $quantities, bool $renotify, array $lineDiscounts = [], ?array $totalDiscount = null): array
     {
         $order = $this->orders->find($orderId);
         if ($order === null) {
@@ -334,6 +344,10 @@ final class OrderService
         $snapshot = json_decode(is_string($order['cart_snapshot'] ?? null) ? $order['cart_snapshot'] : '[]', true);
         $rawLines = is_array($snapshot) && is_array($snapshot['lines'] ?? null) ? $snapshot['lines'] : [];
 
+        $fail = fn (string $key, array $params = []): array => [
+            'ok' => false, 'error' => $this->lang->t($key, $params), 'email_sent' => null,
+        ];
+
         $lines = [];
         $totalItems = 0;
         $totalCents = 0;
@@ -345,33 +359,57 @@ final class OrderService
             if ($qty < 1) {
                 continue;
             }
-            $unitCents = CartService::cents((string) ($line['unit_price'] ?? '0'));
             $line['qty'] = $qty;
-            $line['subtotal'] = CartService::money($unitCents * $qty);
+            $posted = is_array($lineDiscounts[$i] ?? null) ? $lineDiscounts[$i] : [
+                'type' => $line['discount_type'] ?? 'percent',
+                'value' => $line['discount_value'] ?? '',
+            ];
+            $type = ($posted['type'] ?? '') === 'amount' ? 'amount' : 'percent';
+            $raw = is_string($posted['value'] ?? null) ? trim($posted['value']) : '';
+            $value = Discount::isBlank($raw) ? 0.0 : Discount::parse($type, $raw);
+            $line = $value !== null ? Discount::applyToLine($line, $type, $value) : null;
+            if ($line === null) {
+                return $fail('discount.error_line', ['row' => $i + 1]);
+            }
             $lines[] = $line;
             $totalItems += $qty;
-            $totalCents += $unitCents * $qty;
+            $totalCents += CartService::cents((string) $line['subtotal']);
         }
         if ($lines === []) {
             return ['ok' => false, 'error' => $this->lang->t('admin.edit_error_empty'), 'email_sent' => null];
         }
 
         $totalAmount = CartService::money($totalCents);
+        $totalDiscount ??= [
+            'type' => (string) ($order['discount_type'] ?? 'none'),
+            'value' => (string) ($order['discount_value'] ?? ''),
+            'label' => (string) ($order['discount_label'] ?? ''),
+        ];
+        $discountType = in_array($totalDiscount['type'], Discount::TYPES, true) ? $totalDiscount['type'] : 'none';
+        $discountValue = $discountType === 'none' ? 0.0 : Discount::parse($discountType, $totalDiscount['value']);
+        if ($discountValue === null) {
+            return $fail($discountType === 'percent' ? 'proforma.error_discount_percent' : 'proforma.error_discount_amount');
+        }
+        if (Discount::cents($discountType, $discountValue, $totalCents) > $totalCents) {
+            return $fail('proforma.error_discount_too_high');
+        }
+        $discount = Discount::fields($discountType, $discountValue, $totalCents, $this->cleanString($totalDiscount['label'], Discount::MAX_LABEL));
         // la spedizione segue le nuove quantità: scendere sotto soglia la
         // fa ricomparire (e viceversa)
         $shipping = $this->shipping->amountFor($totalItems);
-        $taxable = self::taxableBase($totalAmount, $shipping);
+        $taxable = self::taxableBase($totalAmount, $shipping, $discount['discount_amount']);
         $vatAmount = VatService::vatAmount($taxable, (float) ($order['vat_rate'] ?? 0));
         $totalGross = VatService::grossTotal($taxable, $vatAmount);
         $snapshotJson = (string) json_encode(['lines' => $lines], JSON_UNESCAPED_UNICODE);
 
-        if (!$this->orders->updateTotalsAndSnapshot($orderId, $totalItems, $totalAmount, $shipping, $vatAmount, $totalGross, $snapshotJson)) {
+        if (!$this->orders->updateTotalsAndSnapshot($orderId, $totalItems, $totalAmount, $shipping, $vatAmount, $totalGross, $snapshotJson, $discount)) {
             return ['ok' => false, 'error' => $this->lang->t('admin.order_not_pending'), 'email_sent' => null];
         }
         $this->logger->info('Richiesta riallineata da admin', ['order_id' => $orderId, 'total_items' => $totalItems]);
 
         $emailSent = null;
         if ($renotify) {
+            $order = $discount + $order;
             $order['total_items'] = $totalItems;
             $order['total_amount'] = $totalAmount;
             $order['shipping_amount'] = $shipping;
@@ -405,12 +443,14 @@ final class OrderService
     }
 
     /**
-     * Imponibile VAT = merce + spedizione (spesa accessoria alla cessione,
+     * Imponibile VAT = merce − sconto + spedizione (spesa accessoria alla cessione,
      * art. 12 DPR 633/72 · art. 78 Dir. 2006/112/CE: stessa aliquota dei beni).
      */
-    public static function taxableBase(string $netAmount, string $shippingAmount): string
+    public static function taxableBase(string $netAmount, string $shippingAmount, string $discountAmount = '0.00'): string
     {
-        return CartService::money(CartService::cents($netAmount) + CartService::cents($shippingAmount));
+        return CartService::money(
+            CartService::cents($netAmount) - CartService::cents($discountAmount) + CartService::cents($shippingAmount)
+        );
     }
 
     /**
