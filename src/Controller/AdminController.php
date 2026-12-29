@@ -21,6 +21,7 @@ use App\Service\OrderService;
 use App\Service\MarginPreview;
 use App\Service\PricingService;
 use App\Service\ReceiptService;
+use App\Service\ShippingAddress;
 use App\Service\ShippingService;
 use App\Service\SyncHealth;
 use App\Service\SizeCategory;
@@ -319,6 +320,7 @@ final class AdminController
 
         return $this->view->render($response, 'admin/order_detail.twig', [
             'order' => $order,
+            'ship' => ShippingAddress::forOrder($order),
             'lines' => $lines,
             'total_cost' => number_format($totalCost, 2, '.', ''),
             'margin' => number_format((float) ($order['total_amount'] ?? 0) - (float) ($order['discount_amount'] ?? 0) - $totalCost, 2, '.', ''),

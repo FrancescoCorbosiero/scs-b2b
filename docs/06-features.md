@@ -348,8 +348,15 @@ coordinate da `BANK_*` (con `BANK_IBAN` vuoto: invito a contattarci).
 ## /admin (password dedicata `ADMIN_PASSWORD_HASH`)
 
 Minimale, server-rendered (sempre in italiano):
-- **/admin/clienti — gestione account**: lista con stato (attivo / invito in
-  attesa / disattivato), ultimo accesso e conteggio ordini; creazione con
+- **/admin/clienti — gestione account**: lista con **indirizzo di spedizione** e
+  telefono in primo piano, stato (attivo / invito in
+  attesa / disattivato), ultimo accesso e conteggio ordini. "Copia" mette negli
+  appunti azienda, referente, indirizzo e telefono su più righe; "Modifica"
+  corregge via, CAP, città e telefono (non il paese, che decide l'IVA). Se il
+  profilo non ha un indirizzo completo si mostra quello dell'ultima richiesta,
+  segnalato; il filtro "Senza indirizzo" elenca gli account attivi che non ne
+  hanno nessuno. La ricerca copre anche via, città, CAP e telefono
+  (`App\Service\ShippingAddress`). Creazione (indirizzo facoltativo) con
   invio automatico dell'invito nella lingua del cliente; reinvio invito o
   reset; **sconto fisso** in percentuale (docs/04 § Sconti); disattivazione immediata (le sessioni attive decadono); **export
   Excel** (`/admin/clienti/export.xlsx`) di tutti gli account con anagrafica,
@@ -358,7 +365,8 @@ Minimale, server-rendered (sempre in italiano):
 - Elenco richieste d'ordine (stato del ciclo con badge e filtro, data, cliente,
   paese/regime VAT, numero ricevuta, pezzi, imponibile, stato invio email) con
   paginazione; dashboard con contatore "in attesa di pagamento"; dettaglio con
-  snapshot, indirizzo di spedizione, totali imponibile/VAT/lordo, costo
+  snapshot, riquadro **«Spedire a»** in testa (destinatario finale se è una
+  consegna al cliente del rivenditore) con "Copia", totali imponibile/VAT/lordo, costo
   fornitore, margine, **bottoni Conferma (pagamento ricevuto) / Annulla** e
   **download della ricevuta pro-forma PDF**.
 - **/admin/proforma — Pro-forma manuali** (decisioni del titolare del

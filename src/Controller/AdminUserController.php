@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Repository\OrderRequestRepository;
 use App\Repository\UserRepository;
 use App\Repository\VatRateRepository;
 use App\Service\Discount;
+use App\Service\ShippingAddress;
 use App\Service\UserService;
 use App\Support\Http;
 use App\Support\Lang;
@@ -20,7 +22,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 /**
  * /admin/clienti: creazione account con invito via email (link monouso per
  * impostare la password — mai password in chiaro), reinvio link, attiva/disattiva,
- * export XLSX della lista.
+ * dati di spedizione, export XLSX della lista.
  */
 final class AdminUserController
 {
@@ -32,13 +34,19 @@ final class AdminUserController
         private readonly VatRateRepository $vatRates,
         private readonly Lang $lang,
         private readonly XlsxWriter $xlsx,
+        private readonly OrderRequestRepository $orders,
     ) {
     }
 
     public function index(Request $request, Response $response): Response
     {
+        $lastAddress = $this->orders->lastAddressByUser();
+        $users = array_map(static fn (array $user): array => $user + [
+            'ship' => ShippingAddress::forCustomer($user, $lastAddress[(int) $user['id']] ?? null),
+        ], $this->users->all());
+
         return $this->view->render($response, 'admin/users.twig', [
-            'users' => $this->users->all(),
+            'users' => $users,
             'vat_countries' => $this->vatRates->all(),
         ]);
     }
@@ -97,6 +105,26 @@ final class AdminUserController
                 'name' => (string) $user['name'],
                 'percent' => TwigExtension::formatRate($percent),
             ]));
+        }
+
+        return Http::redirect($response, '/admin/clienti');
+    }
+
+    /** @param array<string, string> $args */
+    public function saveShipping(Request $request, Response $response, array $args): Response
+    {
+        $user = $this->users->find((int) ($args['id'] ?? 0));
+        if ($user === null) {
+            $this->session->flash('error', $this->lang->t('admin.order_not_found'));
+
+            return Http::redirect($response, '/admin/clienti');
+        }
+        $result = $this->userService->updateShipping((int) $user['id'], (array) ($request->getParsedBody() ?? []));
+        foreach ($result['errors'] as $error) {
+            $this->session->flash('error', $error);
+        }
+        if ($result['ok']) {
+            $this->session->flash('success', $this->lang->t('users.shipping_saved', ['name' => (string) $user['name']]));
         }
 
         return Http::redirect($response, '/admin/clienti');

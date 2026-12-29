@@ -229,6 +229,34 @@ final class UserServiceTest extends TestCase
     }
 
     /** Export /admin/clienti: stato come a schermo, mai l'hash della password. */
+    public function testAdminUpdatesShippingDataAndNothingElse(): void
+    {
+        $id = $this->createUser();
+        $before = $this->users->find($id);
+        $result = $this->service->updateShipping($id, [
+            'address_street' => ' Via Roma 1 ', 'address_zip' => '35100', 'address_city' => 'Padova',
+            'phone' => '+39 049 123', 'country' => 'DE', 'email' => 'altra@example.it',
+        ]);
+        self::assertTrue($result['ok']);
+        $after = $this->users->find($id);
+        self::assertSame('Via Roma 1', $after['address_street']);
+        self::assertSame('35100', $after['address_zip']);
+        self::assertSame('Padova', $after['address_city']);
+        self::assertSame('+39 049 123', $after['phone']);
+        foreach (['email', 'country_code', 'vat_number', 'name'] as $column) {
+            self::assertSame($before[$column], $after[$column]);
+        }
+    }
+
+    public function testShippingDataNeedsStreetZipAndCity(): void
+    {
+        $id = $this->createUser();
+        $result = $this->service->updateShipping($id, ['address_street' => 'Via Roma 1']);
+        self::assertFalse($result['ok']);
+        self::assertCount(2, $result['errors']);
+        self::assertNull($this->users->find($id)['address_street']);
+    }
+
     public function testExportTableListsAccountsWithStatusButNoPasswordHash(): void
     {
         $invited = $this->createUser('invitato@example.it');

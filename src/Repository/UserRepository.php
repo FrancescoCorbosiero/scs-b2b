@@ -84,6 +84,15 @@ final class UserRepository
         $stmt->execute([number_format($percent, 2, '.', ''), date('Y-m-d H:i:s'), $id]);
     }
 
+    /** Dati di spedizione corretti dall'admin (/admin/clienti); il paese resta quello del profilo. */
+    public function setShipping(int $id, string $street, string $city, string $zip, ?string $phone): void
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE users SET address_street = ?, address_city = ?, address_zip = ?, phone = ?, updated_at = ? WHERE id = ?'
+        );
+        $stmt->execute([$street, $city, $zip, $phone, date('Y-m-d H:i:s'), $id]);
+    }
+
     /** Il cambio paese dal selettore in header persiste sul profilo (utenti loggati). */
     public function setCountryCode(int $id, string $countryCode): void
     {

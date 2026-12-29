@@ -106,6 +106,34 @@ final class UserService
     }
 
     /**
+     * Indirizzo e telefono corretti dall'admin: servono via, CAP e città.
+     *
+     * @param array<string, mixed> $input
+     * @return array{ok: bool, errors: list<string>}
+     */
+    public function updateShipping(int $userId, array $input): array
+    {
+        $street = $this->clean($input['address_street'] ?? null, 255);
+        $city = $this->clean($input['address_city'] ?? null, 128);
+        $zip = $this->clean($input['address_zip'] ?? null, 16);
+        $phone = $this->clean($input['phone'] ?? null, 32);
+
+        $errors = [];
+        foreach (['street' => $street, 'zip' => $zip, 'city' => $city] as $field => $value) {
+            if ($value === '') {
+                $errors[] = $this->lang->t('order.error_' . $field);
+            }
+        }
+        if ($errors !== []) {
+            return ['ok' => false, 'errors' => $errors];
+        }
+        $this->users->setShipping($userId, $street, $city, $zip, $phone !== '' ? $phone : null);
+        $this->logger->info('Dati di spedizione aggiornati dall\'admin', ['user_id' => $userId]);
+
+        return ['ok' => true, 'errors' => []];
+    }
+
+    /**
      * Invia (o reinvia) il link di accesso: invito se la password non è mai
      * stata impostata, reset altrimenti. Ritorna true se l'email è partita.
      */

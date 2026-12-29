@@ -2,6 +2,7 @@
 {% import 'admin/_supplier_macros.twig' as sup %}
 {% import 'components/_ui.twig' as ui %}
 {% import 'components/_discount.twig' as disc %}
+{% import 'admin/_shipping.twig' as shipping %}
 
 {% block title %}{{ t('admin.order_detail') }} #{{ order.id }} — {{ t('admin.title') }}{% endblock %}
 
@@ -68,25 +69,39 @@
         </div>
 
         <aside class="space-y-4">
+            {# dove spedire: la prima cosa da leggere quando si prepara il pacco #}
+            <section class="rounded-xl border-2 border-ink bg-white p-5" aria-labelledby="ship-title">
+                <div class="mb-2 flex items-center justify-between gap-2">
+                    <h2 id="ship-title" class="text-xs font-bold uppercase tracking-wide text-muted">{{ t('shipping_view.ship_to') }}</h2>
+                    {% if ship.complete %}{{ shipping.copy_button(ship) }}{% endif %}
+                </div>
+                {% if ship.source == 'recipient' %}
+                    <p class="mb-1.5"><span class="inline-flex rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[10px] font-bold uppercase text-violet-700">{{ t('dropship.request_dropship_badge') }}</span></p>
+                {% endif %}
+                <div class="text-base leading-snug">
+                    {% if ship.company %}<span class="block font-semibold break-words">{{ ship.company }}</span>{% endif %}
+                    <span class="block break-words {{ ship.company ? '' : 'font-semibold' }}">{{ ship.name }}</span>
+                    {% if ship.complete or ship.street or ship.city or ship.zip %}
+                        <div class="mt-1.5">{{ shipping.lines(ship) }}</div>
+                    {% endif %}
+                    {% if not ship.complete %}
+                        <p class="mt-1.5">{{ ui.badge(t(ship.street or ship.city or ship.zip ? 'shipping_view.incomplete' : 'shipping_view.missing'), 'warn') }}</p>
+                    {% endif %}
+                    <p class="mt-1.5 text-sm">{{ ship.phone ? shipping.phone(ship.phone) : ui.badge(t('shipping_view.phone_missing'), 'warn') }}</p>
+                </div>
+                {% if ship.source == 'recipient' and (order.client_provides_label ?? 0) == 1 %}
+                    <p class="mt-2 text-xs font-bold text-violet-700">⚠ {{ t('dropship.request_own_label_badge') }}</p>
+                {% endif %}
+            </section>
             <div class="bg-white rounded-xl border border-neutral-200 p-5 text-sm space-y-2">
                 <p><span class="text-neutral-500">{{ t('admin.date') }}:</span> {{ order.created_at|when }}</p>
                 <p><span class="text-neutral-500">{{ t('admin.customer') }}:</span> <strong>{{ order.customer_name }}</strong>{% if order.company %} ({{ order.company }}){% endif %}</p>
                 <p><span class="text-neutral-500">Email:</span> <a class="underline" href="mailto:{{ order.email }}">{{ order.email }}</a></p>
                 <p><span class="text-neutral-500">{{ t('contact.phone') }}:</span> {{ order.phone }}</p>
                 {% if order.notes %}<p><span class="text-neutral-500">{{ t('order.notes') }}:</span> {{ order.notes }}</p>{% endif %}
-                {% if order.address_street %}
-                    <p><span class="text-neutral-500">{{ t('admin.shipping_address') }}:</span> {{ order.address_street }}, {{ order.address_zip }} {{ order.address_city }}</p>
-                {% endif %}
-                {# dropshipping richiesto dal rivenditore: consegna al SUO cliente finale #}
-                {% if (order.ship_to ?? 'reseller') == 'customer' %}
-                    <div class="rounded-lg bg-violet-50 border border-violet-200 px-3 py-2 space-y-1">
-                        <p class="text-xs font-bold uppercase text-violet-700">{{ t('dropship.request_dropship_badge') }}</p>
-                        <p><strong>{{ order.recipient_name }}</strong> — {{ order.recipient_street }}, {{ order.recipient_zip }} {{ order.recipient_city }} ({{ order.recipient_country }})</p>
-                        <p class="text-xs text-neutral-500">{{ t('contact.phone') }}: {{ order.recipient_phone }}</p>
-                        {% if (order.client_provides_label ?? 0) == 1 %}
-                            <p class="text-xs font-bold text-violet-700">⚠ {{ t('dropship.request_own_label_badge') }}</p>
-                        {% endif %}
-                    </div>
+                {# consegna al cliente finale: l'indirizzo del rivenditore resta tra i suoi dati #}
+                {% if ship.source == 'recipient' and order.address_street %}
+                    <p><span class="text-neutral-500">{{ t('users.export_street') }}:</span> {{ order.address_street }}, {{ order.address_zip }} {{ order.address_city }}</p>
                 {% endif %}
                 <p><span class="text-neutral-500">{{ t('admin.country') }}:</span> <span class="font-bold">{{ order.country_code ?? 'IT' }}</span> — {{ t('country.' ~ (order.country_code ?? 'IT')) }}</p>
                 {% if order.vat_number %}<p><span class="text-neutral-500">{{ t('admin.vat_number') }}:</span> <span class="font-mono">{{ order.vat_number }}</span></p>{% endif %}
