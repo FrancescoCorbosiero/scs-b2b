@@ -437,13 +437,26 @@ Minimale, server-rendered (sempre in italiano):
   - **Destinatario e merce si leggono dal documento collegato**, mai ricopiati:
     modificandolo cambia anche il DDT. Le righe con stesso SKU e descrizione
     diventano una sola, con le taglie ("42 ×2, 43 ×1").
-  - Suoi sono: data, causale (reso, conto estimatorio, vendita normale),
+  - Suoi sono: data, causale (vendita, conto estimatorio, reso o altra, scritta a mano), porto,
+    numero colli, peso, aspetto esteriore dei beni,
     trasporto a cura di, vettore, luogo di partenza (vuoto = sede), luogo di
     consegna (vuoto = indirizzo del cliente o, per gli ordini, «Spedire a»), data e ora di partenza, note. I
     campi vuoti si stampano come righe da compilare a penna.
-  - **PDF** (`receipt/ddt.twig`) sul modulo cartaceo del titolare, 10 righe
-    minime, **senza prezzi**, nella lingua del documento; mittente dai
-    `CONTACT_*` del `.env`.
+  - **PDF** (`receipt/ddt.twig`) con i dati del modulo del titolare,
+    impaginato come la stampa di un gestionale: bianco e nero, riquadri a filo,
+    niente effetti grafici (scelta del titolare, 30/12/2026). **Senza prezzi**,
+    nella lingua del documento. Logo: `public/logo-documenti.png` (il logo B2B
+    del sito in nero su trasparente, per il foglio bianco), se manca `public/logo.png`; il segnaposto
+    del repository non si stampa mai.
+    Contiene quanto chiede l'art. 1, c. 3, DPR 472/1996 (numero, data, mittente e
+    destinatario, vettore, natura, qualità e quantità dei beni) più causale,
+    firme (mittente, conducente, destinatario) e «pag. n di N». Mittente dai
+    `CONTACT_*` del `.env` (sede: `LEGAL_REGISTERED_OFFICE` se diversa, REA:
+    `LEGAL_REA`), con il titolare della ditta individuale (`CONTACT_OWNER_NAME`,
+    poi `LEGAL_OWNER_NAME`).
+  - **Cosa manca**: il modulo elenca i dati ancora vuoti (P.IVA nostra o del
+    cliente, indirizzo, vettore, partenza); è un avviso, non blocca l'invio. La
+    data di partenza non può precedere quella del DDT.
   - Registro con ricerca (numero DDT o pro-forma, `#ordine`, cliente, azienda).
 - **/admin/newsletter — Newsletter** (docs/11): scelta tra modelli
   grafici pronti (Natale, nuovi arrivi, …) e testo libero, editor semplice (oggetto,

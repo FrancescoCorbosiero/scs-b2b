@@ -184,6 +184,8 @@ final class AdminTransportDocumentController
             'rows' => TransportDocumentService::rows($source['lines']),
             'reasons' => TransportDocumentService::REASONS,
             'transport_by' => TransportDocumentService::TRANSPORT_BY,
+            'ports' => TransportDocumentService::PORTS,
+            'missing' => $this->transport->missing($ddt, $source),
             'default_departure' => $this->config->str('CONTACT_ADDRESS'),
             'default_delivery' => TransportDocumentService::deliveryAddress($source, $this->lang),
         ]);

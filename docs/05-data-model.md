@@ -197,7 +197,9 @@ Schema indicativo: rifinire in fase di implementazione mantenendo nomi e semanti
 - `manual_receipt_id` FK NULL **oppure** `order_request_id` FK NULL (migrazione
   0029): destinatario, merce e lingua si leggono da lì; al massimo un DDT
   `issued` per documento (garantito da `TransportDocumentService`)
-- `doc_date` DATE, `reason` ('return'|'consignment'|'sale'), `transport_by`
+- `reason_other` (causale a mano, solo con `reason='other'`), `packages`, `weight_kg`,
+  `appearance`, `port` ('prepaid'|'collect') NULL (migrazione 0030)
+- `doc_date` DATE, `reason` ('sale'|'consignment'|'return'|'other'), `transport_by`
   NULL ('sender'|'recipient'|'carrier'), `carrier`, `notes` NULL
 - `departure_place` NULL (= sede), `delivery_place` NULL (= indirizzo del
   cliente), `departure_date` DATE NULL, `departure_time` 'HH:MM' NULL

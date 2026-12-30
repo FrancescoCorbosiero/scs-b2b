@@ -86,7 +86,7 @@ final class ReceiptService
     }
 
     /** A4 da HTML già composto: ricevute, pro-forma e DDT (TransportDocumentService). */
-    public function pdfFromHtml(string $html): string
+    public function pdfFromHtml(string $html, ?string $pageLabel = null): string
     {
         $options = new Options();
         $options->set('isRemoteEnabled', false); // nessuna risorsa esterna nel PDF
@@ -95,6 +95,14 @@ final class ReceiptService
         $dompdf->loadHtml($html, 'UTF-8');
         $dompdf->setPaper('A4');
         $dompdf->render();
+        if ($pageLabel !== null) {
+            // {PAGE_NUM} e {PAGE_COUNT}: il totale si conosce solo a impaginazione finita
+            $canvas = $dompdf->getCanvas();
+            $metrics = $dompdf->getFontMetrics();
+            $font = $metrics->getFont('Helvetica');
+            $width = $metrics->getTextWidth(strtr($pageLabel, ['{PAGE_NUM}' => '1', '{PAGE_COUNT}' => '1']), $font, 7);
+            $canvas->page_text($canvas->get_width() - 25.5 - $width, $canvas->get_height() - 25, $pageLabel, $font, 7);
+        }
 
         return (string) $dompdf->output();
     }

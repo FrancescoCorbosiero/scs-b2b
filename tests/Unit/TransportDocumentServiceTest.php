@@ -23,7 +23,7 @@ use Psr\Log\NullLogger;
 
 /**
  * DDT di pro-forma e richieste d'ordine (/admin/ddt): serie propria, un solo
- * DDT emesso per documento, merce raggruppata, PDF come il modulo, invio da
+ * DDT emesso per documento, merce raggruppata, PDF con i dati di legge, invio da
  * solo o allegato.
  */
 final class TransportDocumentServiceTest extends TestCase
@@ -171,30 +171,35 @@ final class TransportDocumentServiceTest extends TestCase
         self::assertSame(['40', 4], [TransportDocumentService::rows([$twice, $twice])[0]['sizes'], TransportDocumentService::rows([$twice, $twice])[0]['qty']]);
     }
 
-    public function testTheDocumentHasTheFieldsOfTheFormAndNoPrices(): void
+    public function testTheDocumentHasTheFieldsRequiredByLawAndNoPrices(): void
     {
         $receipt = $this->receipt();
-        $ddt = ['reason' => 'consignment', 'carrier' => 'BRT', 'departure_date' => '2026-12-30', 'departure_time' => '09:30'] + $this->ddtOf($receipt['id']);
+        $ddt = ['reason' => 'consignment', 'transport_by' => 'carrier', 'carrier' => 'BRT', 'departure_date' => '2026-12-30', 'departure_time' => '09:30', 'packages' => 2, 'weight_kg' => '12.50', 'appearance' => 'Scatole', 'port' => 'prepaid'] + $this->ddtOf($receipt['id']);
         $html = $this->service->renderHtml($ddt, $receipt);
         $text = self::text($html);
 
         foreach ([
-            'DOCUMENTO DI TRASPORTO (DDT)', $ddt['ddt_number'], 'Ragione Sociale: Rossi Sneakers — Mario Rossi',
-            'Indirizzo: Via Roma 1, 20121 Milano', 'P.IVA/CF: 00000000000', 'P.IVA/CF: IT01234567890', 'Tel.: 340123',
-            'X Conto estimatorio', '42 ×2, 43 ×1', 'VETTORE: BRT', 'LUOGO DI PARTENZA: Via Paolo Ricci 12/a, 76121 Barletta (BT)',
-            'LUOGO DI CONSEGNA: Via Roma 1, 20121 Milano', '30/12/2026 - 09:30', 'Firma conducente',
+            'DOCUMENTO DI TRASPORTO (D.D.T.)', $ddt['ddt_number'], 'Ditta individuale di Vanessa de Vincenzo', 'P.IVA / C.F. 00000000000',
+            'Destinatario Rossi Sneakers Via Roma 1, 20121 Milano P.IVA / C.F. IT01234567890 Referente Mario Rossi - Tel. 340123',
+            'Causale del trasporto Conto estimatorio', 'Pro-forma ' . $receipt['receipt_number'], 'Porto Franco', '42 ×2, 43 ×1', 'Totale pezzi 6',
+            'Vettore (ditta, sede, P.IVA) BRT', 'Luogo di partenza Via Paolo Ricci 12/a, 76121 Barletta (BT)',
+            'Luogo di consegna Via Roma 1, 20121 Milano', '30/12/2026 09:30', 'Numero colli 2', 'Peso 12,5 kg', 'Scatole',
+            'Firma del conducente', 'Firma del destinatario', 'D.P.R. 14 agosto 1996, n. 472',
         ] as $expected) {
             self::assertStringContainsString($expected, $text);
         }
         self::assertStringNotContainsString('89,90', $text);
         self::assertStringNotContainsString('€', $text);
-        self::assertStringNotContainsString('X Vendita normale', $text);
-        // righe numerate 1–10 come il modulo, senza ripetizioni
-        preg_match_all('~<td class="center"><strong>(\d+)</strong></td>~', $html, $m);
-        self::assertSame(array_map(strval(...), range(1, 10)), $m[1]);
+        self::assertStringNotContainsString('Vendita', $text);
+        self::assertSame(1, substr_count($html, '<div class="value">&nbsp;</div>'), 'vuote solo le annotazioni');
+
+        // campi vuoti: righe da compilare a penna; causale scritta a mano
+        $blank = $this->service->renderHtml(['reason' => 'other', 'reason_other' => 'Riparazione'] + $this->ddtOf($receipt['id']), $receipt);
+        self::assertSame(8, substr_count($blank, '<div class="value">&nbsp;</div>'));
+        self::assertStringContainsString('Causale del trasporto Riparazione', self::text($blank));
 
         $english = self::text($this->service->renderHtml($ddt, ['locale' => 'en'] + $receipt));
-        self::assertStringContainsString('TRANSPORT DOCUMENT (DDT)', $english);
+        self::assertStringContainsString('TRANSPORT DOCUMENT (D.D.T.)', $english);
         self::assertDoesNotMatchRegularExpression('/ddt_doc\./', $english);
     }
 
@@ -211,6 +216,70 @@ final class TransportDocumentServiceTest extends TestCase
         $ok = $this->service->validate(['doc_date' => date('Y') . '-06-01', 'reason' => 'return', 'transport_by' => 'boh', 'notes' => "  a\n b "], $ddt);
         self::assertTrue($ok['ok'], implode("\n", $ok['errors']));
         self::assertSame(['return', null, null, 'a b'], [$ok['data']['reason'], $ok['data']['transport_by'], $ok['data']['delivery_place'], $ok['data']['notes']]);
+    }
+
+    public function testTheLogoIsPrintedButNeverThePlaceholder(): void
+    {
+        $root = sys_get_temp_dir() . '/ddt-logo-' . bin2hex(random_bytes(4));
+        mkdir($root . '/public', 0777, true);
+        $site = $root . '/public/logo.png';
+        $documents = $root . '/public/logo-documenti.png';
+        try {
+            self::assertNull(TransportDocumentService::logo($root));
+            copy(dirname(__DIR__, 2) . '/public/placeholder.svg', $site);
+            self::assertSame($site, TransportDocumentService::logo($root));
+            copy($site, $documents);
+            self::assertSame($documents, TransportDocumentService::logo($root), 'la versione per i documenti vince');
+            unlink($documents);
+            // il logo.png del repository è un segnaposto: sul server c'è quello vero
+            copy(dirname(__DIR__, 2) . '/public/logo.png', $site);
+            $placeholder = sha1_file($site) === TransportDocumentService::PLACEHOLDER_LOGO_SHA1;
+            self::assertSame($placeholder ? null : $site, TransportDocumentService::logo($root));
+        } finally {
+            array_map(unlink(...), array_filter([$site, $documents], is_file(...)));
+            rmdir($root . '/public');
+            rmdir($root);
+        }
+
+        $receipt = $this->receipt();
+        self::assertStringContainsString('/public/logo-documenti.png"', $this->service->renderHtml($this->ddtOf($receipt['id']), $receipt));
+    }
+
+    public function testTransportDetailsAreValidatedAndSaved(): void
+    {
+        $ddt = $this->ddtOf($this->receipt()['id']);
+        $date = $ddt['doc_date'];
+        $check = fn (array $input): array => $this->service->validate($input + ['doc_date' => $date, 'reason' => 'sale'], $ddt);
+
+        self::assertCount(1, $check(['reason' => 'other'])['errors']);
+        self::assertCount(1, $check(['packages' => '0'])['errors']);
+        self::assertCount(1, $check(['weight_kg' => 'tanto'])['errors']);
+        self::assertCount(1, $check(['weight_kg' => '0'])['errors']);
+        $before = date('Y-m-d', (int) strtotime($date . ' -1 day'));
+        self::assertCount(1, $check(['departure_date' => $before])['errors'], 'il DDT precede la partenza');
+        self::assertNull($check(['reason_other' => 'resto'])['data']['reason_other']);
+
+        $ok = $check(['reason' => 'other', 'reason_other' => 'Comodato', 'packages' => '3', 'weight_kg' => '12,5', 'appearance' => 'Pallet', 'port' => 'collect', 'departure_date' => $date]);
+        self::assertTrue($ok['ok'], implode("\n", $ok['errors']));
+        self::assertTrue($this->documents->update($ddt['id'], $ok['data']));
+        $saved = $this->documents->find($ddt['id']);
+        self::assertNotNull($saved);
+        self::assertSame(['Comodato', 3, '12.5', 'Pallet', 'collect'], [$saved['reason_other'], (int) $saved['packages'], $saved['weight_kg'], $saved['appearance'], $saved['port']]);
+    }
+
+    public function testTheAdminIsToldWhatIsMissing(): void
+    {
+        $receipt = $this->receipt();
+        $ddt = $this->ddtOf($receipt['id']);
+        self::assertSame(['transport_by', 'departure_date'], $this->service->missing($ddt, $receipt));
+        self::assertSame(
+            ['recipient_address', 'recipient_vat', 'carrier'],
+            $this->service->missing(['transport_by' => 'carrier', 'departure_date' => '2026-12-30'] + $ddt, ['address_city' => '', 'vat_number' => ''] + $receipt),
+        );
+        $italian = require dirname(__DIR__, 2) . '/lang/it.php';
+        foreach (['sender_vat', 'recipient_address', 'recipient_vat', 'transport_by', 'carrier', 'departure_date'] as $key) {
+            self::assertArrayHasKey('ddt.missing_' . $key, $italian);
+        }
     }
 
     /** @return list<array<string, mixed>> email trattenute */
@@ -298,10 +367,10 @@ final class TransportDocumentServiceTest extends TestCase
         self::assertNotSame($id, $this->ddtOf(1)['id']);
 
         $text = self::text($this->service->renderHtml($ddt, $order));
-        self::assertStringContainsString('Neri Shoes — Anna Neri', $text);
+        self::assertStringContainsString('Neri Shoes Via Po 2, 10100 Torino', $text);
         self::assertStringContainsString("42\u{00A0}×2, 43\u{00A0}×1", html_entity_decode($this->service->renderHtml($ddt, $order)));
-        self::assertStringContainsString('Rif. ordine #' . $order['id'], $text);
-        self::assertStringContainsString('LUOGO DI CONSEGNA: Via Po 2, 10100 Torino', $text);
+        self::assertStringContainsString('Ordine #' . $order['id'], $text);
+        self::assertStringContainsString('Luogo di consegna Via Po 2, 10100 Torino', $text);
 
         self::assertSame(1, $this->documents->paginate(1, 25, 'neri')['total']);
         self::assertSame(1, $this->documents->paginate(1, 25, '#' . $order['id'])['total']);
@@ -314,8 +383,8 @@ final class TransportDocumentServiceTest extends TestCase
             'recipient_zip' => '75001', 'recipient_country' => 'FR', 'recipient_phone' => '1',
         ]);
         $text = self::text($this->service->renderHtml(['ddt_number' => 'DDT-X', 'status' => 'issued'] + TransportDocumentService::defaults(), $order));
-        self::assertStringContainsString('LUOGO DI CONSEGNA: Luca Blu, Rue A 3, 75001 Paris, Francia', $text);
-        self::assertStringContainsString('Indirizzo: Via Po 2, 10100 Torino', $text, 'il destinatario resta il cliente');
+        self::assertStringContainsString('Luogo di consegna Luca Blu, Rue A 3, 75001 Paris, Francia', $text);
+        self::assertStringContainsString('Neri Shoes Via Po 2, 10100 Torino', $text, 'il destinatario resta il cliente');
     }
 
     public function testConfirmingAnOrderCanCreateAndAttachTheDdt(): void

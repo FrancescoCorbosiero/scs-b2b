@@ -22,6 +22,9 @@ final class LegalPages
     /** documento => percorso pubblico */
     public const PATHS = ['privacy' => '/privacy', 'cookie' => '/cookie', 'terms' => '/termini'];
 
+    /** Titolare della ditta individuale, se il .env non dice altro. */
+    private const DEFAULT_OWNER = 'Vanessa de Vincenzo';
+
     public function __construct(
         private readonly Config $config,
         private readonly Lang $lang,
@@ -97,7 +100,7 @@ final class LegalPages
         return [
             ':site' => (string) preg_replace('~^https?://~', '', rtrim($this->config->str('APP_URL', 'https://b2b.shoesclothingstore.com'), '/')),
             ':company' => $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING'),
-            ':owner' => $this->lang->t('legal.owner', ['name' => $this->config->str('LEGAL_OWNER_NAME', 'Vanessa de Vincenzo')]),
+            ':owner' => $this->lang->t('legal.owner', ['name' => $this->config->str('LEGAL_OWNER_NAME', self::DEFAULT_OWNER)]),
             ':registered_office' => $this->config->str('LEGAL_REGISTERED_OFFICE', $this->config->str('CONTACT_ADDRESS', 'Via Paolo Ricci 12/a, 76121 Barletta (BT)')),
             ':vat_part' => $vat !== '' ? $this->lang->t('legal.vat_part', ['vat' => $vat]) : '',
             ':rea_part' => $rea !== '' ? $this->lang->t('legal.rea_part', ['rea' => $rea]) : '',
@@ -117,6 +120,12 @@ final class LegalPages
     private function vatNumber(): string
     {
         return self::stripVatLabel($this->config->str('CONTACT_VAT'));
+    }
+
+    /** Titolare da stampare sui documenti: lo stesso di ricevute e pagine legali. */
+    public static function ownerName(Config $config): string
+    {
+        return $config->str('CONTACT_OWNER_NAME', $config->str('LEGAL_OWNER_NAME', self::DEFAULT_OWNER));
     }
 
     /** "P.IVA 012…" → "012…" */
