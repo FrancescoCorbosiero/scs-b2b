@@ -1,0 +1,31 @@
+{# Di nuovo disponibili: un elenco compatto, come la bolla di un carico arrivato. #}
+{% extends 'emails/newsletter/_base.twig' %}
+{% import 'emails/newsletter/_parts.twig' as parts %}
+
+{% block content %}
+    <tr>
+        <td class="px" style="padding:44px 32px 30px;">
+            {{ parts.title(title, '#141414', 50) }}
+            <div style="padding-top:20px;font-size:18px;line-height:1.6;color:#45433E;">{{ body_html|raw }}</div>
+        </td>
+    </tr>
+    <tr>
+        <td class="px" style="padding:0 32px 10px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:3px solid #141414;">
+                {% for p in products %}
+                    <tr>
+                        <td width="112" valign="middle" style="width:112px;padding:14px 0;border-bottom:1px solid #C9C4B8;">
+                            <table role="presentation" width="112" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#ffffff" style="background:#ffffff;padding:6px;">{{ parts.photo(p, 100) }}</td></tr></table>
+                        </td>
+                        <td valign="middle" style="padding:14px 0 14px 18px;border-bottom:1px solid #C9C4B8;">
+                            <span style="font-size:12px;line-height:1.4;color:#6F6C66;"><strong style="text-transform:uppercase;letter-spacing:0.025em;">{{ p.brand }}</strong>&nbsp; <span style="font-family:Menlo,Consolas,'Courier New',monospace;">{{ p.sku }}</span></span><br>
+                            <a href="{{ p.url }}" style="font-family:'Archivo Variable',Arial,sans-serif;font-stretch:112%;font-size:18px;line-height:1.3;font-weight:bold;letter-spacing:-0.02em;color:#141414;text-decoration:none;">{{ p.name }}</a><br>
+                            <a href="{{ p.url }}" style="display:inline-block;padding-top:6px;font-size:14px;font-weight:bold;line-height:1.4;color:#141414;text-decoration:underline;">{{ t('newsletter_tpl.di-nuovo-disponibili.product_cta') }}</a>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </table>
+        </td>
+    </tr>
+    <tr><td class="px" style="padding:26px 32px 44px;">{{ parts.button(catalog_url, t('newsletter_tpl.di-nuovo-disponibili.cta')) }}</td></tr>
+{% endblock %}

@@ -1,0 +1,29 @@
+{# Estate: ombrellone e telo visti dall'alto, fascia ambra come nella home. #}
+{% extends 'emails/newsletter/_base.twig' %}
+{% import 'emails/newsletter/_parts.twig' as parts %}
+
+{% block content %}
+    <tr>
+        <td bgcolor="#F5B400" style="background:#F5B400;">
+            <img src="{{ art_url }}/estate.jpg" alt="" width="640" style="display:block;width:100%;max-width:640px;height:auto;border:0;">
+        </td>
+    </tr>
+    <tr>
+        <td class="px" bgcolor="#F5B400" style="background:#F5B400;padding:32px 32px 40px;">
+            {{ parts.title(title, '#141414', 56) }}
+            <div style="padding:22px 0 12px;font-size:18px;line-height:1.6;color:#141414;">{{ body_html|raw }}</div>
+            {{ parts.button(catalog_url, t('newsletter_tpl.estate.cta'), true) }}
+        </td>
+    </tr>
+    {% if products %}
+        <tr><td class="px" style="padding:28px 26px {{ dates ? '8px' : '28px' }};">{{ parts.grid(products, t('newsletter_email.product_cta')) }}</td></tr>
+    {% endif %}
+    {% if dates %}
+        <tr>
+            <td class="px-cal" style="padding:28px 26px 38px;">
+                {{ parts.dates_heading(t('newsletter_email.dates_closing')) }}
+                {{ parts.calendar(dates) }}
+            </td>
+        </tr>
+    {% endif %}
+{% endblock %}

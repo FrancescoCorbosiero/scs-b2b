@@ -1,0 +1,20 @@
+{# Black Friday: tutto inchiostro, titolo a tutta larghezza, scadenza sul nastro
+   ambra. Nessuno sconto promesso dal modello: le condizioni le scrive l'admin. #}
+{% extends 'emails/newsletter/_base.twig' %}
+{% import 'emails/newsletter/_parts.twig' as parts %}
+
+{% block content %}
+    <tr>
+        <td class="px" bgcolor="#0B0B0B" style="background:#0B0B0B;padding:52px 32px 36px;">
+            {{ parts.title(title, '#ffffff', 104) }}
+            <div style="padding-top:26px;font-size:18px;line-height:1.6;color:#DDD9CF;">{{ body_html|raw }}</div>
+        </td>
+    </tr>
+    {% for d in dates %}
+        <tr>
+            <td class="px" bgcolor="#F5B400" style="background:#F5B400;padding:18px 32px;font-size:20px;line-height:1.35;color:#141414;">{{ d.label }} <strong>{{ d.weekday }} {{ d.day }} {{ d.month }}</strong></td>
+        </tr>
+    {% endfor %}
+    <tr><td class="px" bgcolor="#0B0B0B" style="background:#0B0B0B;padding:28px 26px 10px;">{{ parts.grid(products, t('newsletter_email.product_cta')) }}</td></tr>
+    <tr><td class="px" bgcolor="#0B0B0B" style="background:#0B0B0B;padding:20px 32px 48px;">{{ parts.button(catalog_url, t('newsletter_tpl.black-friday.cta')) }}</td></tr>
+{% endblock %}
