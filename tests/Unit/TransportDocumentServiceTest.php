@@ -179,27 +179,27 @@ final class TransportDocumentServiceTest extends TestCase
         $text = self::text($html);
 
         foreach ([
-            'Documento di trasporto', $ddt['ddt_number'], 'Ditta individuale di Vanessa de Vincenzo', 'P.IVA / C.F. 00000000000',
-            'Destinatario Rossi Sneakers Referente: Mario Rossi Via Roma 1, 20121 Milano P.IVA / C.F. IT01234567890 Tel. 340123',
+            'DOCUMENTO DI TRASPORTO (D.D.T.)', $ddt['ddt_number'], 'Ditta individuale di Vanessa de Vincenzo', 'P.IVA / C.F. 00000000000',
+            'Destinatario Rossi Sneakers Via Roma 1, 20121 Milano P.IVA / C.F. IT01234567890 Referente Mario Rossi - Tel. 340123',
             'Causale del trasporto Conto estimatorio', 'Pro-forma ' . $receipt['receipt_number'], 'Porto Franco', '42 ×2, 43 ×1', 'Totale pezzi 6',
             'Vettore (ditta, sede, P.IVA) BRT', 'Luogo di partenza Via Paolo Ricci 12/a, 76121 Barletta (BT)',
             'Luogo di consegna Via Roma 1, 20121 Milano', '30/12/2026 09:30', 'Numero colli 2', 'Peso 12,5 kg', 'Scatole',
-            'Firma del conducente', 'Firma del destinatario', 'DPR 14 agosto 1996, n. 472',
+            'Firma del conducente', 'Firma del destinatario', 'D.P.R. 14 agosto 1996, n. 472',
         ] as $expected) {
             self::assertStringContainsString($expected, $text);
         }
         self::assertStringNotContainsString('89,90', $text);
         self::assertStringNotContainsString('€', $text);
         self::assertStringNotContainsString('Vendita', $text);
-        self::assertStringNotContainsString('class="blank"', $html);
+        self::assertSame(1, substr_count($html, '<div class="value">&nbsp;</div>'), 'vuote solo le annotazioni');
 
         // campi vuoti: righe da compilare a penna; causale scritta a mano
         $blank = $this->service->renderHtml(['reason' => 'other', 'reason_other' => 'Riparazione'] + $this->ddtOf($receipt['id']), $receipt);
-        self::assertSame(7, substr_count($blank, 'class="blank"'));
+        self::assertSame(8, substr_count($blank, '<div class="value">&nbsp;</div>'));
         self::assertStringContainsString('Causale del trasporto Riparazione', self::text($blank));
 
         $english = self::text($this->service->renderHtml($ddt, ['locale' => 'en'] + $receipt));
-        self::assertStringContainsString('Transport document', $english);
+        self::assertStringContainsString('TRANSPORT DOCUMENT (D.D.T.)', $english);
         self::assertDoesNotMatchRegularExpression('/ddt_doc\./', $english);
     }
 
@@ -216,6 +216,29 @@ final class TransportDocumentServiceTest extends TestCase
         $ok = $this->service->validate(['doc_date' => date('Y') . '-06-01', 'reason' => 'return', 'transport_by' => 'boh', 'notes' => "  a\n b "], $ddt);
         self::assertTrue($ok['ok'], implode("\n", $ok['errors']));
         self::assertSame(['return', null, null, 'a b'], [$ok['data']['reason'], $ok['data']['transport_by'], $ok['data']['delivery_place'], $ok['data']['notes']]);
+    }
+
+    public function testTheLogoIsPrintedButNeverThePlaceholder(): void
+    {
+        $root = sys_get_temp_dir() . '/ddt-logo-' . bin2hex(random_bytes(4));
+        mkdir($root . '/public', 0777, true);
+        $site = $root . '/public/logo.png';
+        $documents = $root . '/public/logo-documenti.png';
+        try {
+            self::assertNull(TransportDocumentService::logo($root));
+            copy(dirname(__DIR__, 2) . '/public/placeholder.svg', $site);
+            self::assertSame($site, TransportDocumentService::logo($root));
+            copy($site, $documents);
+            self::assertSame($documents, TransportDocumentService::logo($root), 'la versione per i documenti vince');
+        } finally {
+            array_map(unlink(...), array_filter([$site, $documents], is_file(...)));
+            rmdir($root . '/public');
+            rmdir($root);
+        }
+
+        // il segnaposto del repository, che sul server si sostituisce con il logo vero
+        $placeholder = sha1_file(dirname(__DIR__, 2) . '/public/logo.png') === TransportDocumentService::PLACEHOLDER_LOGO_SHA1;
+        self::assertSame($placeholder, TransportDocumentService::logo(dirname(__DIR__, 2)) === null);
     }
 
     public function testTransportDetailsAreValidatedAndSaved(): void
@@ -340,7 +363,7 @@ final class TransportDocumentServiceTest extends TestCase
         self::assertNotSame($id, $this->ddtOf(1)['id']);
 
         $text = self::text($this->service->renderHtml($ddt, $order));
-        self::assertStringContainsString('Neri Shoes Referente: Anna Neri', $text);
+        self::assertStringContainsString('Neri Shoes Via Po 2, 10100 Torino', $text);
         self::assertStringContainsString("42\u{00A0}×2, 43\u{00A0}×1", html_entity_decode($this->service->renderHtml($ddt, $order)));
         self::assertStringContainsString('Ordine #' . $order['id'], $text);
         self::assertStringContainsString('Luogo di consegna Via Po 2, 10100 Torino', $text);
@@ -357,7 +380,7 @@ final class TransportDocumentServiceTest extends TestCase
         ]);
         $text = self::text($this->service->renderHtml(['ddt_number' => 'DDT-X', 'status' => 'issued'] + TransportDocumentService::defaults(), $order));
         self::assertStringContainsString('Luogo di consegna Luca Blu, Rue A 3, 75001 Paris, Francia', $text);
-        self::assertStringContainsString('Referente: Anna Neri Via Po 2, 10100 Torino', $text, 'il destinatario resta il cliente');
+        self::assertStringContainsString('Neri Shoes Via Po 2, 10100 Torino', $text, 'il destinatario resta il cliente');
     }
 
     public function testConfirmingAnOrderCanCreateAndAttachTheDdt(): void

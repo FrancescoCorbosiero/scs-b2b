@@ -792,14 +792,14 @@ return [
     'newsletter_tpl.personalizzato.message' => "# Hi {nome}!\n\nWrite **whatever you like** here, as in a normal email:\n- headings and bold\n- bullet lists\n- links and featured products",
 
     // DDT, transport document of a pro-forma (PDF)
-    'ddt_doc.title' => 'Transport document',
+    'ddt_doc.title' => 'Transport document (D.D.T.)',
     'ddt_doc.number' => 'Number',
     'ddt_doc.date' => 'Date',
     'ddt_doc.sender' => 'Sender',
     'ddt_doc.recipient' => 'Recipient',
     'ddt_doc.contact' => 'Contact',
     'ddt_doc.vat' => 'VAT / tax no.',
-    'ddt_doc.phone' => 'Phone',
+    'ddt_doc.phone' => 'Tel.',
     'ddt_doc.reason' => 'Reason for transport',
     'ddt_doc.reason_sale' => 'Sale',
     'ddt_doc.reason_consignment' => 'Consignment sale',
@@ -832,6 +832,6 @@ return [
     'ddt_doc.sign_sender' => 'Sender\'s signature',
     'ddt_doc.sign_driver' => 'Driver\'s signature',
     'ddt_doc.sign_recipient' => 'Recipient\'s signature',
-    'ddt_doc.legal' => 'Transport document issued under art. 1(3) of Italian Presidential Decree no. 472 of 14 August 1996.',
+    'ddt_doc.legal' => 'Italian Decree D.P.R. 472 of 14 August 1996, art. 1(3)',
     'ddt_doc.page' => 'page :n of :total',
 ];

@@ -442,8 +442,12 @@ Minimale, server-rendered (sempre in italiano):
     trasporto a cura di, vettore, luogo di partenza (vuoto = sede), luogo di
     consegna (vuoto = indirizzo del cliente o, per gli ordini, «Spedire a»), data e ora di partenza, note. I
     campi vuoti si stampano come righe da compilare a penna.
-  - **PDF** (`receipt/ddt.twig`) con i dati del modulo del titolare in una
-    grafica propria (30/12/2026), **senza prezzi**, nella lingua del documento.
+  - **PDF** (`receipt/ddt.twig`) con i dati del modulo del titolare,
+    impaginato come la stampa di un gestionale: bianco e nero, riquadri a filo,
+    niente effetti grafici (scelta del titolare, 30/12/2026). **Senza prezzi**,
+    nella lingua del documento. Logo: `public/logo-documenti.png` se c'è (una
+    versione leggibile su bianco), altrimenti `public/logo.png`; il segnaposto
+    del repository non si stampa mai.
     Contiene quanto chiede l'art. 1, c. 3, DPR 472/1996 (numero, data, mittente e
     destinatario, vettore, natura, qualità e quantità dei beni) più causale,
     firme (mittente, conducente, destinatario) e «pag. n di N». Mittente dai

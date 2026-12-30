@@ -33,6 +33,8 @@ final class TransportDocumentService
     public const TRANSPORT_BY = ['sender', 'recipient', 'carrier'];
     /** Porto: chi paga il trasporto (franco = mittente, assegnato = destinatario). */
     public const PORTS = ['prepaid', 'collect'];
+    /** public/logo.png del repository: un segnaposto, mai da stampare su un documento. */
+    public const PLACEHOLDER_LOGO_SHA1 = '0c7b066bffe6161f0053df550328210f6980b820';
     private const MAX_LENGTHS = ['reason_other' => 120, 'appearance' => 60, 'carrier' => 255, 'departure_place' => 255, 'delivery_place' => 255, 'notes' => 500];
 
     public function __construct(
@@ -360,6 +362,8 @@ final class TransportDocumentService
                 'kind' => $receipt['kind'] ?? TransportDocumentRepository::KIND_RECEIPT,
                 'reference' => (string) ($receipt['reference'] ?? $receipt['receipt_number'] ?? ''),
                 'rows' => $rows,
+                'filler' => self::fillerHeight($rows),
+                'logo' => self::logo($this->config->rootPath()),
                 'total_items' => array_sum(array_column($rows, 'qty')),
                 'sender' => [
                     'name' => $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING'),
@@ -425,6 +429,39 @@ final class TransportDocumentService
         ], $lang);
 
         return $ship['source'] === 'recipient' ? implode(', ', array_filter([$ship['name'], $address])) : $address;
+    }
+
+    /**
+     * Logo da stampare: public/logo-documenti.png se c'è (una versione adatta al
+     * foglio bianco), altrimenti il logo del sito. Null con il segnaposto.
+     */
+    public static function logo(string $rootPath): ?string
+    {
+        foreach (['logo-documenti.png', 'logo.png'] as $file) {
+            $path = $rootPath . '/public/' . $file;
+            if (is_file($path)) {
+                return sha1_file($path) === self::PLACEHOLDER_LOGO_SHA1 ? null : $path;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Altezza (px) dello spazio bianco sotto la merce: porta i dati del
+     * trasporto in fondo al foglio se le righe stanno in una pagina, altrimenti 0.
+     *
+     * @param list<array{sku: string, name: string, qty: int, sizes: string}> $rows
+     */
+    private static function fillerHeight(array $rows): int
+    {
+        $lines = 0;
+        foreach ($rows as $row) {
+            // righe di testo stimate per difetto di spazio: meglio un po' di bianco che una pagina in più
+            $lines += max(1, (int) ceil(mb_strlen($row['name']) / 40), (int) ceil(mb_strlen($row['sizes']) / 28), (int) ceil(mb_strlen($row['sku']) / 16));
+        }
+
+        return max(0, 510 - 20 * $lines);
     }
 
     /** @param array<string, mixed> $ddt */

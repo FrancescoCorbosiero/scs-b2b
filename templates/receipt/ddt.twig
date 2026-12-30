@@ -1,10 +1,12 @@
 {# DDT, documento di trasporto (PDF via dompdf), docs/06 § /admin/ddt. Contiene
    i dati dell'art. 1, c. 3, DPR 472/1996: numero, data, mittente e
    destinatario, incaricato del trasporto, natura, qualità e quantità dei beni.
-   Nessun prezzo. I dati del trasporto vuoti restano righe da compilare a penna.
-   Il numero di pagina lo scrive TransportDocumentService::pdf(). #}
+   Nessun prezzo. Stampa da gestionale, in bianco e nero, voluta dal titolare:
+   niente colori, ombre o riquadri staccati. I dati del trasporto vuoti restano
+   spazi da compilare a penna. Il numero di pagina lo scrive
+   TransportDocumentService::pdf(). #}
 {% macro cell(label, value, attr) %}
-    <td{{ attr|raw }}><div class="label">{{ label }}</div>{% if value %}<div class="value">{{ value }}</div>{% else %}<div class="blank"></div>{% endif %}</td>
+    <td{{ attr|raw }}><div class="label">{{ label }}</div><div class="value">{% if value %}{{ value }}{% else %}&nbsp;{% endif %}</div></td>
 {% endmacro %}
 <!doctype html>
 <html lang="{{ locale ?? 'it' }}">
@@ -12,59 +14,58 @@
     <meta charset="utf-8">
     <title>{{ t('ddt_doc.title') }} {{ ddt.ddt_number }}</title>
     <style>
-        @page { margin: 34px 38px 62px; }
-        body { font-family: DejaVu Sans, sans-serif; font-size: 9.5px; line-height: 1.35; color: #1c1917; margin: 0; }
+        @page { margin: 30px 34px 44px; }
+        body { font-family: Helvetica, "DejaVu Sans", sans-serif; font-size: 11px; line-height: 1.25; color: #000; margin: 0; }
         table { width: 100%; border-collapse: collapse; }
         td, th { vertical-align: top; padding: 0; text-align: left; }
-        .footer { position: fixed; bottom: -38px; left: 0; right: 0; border-top: 1px solid #d6d3d1; padding-top: 6px; font-size: 7.5px; color: #78716c; }
-        .footer div { width: 82%; }
-        .label { font-size: 7px; text-transform: uppercase; letter-spacing: 0.06em; color: #78716c; margin-bottom: 2px; }
-        .company { font-size: 15px; font-weight: bold; line-height: 1.2; margin-bottom: 4px; }
-        .muted { color: #57534e; }
-        .doc { width: 232px; background: #1c1917; color: #ffffff; padding: 12px 14px; border-top: 4px solid #d9a441; }
-        .doc .label { color: #d6d3d1; }
-        .doc .title { font-size: 13px; font-weight: bold; margin-bottom: 9px; }
-        .doc .big { font-size: 12px; font-weight: bold; white-space: nowrap; }
-        .section { margin-top: 14px; }
-        .party { width: 49%; border: 1px solid #d6d3d1; border-top: 2px solid #d9a441; padding: 9px 11px; }
-        .gap { width: 2%; }
-        .party .name { font-size: 11.5px; font-weight: bold; margin-bottom: 2px; }
-        .grid td { border: 1px solid #d6d3d1; padding: 6px 9px 7px; height: 25px; }
-        .value { font-weight: bold; }
-        .blank { border-bottom: 1px dotted #a8a29e; height: 12px; }
-        .goods th { background: #1c1917; color: #ffffff; font-size: 7.5px; text-transform: uppercase; letter-spacing: 0.05em; padding: 6px 9px; }
-        .goods td { border-bottom: 1px solid #e7e5e4; padding: 6px 9px; }
+        .head { margin-bottom: 10px; }
+        .logo { max-width: 150px; max-height: 58px; margin-bottom: 5px; }
+        .company { font-size: 13px; font-weight: bold; }
+        .small { font-size: 10px; }
+        .doc { width: 262px; }
+        .doc .title { font-size: 13px; font-weight: bold; text-align: center; padding: 6px 4px 1px; }
+        .doc .law { font-size: 8.5px; text-align: center; padding-bottom: 6px; }
+        .frame { border: 1px solid #000; }
+        .grid { margin-top: -1px; }
+        .grid td { border: 1px solid #000; padding: 3px 5px 4px; }
+        .label { font-size: 8px; margin-bottom: 1px; }
+        .value { min-height: 14px; }
+        .party { width: 50%; height: 74px; }
+        .party .name { font-weight: bold; font-size: 12px; }
+        .goods { margin-top: 8px; border: 1px solid #000; }
+        .goods th { border: 1px solid #000; background: #e6e6e6; font-size: 9px; padding: 3px 5px; }
+        .goods td { border-left: 1px solid #000; border-right: 1px solid #000; padding: 3px 5px; }
         .goods tr { page-break-inside: avoid; }
-        .goods .total td { border-top: 1px solid #1c1917; border-bottom: 1px solid #1c1917; background: #faf6ec; font-weight: bold; }
-        .goods .num { text-align: right; white-space: nowrap; }
-        .goods .index { color: #a8a29e; }
+        .goods .num { text-align: right; }
         .keep { page-break-inside: avoid; }
-        .heading { font-size: 8.5px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 5px; }
-        .sign td { border: 1px solid #d6d3d1; padding: 6px 9px; height: 58px; width: 33.33%; }
-        .cancelled { margin-top: 14px; border: 2px solid #b91c1c; color: #b91c1c; padding: 7px; font-size: 12px; font-weight: bold; text-align: center; }
+        .bottom { margin-top: 8px; }
+        .total { font-weight: bold; text-align: right; }
+        .sign td { height: 50px; width: 33.33%; }
+        .cancelled { margin-bottom: 8px; border: 2px solid #000; padding: 5px; font-size: 13px; font-weight: bold; text-align: center; text-transform: uppercase; }
     </style>
 </head>
 <body>
-    <div class="footer"><div>{{ t('ddt_doc.legal') }}</div></div>
-
-    <table>
+    <table class="head">
         <tr>
-            <td style="padding-right: 20px;">
-                <div class="label">{{ t('ddt_doc.sender') }}</div>
+            <td style="padding-right: 16px;">
+                {% if logo %}<img class="logo" src="{{ logo }}" alt="">{% endif %}
                 <div class="company">{{ sender.name }}</div>
-                <div>{{ t('legal.owner_line', {owner: sender.owner}) }}</div>
-                <div class="muted">
+                <div class="small">
+                    {{ t('legal.owner_line', {owner: sender.owner}) }}<br>
                     {{ sender.address }}<br>
-                    {% if sender.vat %}{{ t('ddt_doc.vat') }} {{ sender.vat }}{% endif %}{% if sender.rea %} · REA {{ sender.rea }}{% endif %}<br>
-                    {{ [sender.phone, sender.email]|filter(v => v)|join(' · ') }}
+                    {% if sender.vat %}{{ t('ddt_doc.vat') }} {{ sender.vat }}{% endif %}{% if sender.rea %} - REA {{ sender.rea }}{% endif %}<br>
+                    {{ [sender.phone ? t('ddt_doc.phone') ~ ' ' ~ sender.phone : '', sender.email]|filter(v => v)|join(' - ') }}
                 </div>
             </td>
             <td class="doc">
-                <div class="title">{{ t('ddt_doc.title') }}</div>
-                <table>
+                <div class="frame">
+                    <div class="title">{{ t('ddt_doc.title')|upper }}</div>
+                    <div class="law">{{ t('ddt_doc.legal') }}</div>
+                </div>
+                <table class="grid">
                     <tr>
-                        <td><div class="label">{{ t('ddt_doc.number') }}</div><div class="big">{{ ddt.ddt_number }}</div></td>
-                        <td><div class="label">{{ t('ddt_doc.date') }}</div><div class="big">{{ ddt.doc_date|date('d/m/Y') }}</div></td>
+                        <td style="width: 58%;"><div class="label">{{ t('ddt_doc.number') }}</div><strong>{{ ddt.ddt_number }}</strong></td>
+                        <td><div class="label">{{ t('ddt_doc.date') }}</div><strong>{{ ddt.doc_date|date('d/m/Y') }}</strong></td>
                     </tr>
                 </table>
             </td>
@@ -72,78 +73,74 @@
     </table>
     {% if cancelled %}<div class="cancelled">{{ t('receipt.cancelled') }}</div>{% endif %}
 
-    <table class="section">
+    <table class="grid">
         <tr>
             <td class="party">
                 <div class="label">{{ t('ddt_doc.recipient') }}</div>
                 <div class="name">{{ recipient.name }}</div>
-                {% if recipient.contact %}<div>{{ t('ddt_doc.contact') }}: {{ recipient.contact }}</div>{% endif %}
-                {% if recipient.address %}<div>{{ recipient.address }}</div>{% else %}<div class="blank"></div>{% endif %}
-                {% if recipient.vat %}<div>{{ t('ddt_doc.vat') }} {{ recipient.vat }}</div>{% endif %}
-                {% if recipient.phone %}<div class="muted">{{ t('ddt_doc.phone') }} {{ recipient.phone }}</div>{% endif %}
+                {{ recipient.address }}<br>
+                {% if recipient.vat %}{{ t('ddt_doc.vat') }} {{ recipient.vat }}<br>{% endif %}
+                {% if recipient.contact %}{{ t('ddt_doc.contact') }} {{ recipient.contact }}{% endif %}{% if recipient.contact and recipient.phone %} - {% endif %}{% if recipient.phone %}{{ t('ddt_doc.phone') }} {{ recipient.phone }}{% endif %}
             </td>
-            <td class="gap"></td>
             <td class="party">
                 <div class="label">{{ t('ddt_doc.delivery_place') }}</div>
-                {% if delivery_place %}<div class="name">{{ delivery_place }}</div>{% else %}<div class="blank"></div>{% endif %}
+                {{ delivery_place }}
             </td>
         </tr>
     </table>
-
-    <table class="grid section">
+    <table class="grid">
         <tr>
-            {{ _self.cell(t('ddt_doc.reason'), reason, ' style="width: 40%;"') }}
-            {{ _self.cell(t('ddt_doc.reference'), t('ddt_doc.ref_' ~ kind, {number: reference}), ' style="width: 34%;"') }}
+            {{ _self.cell(t('ddt_doc.reason'), reason, ' style="width: 32%;"') }}
+            {{ _self.cell(t('ddt_doc.reference'), t('ddt_doc.ref_' ~ kind, {number: reference}), ' style="width: 32%;"') }}
+            {{ _self.cell(t('ddt_doc.transport_by'), ddt.transport_by ? t('ddt_doc.by_' ~ ddt.transport_by) : '', ' style="width: 20%;"') }}
             {{ _self.cell(t('ddt_doc.port'), ddt.port ? t('ddt_doc.port_' ~ ddt.port) : '', '') }}
         </tr>
     </table>
 
-    <table class="goods section">
+    <table class="goods">
         <thead>
             <tr>
-                <th style="width: 4%;">#</th>
                 <th style="width: 18%;">{{ t('ddt_doc.sku') }}</th>
-                <th style="width: 38%;">{{ t('ddt_doc.description') }}</th>
+                <th style="width: 43%;">{{ t('ddt_doc.description') }}</th>
                 <th style="width: 30%;">{{ t('ddt_doc.sizes') }}</th>
-                <th class="num" style="width: 10%;">{{ t('ddt_doc.qty') }}</th>
+                <th class="num" style="width: 9%;">{{ t('ddt_doc.qty') }}</th>
             </tr>
         </thead>
         <tbody>
             {% for row in rows %}
-                <tr>
-                    <td class="index">{{ loop.index }}</td>
-                    <td>{{ row.sku }}</td>
-                    <td><strong>{{ row.name }}</strong></td>
-                    <td>{{ row.sizes }}</td>
-                    <td class="num"><strong>{{ row.qty }}</strong></td>
-                </tr>
+                <tr><td>{{ row.sku }}</td><td>{{ row.name }}</td><td>{{ row.sizes }}</td><td class="num">{{ row.qty }}</td></tr>
             {% endfor %}
-            <tr class="total">
-                <td colspan="4">{{ t('ddt_doc.total') }}</td>
-                <td class="num">{{ total_items }}</td>
-            </tr>
+            {# spazio fino ai dati del trasporto, come nei moduli prestampati #}
+            {% if filler > 0 %}<tr><td style="height: {{ filler }}px;"></td><td></td><td></td><td></td></tr>{% endif %}
         </tbody>
     </table>
 
-    <div class="keep section">
-        <div class="heading">{{ t('ddt_doc.transport') }}</div>
+    <div class="keep bottom">
         <table class="grid">
             <tr>
-                {{ _self.cell(t('ddt_doc.transport_by'), ddt.transport_by ? t('ddt_doc.by_' ~ ddt.transport_by) : '', ' style="width: 25%;"') }}
-                {{ _self.cell(t('ddt_doc.carrier'), carrier, ' colspan="3"') }}
-            </tr>
-            <tr>
-                {{ _self.cell(t('ddt_doc.departure_at'), departure_at, '') }}
-                {{ _self.cell(t('ddt_doc.departure_place'), departure_place, ' colspan="3"') }}
-            </tr>
-            <tr>
-                {{ _self.cell(t('ddt_doc.packages'), ddt.packages, '') }}
+                {{ _self.cell(t('ddt_doc.appearance'), ddt.appearance, ' style="width: 40%;"') }}
+                {{ _self.cell(t('ddt_doc.packages'), ddt.packages, ' style="width: 20%;"') }}
                 {{ _self.cell(t('ddt_doc.weight'), weight, ' style="width: 20%;"') }}
-                {{ _self.cell(t('ddt_doc.appearance'), ddt.appearance, ' colspan="2"') }}
+                <td><div class="label">{{ t('ddt_doc.total') }}</div><div class="total">{{ total_items }}</div></td>
             </tr>
-            {% if ddt.notes %}<tr>{{ _self.cell(t('ddt_doc.notes'), ddt.notes, ' colspan="4"') }}</tr>{% endif %}
         </table>
-        <table class="sign section">
+        <table class="grid">
+            <tr>
+                {{ _self.cell(t('ddt_doc.carrier'), carrier, '') }}
+            </tr>
+        </table>
+        <table class="grid">
+            <tr>
+                {{ _self.cell(t('ddt_doc.departure_place'), departure_place, ' style="width: 60%;"') }}
+                {{ _self.cell(t('ddt_doc.departure_at'), departure_at, '') }}
+            </tr>
+        </table>
+        <table class="grid">
+            <tr>
+                {{ _self.cell(t('ddt_doc.notes'), ddt.notes, '') }}
+            </tr>
+        </table>
+        <table class="grid sign">
             <tr>
                 {% for who in ['sender', 'driver', 'recipient'] %}<td><div class="label">{{ t('ddt_doc.sign_' ~ who) }}</div></td>{% endfor %}
             </tr>

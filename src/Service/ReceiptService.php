@@ -99,9 +99,9 @@ final class ReceiptService
             // {PAGE_NUM} e {PAGE_COUNT}: il totale si conosce solo a impaginazione finita
             $canvas = $dompdf->getCanvas();
             $metrics = $dompdf->getFontMetrics();
-            $font = $metrics->getFont('DejaVu Sans');
-            $width = $metrics->getTextWidth(strtr($pageLabel, ['{PAGE_NUM}' => '1', '{PAGE_COUNT}' => '1']), $font, 6);
-            $canvas->page_text($canvas->get_width() - 28.5 - $width, $canvas->get_height() - 27.5, $pageLabel, $font, 6, [0.47, 0.44, 0.42]);
+            $font = $metrics->getFont('Helvetica');
+            $width = $metrics->getTextWidth(strtr($pageLabel, ['{PAGE_NUM}' => '1', '{PAGE_COUNT}' => '1']), $font, 7);
+            $canvas->page_text($canvas->get_width() - 25.5 - $width, $canvas->get_height() - 25, $pageLabel, $font, 7);
         }
 
         return (string) $dompdf->output();

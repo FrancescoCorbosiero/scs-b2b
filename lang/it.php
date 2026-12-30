@@ -1954,7 +1954,7 @@ return [
     'mailing.problems' => 'Non partite o saltate',
 
     // DDT, documento di trasporto delle pro-forma (PDF)
-    'ddt_doc.title' => 'Documento di trasporto',
+    'ddt_doc.title' => 'Documento di trasporto (D.D.T.)',
     'ddt_doc.number' => 'Numero',
     'ddt_doc.date' => 'Data',
     'ddt_doc.sender' => 'Mittente',
@@ -1990,11 +1990,11 @@ return [
     'ddt_doc.packages' => 'Numero colli',
     'ddt_doc.weight' => 'Peso',
     'ddt_doc.appearance' => 'Aspetto esteriore dei beni',
-    'ddt_doc.notes' => 'Note',
+    'ddt_doc.notes' => 'Annotazioni',
     'ddt_doc.sign_sender' => 'Firma del mittente',
     'ddt_doc.sign_driver' => 'Firma del conducente',
     'ddt_doc.sign_recipient' => 'Firma del destinatario',
-    'ddt_doc.legal' => 'Documento di trasporto emesso ai sensi dell\'art. 1, comma 3, del DPR 14 agosto 1996, n. 472.',
+    'ddt_doc.legal' => 'D.P.R. 14 agosto 1996, n. 472, art. 1, comma 3',
     'ddt_doc.page' => 'pag. :n di :total',
 
     // DDT (admin)

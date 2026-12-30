@@ -151,6 +151,9 @@ nome file** (`public/logo.png`, formato PNG, meglio se con sfondo trasparente e
 orientamento orizzontale ~3:1 — il segnaposto è 900×260). Nessun'altra modifica
 è necessaria; eventualmente svuotare la cache del browser per vederlo subito.
 
+Lo stesso file esce in testa ai DDT, su foglio bianco. Se il logo è chiaro e lì non
+si legge, caricare anche una versione scura come `public/logo-documenti.png`.
+
 ## Rotazione password e token
 
 1. **Password catalogo/admin**: `php bin/hash-password.php "nuova-password"`,
