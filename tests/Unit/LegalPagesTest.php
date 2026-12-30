@@ -29,6 +29,7 @@ final class LegalPagesTest extends TestCase
         self::assertTrue(LegalPages::isItalianVatNumber('00743110157'));
         self::assertFalse(LegalPages::isItalianVatNumber('00743110158'));
         self::assertFalse(LegalPages::isItalianVatNumber('091460600729'), '12 cifre');
+        self::assertTrue(LegalPages::isItalianVatNumber('09146060729'), 'quella della visura');
     }
 
     /** Pagine pubbliche: il dato mancante sparisce, l'avviso è solo per l'admin. */

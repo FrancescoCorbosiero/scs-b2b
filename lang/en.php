@@ -829,6 +829,7 @@ return [
     'ddt_doc.sender' => 'Sender',
     'ddt_doc.recipient' => 'Recipient',
     'ddt_doc.contact' => 'Contact',
+    'ddt_doc.vat_sender' => 'VAT no.',
     'ddt_doc.vat' => 'VAT / tax no.',
     'ddt_doc.phone' => 'Tel.',
     'ddt_doc.reason' => 'Reason for transport',

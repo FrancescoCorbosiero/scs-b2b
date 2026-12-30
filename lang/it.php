@@ -2016,6 +2016,7 @@ return [
     'ddt_doc.sender' => 'Mittente',
     'ddt_doc.recipient' => 'Destinatario',
     'ddt_doc.contact' => 'Referente',
+    'ddt_doc.vat_sender' => 'P.IVA',
     'ddt_doc.vat' => 'P.IVA / C.F.',
     'ddt_doc.phone' => 'Tel.',
     'ddt_doc.reason' => 'Causale del trasporto',
