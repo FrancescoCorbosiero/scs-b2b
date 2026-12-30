@@ -1,0 +1,40 @@
+{# Nuova stagione: un lookbook. Foto a tutta larghezza su bianco, poi a coppie,
+   con brand e nome sotto: niente schede né bottoni tra un modello e l'altro. #}
+{% extends 'emails/newsletter/_base.twig' %}
+{% import 'emails/newsletter/_parts.twig' as parts %}
+
+{% macro caption(p, size) %}
+    <span style="font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:0.025em;color:#6F6C66;">{{ p.brand }}</span><br>
+    <a href="{{ p.url }}" style="font-family:'Archivo Variable',Arial,sans-serif;font-stretch:112%;font-size:{{ size }}px;line-height:1.28;font-weight:bold;letter-spacing:-0.02em;color:#141414;text-decoration:underline;">{{ p.name }}</a>
+{% endmacro %}
+
+{% block content %}
+    {% if products %}
+        {% set first = products|first %}
+        <tr><td bgcolor="#ffffff" style="background:#ffffff;padding:20px;">{{ parts.photo(first, 600) }}</td></tr>
+        <tr><td class="px" bgcolor="#ffffff" style="background:#ffffff;padding:0 32px 26px;">{{ _self.caption(first, 20) }}</td></tr>
+    {% endif %}
+    <tr>
+        <td class="px" style="padding:44px 32px 40px;">
+            {{ parts.title(title, '#141414', 62) }}
+            <div style="padding-top:20px;font-size:18px;line-height:1.6;color:#45433E;">{{ body_html|raw }}</div>
+        </td>
+    </tr>
+    {% for row in products|slice(1)|batch(2) %}
+        <tr>
+            <td style="padding:0;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="background:#ffffff;border-top:1px solid #DDD9CF;">
+                    <tr>
+                        {% for p in row %}
+                            <td class="stack px" width="{{ row|length == 1 ? '100%' : '50%' }}" valign="top" style="padding:16px 32px 28px;">
+                                {{ parts.photo(p, row|length == 1 ? 420 : 256) }}
+                                <div style="padding-top:8px;">{{ _self.caption(p, 17) }}</div>
+                            </td>
+                        {% endfor %}
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    {% endfor %}
+    <tr><td class="px" style="padding:36px 32px 44px;">{{ parts.button(catalog_url, t('newsletter_tpl.nuova-stagione.cta')) }}</td></tr>
+{% endblock %}

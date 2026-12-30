@@ -222,6 +222,42 @@ final class NewsletterServiceTest extends TestCase
         self::assertStringContainsString('We reopen', $mails['en@example.com']);
     }
 
+    public function testGreetingYearIsTheOneAboutToStart(): void
+    {
+        self::assertSame(2027, NewsletterTemplates::greetingYear(new \DateTimeImmutable('2026-12-31 23:59')));
+        self::assertSame(2027, NewsletterTemplates::greetingYear(new \DateTimeImmutable('2027-01-01 00:00')));
+        self::assertSame(2027, NewsletterTemplates::greetingYear(new \DateTimeImmutable('2027-06-30')));
+    }
+
+    public function testNewYearTemplateShowsTheYearInEveryText(): void
+    {
+        $year = (string) NewsletterTemplates::greetingYear(new \DateTimeImmutable());
+        // un nome che contiene un segnaposto resta com'è
+        $campaign = (array) $this->repository->findCampaign($this->campaign($this->service->newForm('anno-nuovo')));
+        self::assertTrue($this->service->hasEnglish($campaign));
+
+        foreach (['it' => 'Buon ', 'en' => 'Happy '] as $locale => $greeting) {
+            $message = $this->service->render($campaign, $locale, 'Bar {anno}', null);
+            self::assertSame($greeting . $year . ', Bar {anno}', $message['subject']);
+            self::assertStringContainsString('>' . $year . '</p>', $message['html']);
+            self::assertSame(1, substr_count($message['subject'], $year));
+        }
+    }
+
+    public function testEveryTemplateIsInOneGroupWithItsTexts(): void
+    {
+        $grouped = NewsletterTemplates::grouped();
+        self::assertSame(NewsletterTemplates::GROUPS, array_keys($grouped));
+        self::assertEqualsCanonicalizing(NewsletterTemplates::keys(), array_merge(...array_values($grouped)));
+
+        $lang = new Lang(dirname(__DIR__, 2));
+        foreach (NewsletterTemplates::keys() as $key) {
+            foreach (["newsletter.template_{$key}", "newsletter.template_{$key}_text", "emailtest.type_newsletter_{$key}"] as $text) {
+                self::assertNotSame($text, $lang->tIn('it', $text));
+            }
+        }
+    }
+
     public function testChangedItalianTextWithoutTranslationGoesOutAllInItalian(): void
     {
         $form = ['closed_from' => '2026-12-24', 'title_it' => 'Chiusi per inventario'] + $this->service->newForm('orari');

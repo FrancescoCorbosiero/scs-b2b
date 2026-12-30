@@ -51,7 +51,7 @@ final class AdminNewsletterController
         $template = $request->getQueryParams()['modello'] ?? null;
         if (!is_string($template) || !NewsletterTemplates::exists($template)) {
             return $this->view->render($response, 'admin/newsletter_templates.twig', [
-                'templates' => NewsletterTemplates::keys(),
+                'groups' => NewsletterTemplates::grouped(),
             ]);
         }
 

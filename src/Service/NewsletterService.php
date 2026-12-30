@@ -220,7 +220,7 @@ final class NewsletterService
     /**
      * Controlli dei modelli grafici: titolo, prodotti e date.
      *
-     * @param array{key: string, products: string, dates: list<string>, date_required: bool} $template
+     * @param array{key: string, group: string, products: string, dates: list<string>, date_required: bool} $template
      * @param array<string, string> $form
      * @return list<string>
      */
@@ -318,12 +318,17 @@ final class NewsletterService
             }
         }
         $year = (int) date('Y');
-        $sampleDates = [
-            'last_shipping' => $year . '-12-22',
-            'closed_from' => $year . '-12-24',
-            'reopen_on' => ($year + 1) . '-01-07',
-            'deadline' => date('Y-m-d', strtotime('+7 days')),
-        ];
+        $sampleDates = match ($form['template']) {
+            'anno-nuovo' => ['closed_from' => $year . '-12-31', 'reopen_on' => ($year + 1) . '-01-07'],
+            'pasqua' => ['last_shipping' => $year . '-04-02', 'closed_from' => $year . '-04-03', 'reopen_on' => $year . '-04-08'],
+            'estate' => ['last_shipping' => $year . '-08-06', 'closed_from' => $year . '-08-08', 'reopen_on' => $year . '-08-24'],
+            default => [
+                'last_shipping' => $year . '-12-22',
+                'closed_from' => $year . '-12-24',
+                'reopen_on' => ($year + 1) . '-01-07',
+                'deadline' => date('Y-m-d', strtotime('+7 days')),
+            ],
+        };
         foreach (NewsletterTemplates::get($form['template'])['dates'] as $field) {
             $form[$field] = $sampleDates[$field];
         }
@@ -398,6 +403,9 @@ final class NewsletterService
             // testata, date e piè di pagina seguono la lingua dei testi
             $locale = $textLocale;
             $text = $english ?? ['subject' => $form['subject_it'], 'title' => $form['title_it'], 'body' => $form['body_it']];
+            $year = (string) NewsletterTemplates::greetingYear(new \DateTimeImmutable());
+            // prima l'anno, poi il nome: un nome non può contenere segnaposto da sostituire
+            $text = str_replace(['{anno}', '{year}'], $year, $text);
             $personal = static fn (string $s): string => str_replace(['{nome}', '{name}'], $name, $s);
             $subject = $personal($text['subject']);
             $bodyHtml = self::formatBody($text['body'], $name, 'inherit');
@@ -408,6 +416,7 @@ final class NewsletterService
                 'title' => $personal($text['title']),
                 'dates' => $this->calendar($form, $locale),
                 'art_url' => $base . '/img/newsletter',
+                'year' => $year,
             ];
         } else {
             // inglese facoltativo: senza, anche i clienti EN ricevono l'italiano

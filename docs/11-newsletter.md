@@ -92,17 +92,29 @@ modello non si cambia dopo il primo salvataggio.
 
 | Chiave | Per cosa | Parametri oltre a oggetto, titolo e messaggio |
 |---|---|---|
+| `anno-nuovo` | auguri di buon anno, con l'anno in grande | prodotti e date (chiusura, riapertura), facoltativi |
 | `natale` | auguri | prodotti e date (ultime spedizioni, chiusura, riapertura), facoltativi |
+| `pasqua` | auguri | come `natale` |
+| `estate` | buone vacanze e chiusura estiva | come `natale` |
 | `nuovi-arrivi` | novità, il primo prodotto in grande | prodotti (almeno 1) |
+| `nuova-stagione` | cambio di stagione, foto grandi come un lookbook | prodotti (almeno 1) |
 | `selezione` | proposte, impaginato da rivista | prodotti (almeno 1) |
+| `di-nuovo-disponibili` | riassortimenti, elenco compatto | prodotti (almeno 1) |
 | `ultimi-pezzi` | poche paia rimaste | prodotti (almeno 1), scadenza facoltativa |
+| `black-friday` | selezione per il Black Friday; il modello non promette sconti, le condizioni le scrive l'admin | prodotti (almeno 1), scadenza facoltativa |
 | `orari` | chiusure e spedizioni | almeno una data |
+| `grazie` | ringraziamento, come una lettera | — |
 | `personalizzato` | qualsiasi cosa | testo libero, prodotti, bottone |
 
 - **Testi già pronti** in italiano e inglese (`newsletter_tpl.*` in `lang/`).
   I clienti EN ricevono l'inglese se ogni testo ce l'ha: scritto a mano, oppure
   quello pronto finché l'italiano non è stato cambiato. Se manca anche un solo
   testo ricevono **tutto** in italiano, mai un'email mezza e mezza.
+- La pagina di scelta li divide in tre gruppi (`NewsletterTemplates::GROUPS`):
+  auguri e ricorrenze, prodotti, avvisi e messaggi.
+- `{anno}` nei testi dei modelli grafici (e il numero grande di `anno-nuovo`) è l'anno
+  degli auguri al momento dell'invio: da luglio in poi quello che viene, prima
+  quello in corso (`greetingYear`). Il modello vale quindi anche per gli anni dopo.
 - Date nella lingua del cliente (`IntlDateFormatter`). Nessun prezzo.
 - L'esempio di ogni modello è a `/admin/newsletter/modelli/{chiave}` (`?lingua=en`),
   coi prodotti più disponibili del catalogo.
@@ -118,7 +130,7 @@ modello non si cambia dopo il primo salvataggio.
 
 **Aggiungere un modello**: una voce in `NewsletterTemplates`, il file
 `templates/emails/newsletter/{chiave}.twig` (estende `_base.twig`), i testi in
-`lang/it.php` e `lang/en.php`, la miniatura
+`lang/it.php` e `lang/en.php`, la voce in `EmailTestService` (docs/12), la miniatura
 `public/img/newsletter/modello-{chiave}.png` (600×750).
 
 ## Editor del modello Personalizzato

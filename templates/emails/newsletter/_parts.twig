@@ -6,12 +6,14 @@
     <h1 class="h1" style="margin:0;font-family:'Archivo Variable','Arial Black',Arial,sans-serif;font-stretch:125%;font-size:{{ size|default(50) }}px;line-height:1.04;font-weight:900;letter-spacing:-0.02em;color:{{ color|default('#141414') }};">{{ text }}</h1>
 {% endmacro %}
 
-{# Bottone principale: pillola ambra. Il colore sta sulla cella (Outlook). #}
-{% macro button(url, label) %}
+{# Bottone principale: pillola ambra, o nera sui fondi ambra (dark). Il colore
+   sta sulla cella (Outlook). #}
+{% macro button(url, label, dark) %}
+    {% set bg = dark|default(false) ? '#141414' : '#F5B400' %}
     <table role="presentation" cellpadding="0" cellspacing="0" border="0">
         <tr>
-            <td align="center" bgcolor="#F5B400" style="background:#F5B400;border-radius:999px;">
-                <a href="{{ url }}" style="display:inline-block;padding:16px 30px;font-size:16px;font-weight:bold;line-height:1.2;color:#141414;text-decoration:none;">{{ label }}&nbsp; &rarr;</a>
+            <td align="center" bgcolor="{{ bg }}" style="background:{{ bg }};border-radius:999px;">
+                <a href="{{ url }}" style="display:inline-block;padding:16px 30px;font-size:16px;font-weight:bold;line-height:1.2;color:{{ dark|default(false) ? '#ffffff' : '#141414' }};text-decoration:none;">{{ label }}&nbsp; &rarr;</a>
             </td>
         </tr>
     </table>
@@ -64,6 +66,11 @@
             </tr>
         {% endfor %}
     </table>
+{% endmacro %}
+
+{# Titoletto sopra il calendario. #}
+{% macro dates_heading(text) %}
+    <p class="cal-head" style="margin:0 6px 18px;font-family:'Archivo Variable',Arial,sans-serif;font-stretch:112%;font-size:22px;font-weight:bold;letter-spacing:-0.02em;line-height:1.3;">{{ text }}</p>
 {% endmacro %}
 
 {# Foglietti di calendario, uno per data. #}

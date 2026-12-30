@@ -1,0 +1,20 @@
+{# Ringraziamento: una lettera su foglio bianco, firmata dall'azienda. #}
+{% extends 'emails/newsletter/_base.twig' %}
+{% import 'emails/newsletter/_parts.twig' as parts %}
+
+{% block content %}
+    <tr>
+        <td class="px" style="padding:36px 32px 44px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="background:#ffffff;border-top:6px solid #F5B400;">
+                <tr>
+                    <td class="px" style="padding:44px 44px 48px;">
+                        {{ parts.title(title, '#141414', 62) }}
+                        <div style="padding-top:26px;font-size:18px;line-height:1.7;color:#141414;">{{ body_html|raw }}</div>
+                        <p style="margin:14px 0 34px;font-size:18px;line-height:1.7;">{{ t('newsletter_tpl.grazie.sign') }}<br><strong>{{ company_name }}</strong></p>
+                        {{ parts.button(catalog_url, t('newsletter_tpl.grazie.cta')) }}
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+{% endblock %}

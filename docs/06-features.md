@@ -459,7 +459,7 @@ Minimale, server-rendered (sempre in italiano):
     data di partenza non può precedere quella del DDT.
   - Registro con ricerca (numero DDT o pro-forma, `#ordine`, cliente, azienda).
 - **/admin/newsletter — Newsletter** (docs/11): scelta tra modelli
-  grafici pronti (Natale, nuovi arrivi, …) e testo libero, editor semplice (oggetto,
+  grafici pronti divisi per gruppo (anno nuovo, Natale, nuovi arrivi, …) e testo libero, editor semplice (oggetto,
   testo con formattazione minima, fino a 6 prodotti in evidenza senza prezzo,
   bottone, inglese facoltativo), anteprima, email di prova (anche a più indirizzi), invio agli
   iscritti a blocchi dal cron con avanzamento, ferma/riprova, duplica; invito
