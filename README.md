@@ -151,8 +151,9 @@ nome file** (`public/logo.png`, formato PNG, meglio se con sfondo trasparente e
 orientamento orizzontale ~3:1 — il segnaposto è 900×260). Nessun'altra modifica
 è necessaria; eventualmente svuotare la cache del browser per vederlo subito.
 
-Lo stesso file esce in testa ai DDT, su foglio bianco. Se il logo è chiaro e lì non
-si legge, caricare anche una versione scura come `public/logo-documenti.png`.
+In testa ai DDT esce invece `public/logo-documenti.png`: lo stesso logo in nero su
+fondo trasparente, per la stampa su foglio bianco. Se il logo cambia, aggiornare
+anche questo.
 
 ## Rotazione password e token
 

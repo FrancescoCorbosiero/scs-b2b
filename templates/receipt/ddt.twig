@@ -19,7 +19,7 @@
         table { width: 100%; border-collapse: collapse; }
         td, th { vertical-align: top; padding: 0; text-align: left; }
         .head { margin-bottom: 10px; }
-        .logo { max-width: 150px; max-height: 58px; margin-bottom: 5px; }
+        .logo { max-width: 98px; max-height: 84px; }
         .company { font-size: 13px; font-weight: bold; }
         .small { font-size: 10px; }
         .doc { width: 262px; }
@@ -47,8 +47,8 @@
 <body>
     <table class="head">
         <tr>
-            <td style="padding-right: 16px;">
-                {% if logo %}<img class="logo" src="{{ logo }}" alt="">{% endif %}
+            {% if logo %}<td style="width: 110px;"><img class="logo" src="{{ logo }}" alt=""></td>{% endif %}
+            <td style="padding-right: 12px;">
                 <div class="company">{{ sender.name }}</div>
                 <div class="small">
                     {{ t('legal.owner_line', {owner: sender.owner}) }}<br>

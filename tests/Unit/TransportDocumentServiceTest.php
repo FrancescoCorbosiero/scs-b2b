@@ -230,15 +230,19 @@ final class TransportDocumentServiceTest extends TestCase
             self::assertSame($site, TransportDocumentService::logo($root));
             copy($site, $documents);
             self::assertSame($documents, TransportDocumentService::logo($root), 'la versione per i documenti vince');
+            unlink($documents);
+            // il logo.png del repository è un segnaposto: sul server c'è quello vero
+            copy(dirname(__DIR__, 2) . '/public/logo.png', $site);
+            $placeholder = sha1_file($site) === TransportDocumentService::PLACEHOLDER_LOGO_SHA1;
+            self::assertSame($placeholder ? null : $site, TransportDocumentService::logo($root));
         } finally {
             array_map(unlink(...), array_filter([$site, $documents], is_file(...)));
             rmdir($root . '/public');
             rmdir($root);
         }
 
-        // il segnaposto del repository, che sul server si sostituisce con il logo vero
-        $placeholder = sha1_file(dirname(__DIR__, 2) . '/public/logo.png') === TransportDocumentService::PLACEHOLDER_LOGO_SHA1;
-        self::assertSame($placeholder, TransportDocumentService::logo(dirname(__DIR__, 2)) === null);
+        $receipt = $this->receipt();
+        self::assertStringContainsString('/public/logo-documenti.png"', $this->service->renderHtml($this->ddtOf($receipt['id']), $receipt));
     }
 
     public function testTransportDetailsAreValidatedAndSaved(): void

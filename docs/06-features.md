@@ -445,8 +445,8 @@ Minimale, server-rendered (sempre in italiano):
   - **PDF** (`receipt/ddt.twig`) con i dati del modulo del titolare,
     impaginato come la stampa di un gestionale: bianco e nero, riquadri a filo,
     niente effetti grafici (scelta del titolare, 30/12/2026). **Senza prezzi**,
-    nella lingua del documento. Logo: `public/logo-documenti.png` se c'è (una
-    versione leggibile su bianco), altrimenti `public/logo.png`; il segnaposto
+    nella lingua del documento. Logo: `public/logo-documenti.png` (il logo B2B
+    del sito in nero su trasparente, per il foglio bianco), se manca `public/logo.png`; il segnaposto
     del repository non si stampa mai.
     Contiene quanto chiede l'art. 1, c. 3, DPR 472/1996 (numero, data, mittente e
     destinatario, vettore, natura, qualità e quantità dei beni) più causale,
