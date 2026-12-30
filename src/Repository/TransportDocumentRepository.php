@@ -23,8 +23,8 @@ final class TransportDocumentRepository
 
     /** Colonne scritte da insert/update: i dati arrivano validati da TransportDocumentService. */
     private const FIELDS = [
-        'doc_date', 'reason', 'transport_by', 'carrier', 'departure_place', 'delivery_place',
-        'departure_date', 'departure_time', 'notes',
+        'doc_date', 'reason', 'reason_other', 'transport_by', 'carrier', 'departure_place', 'delivery_place',
+        'departure_date', 'departure_time', 'packages', 'weight_kg', 'appearance', 'port', 'notes',
     ];
 
     public function __construct(private readonly PDO $pdo)
@@ -166,7 +166,7 @@ final class TransportDocumentRepository
 
         $offset = max(0, ($page - 1) * $perPage);
         $stmt = $this->pdo->prepare(
-            "SELECT d.id, d.ddt_number, d.status, d.doc_date, d.reason, d.manual_receipt_id, d.order_request_id,
+            "SELECT d.id, d.ddt_number, d.status, d.doc_date, d.reason, d.reason_other, d.manual_receipt_id, d.order_request_id,
                     d.email_sent_at, r.receipt_number,
                     COALESCE(r.customer_name, o.customer_name) AS customer_name,
                     COALESCE(r.company, o.company) AS company,

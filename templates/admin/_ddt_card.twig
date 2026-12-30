@@ -6,7 +6,8 @@
 <section class="bg-white rounded-xl border border-neutral-200 p-5 text-sm" aria-labelledby="ddt-title">
     <h2 id="ddt-title" class="font-semibold mb-1">{{ t('ddt.card_title') }}</h2>
     {% if ddt %}
-        <p><span class="font-mono font-semibold">{{ ddt.ddt_number }}</span> · {{ ddt.doc_date|date('d/m/Y') }} · {{ t('ddt_doc.reason_' ~ ddt.reason) }}</p>
+        <p><span class="font-mono font-semibold">{{ ddt.ddt_number }}</span> · {{ ddt.doc_date|date('d/m/Y') }} · {{ ddt.reason_other ?: t('ddt_doc.reason_' ~ ddt.reason) }}</p>
+        {% if not ddt.transport_by or not ddt.departure_date %}<p class="mt-1 text-xs text-amber-800">{{ t('ddt.card_incomplete') }}</p>{% endif %}
         {% if ddt.email_sent_at %}
             <p class="mt-1 text-xs text-neutral-600">✉ {{ t('ddt.sent_info', {at: ddt.email_sent_at|date('d/m/Y H:i'), to: ddt.email_sent_to}) }}</p>
             {% if max(ddt.updated_at, source_updated_at ?? '') > ddt.email_sent_at %}

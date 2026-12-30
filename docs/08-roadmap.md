@@ -97,7 +97,8 @@ cliente — prerequisito consigliato prima di `DROPSHIP_MODE=live`.
 - **DDT** (`/admin/ddt`, docs/06): documento di trasporto allegato alle
   pro-forma, serie propria. Migrazione: 0027_transport_documents.sql. Dal
   29/12/2026 anche dalle richieste d'ordine e con invio separato
-  (0029_transport_documents_orders.sql).
+  (0029_transport_documents_orders.sql). Dal 30/12/2026 nuova grafica e dati
+  completi (0030_transport_documents_details.sql).
 ✔ Done quando: test unitari su client ordini (payload, esiti certi/incerti,
 paginazione, link documenti), vetrina senza prezzi (HTML, JSON, frammenti) e
 import (formati, errori, collisioni con il feed) e pro-forma manuali (calcoli,

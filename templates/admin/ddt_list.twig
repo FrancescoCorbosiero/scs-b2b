@@ -39,7 +39,7 @@
                         <td class="px-3 py-2.5">{{ d.doc_date|date('d/m/Y') }}</td>
                         <td class="px-3 py-2.5 whitespace-normal"><span class="font-semibold">{{ d.customer_name }}</span>{% if d.company %}<span class="text-neutral-500"> — {{ d.company }}</span>{% endif %}</td>
                         <td class="px-3 py-2.5">{% if d.order_request_id %}<a href="/admin/richieste/{{ d.order_request_id }}" class="underline decoration-neutral-300 hover:decoration-neutral-900">{{ t('ddt.order_ref', {id: d.order_request_id}) }}</a>{% else %}<a href="/admin/proforma/{{ d.manual_receipt_id }}" class="font-mono underline decoration-neutral-300 hover:decoration-neutral-900">{{ d.receipt_number }}</a>{% endif %}</td>
-                        <td class="px-3 py-2.5">{{ t('ddt_doc.reason_' ~ d.reason) }}</td>
+                        <td class="px-3 py-2.5">{{ d.reason_other ?: t('ddt_doc.reason_' ~ d.reason) }}</td>
                         <td class="px-3 py-2.5 text-right">{{ d.total_items }}</td>
                         <td class="px-3 py-2.5">
                             <span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase border

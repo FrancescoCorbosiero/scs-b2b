@@ -23,16 +23,17 @@ use Twig\Environment;
  *   dell'inserimento; al massimo un DDT emesso per documento.
  * - Si invia da solo, quando decide l'admin, oppure allegato all'email della
  *   pro-forma o della conferma d'ordine.
- * - Il PDF ricalca il modulo cartaceo del titolare: nessun prezzo, e i dati
- *   del trasporto non compilati restano righe da riempire a penna.
+ * - Il PDF ha i dati del modulo del titolare e quelli dell'art. 1, c. 3, DPR
+ *   472/1996: nessun prezzo, e i dati del trasporto non compilati restano righe
+ *   da riempire a penna. missing() dice all'admin che cosa manca.
  */
 final class TransportDocumentService
 {
-    public const REASONS = ['return', 'consignment', 'sale'];
+    public const REASONS = ['sale', 'consignment', 'return', 'other'];
     public const TRANSPORT_BY = ['sender', 'recipient', 'carrier'];
-    /** Righe del modulo: quelle in più restano vuote, oltre si va a pagina nuova. */
-    private const FORM_ROWS = 10;
-    private const MAX_LENGTHS = ['carrier' => 255, 'departure_place' => 255, 'delivery_place' => 255, 'notes' => 500];
+    /** Porto: chi paga il trasporto (franco = mittente, assegnato = destinatario). */
+    public const PORTS = ['prepaid', 'collect'];
+    private const MAX_LENGTHS = ['reason_other' => 120, 'appearance' => 60, 'carrier' => 255, 'departure_place' => 255, 'delivery_place' => 255, 'notes' => 500];
 
     public function __construct(
         private readonly TransportDocumentRepository $documents,
@@ -178,9 +179,10 @@ final class TransportDocumentService
     public static function defaults(): array
     {
         return [
-            'doc_date' => date('Y-m-d'), 'reason' => 'sale', 'transport_by' => null, 'carrier' => null,
+            'doc_date' => date('Y-m-d'), 'reason' => 'sale', 'reason_other' => null, 'transport_by' => null, 'carrier' => null,
             'departure_place' => null, 'delivery_place' => null, 'departure_date' => null,
-            'departure_time' => null, 'notes' => null,
+            'departure_time' => null, 'packages' => null, 'weight_kg' => null, 'appearance' => null,
+            'port' => null, 'notes' => null,
         ];
     }
 
@@ -209,11 +211,31 @@ final class TransportDocumentService
         if (!in_array($data['reason'], self::REASONS, true)) {
             $errors[] = $this->lang->t('ddt.error_reason');
         }
+        if ($data['reason'] !== 'other') {
+            $data['reason_other'] = null;
+        } elseif ($data['reason_other'] === null) {
+            $errors[] = $this->lang->t('ddt.error_reason_other');
+        }
+        if ($data['port'] !== null && !in_array($data['port'], self::PORTS, true)) {
+            $data['port'] = null;
+        }
+        if ($data['packages'] !== null && preg_match('/^[1-9]\d{0,3}$/', $data['packages']) !== 1) {
+            $errors[] = $this->lang->t('ddt.error_packages');
+        }
+        if ($data['weight_kg'] !== null) {
+            $data['weight_kg'] = str_replace(',', '.', $data['weight_kg']);
+            if (preg_match('/^\d{1,5}(\.\d{1,2})?$/', $data['weight_kg']) !== 1 || (float) $data['weight_kg'] <= 0) {
+                $errors[] = $this->lang->t('ddt.error_weight');
+            }
+        }
         if ($data['transport_by'] !== null && !in_array($data['transport_by'], self::TRANSPORT_BY, true)) {
             $data['transport_by'] = null;
         }
         if ($data['departure_date'] !== null && !self::isDate($data['departure_date'])) {
             $errors[] = $this->lang->t('ddt.error_departure_date');
+        } elseif ($data['departure_date'] !== null && $year !== null && $data['departure_date'] < $data['doc_date']) {
+            // il DDT si emette prima che la merce parta
+            $errors[] = $this->lang->t('ddt.error_departure_before');
         }
         if ($data['departure_time'] !== null && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $data['departure_time']) !== 1) {
             $errors[] = $this->lang->t('ddt.error_departure_time');
@@ -225,6 +247,29 @@ final class TransportDocumentService
         }
 
         return ['ok' => $errors === [], 'errors' => $errors, 'data' => $data];
+    }
+
+    /**
+     * Dati che la norma o la prassi vogliono sul DDT e che qui mancano: avviso
+     * per il solo admin, non blocca nulla (si possono scrivere a penna).
+     *
+     * @param array<string, mixed> $ddt
+     * @param array<string, mixed> $source
+     * @return list<string> chiavi `ddt.missing_*`
+     */
+    public function missing(array $ddt, array $source): array
+    {
+        $senderVat = LegalPages::stripVatLabel($this->config->str('CONTACT_VAT'));
+        $noAddress = trim((string) ($source['address_street'] ?? '')) === '' || trim((string) ($source['address_city'] ?? '')) === '';
+
+        return array_keys(array_filter([
+            'sender_vat' => !LegalPages::isItalianVatNumber((string) preg_replace('/\D/', '', $senderVat)),
+            'recipient_address' => $noAddress,
+            'recipient_vat' => trim((string) ($source['vat_number'] ?? '')) === '',
+            'transport_by' => ($ddt['transport_by'] ?? null) === null,
+            'carrier' => ($ddt['transport_by'] ?? null) === 'carrier' && ($ddt['carrier'] ?? null) === null,
+            'departure_date' => ($ddt['departure_date'] ?? null) === null,
+        ]));
     }
 
     /**
@@ -280,7 +325,10 @@ final class TransportDocumentService
     public function pdf(array $ddt, array $receipt): array
     {
         return [
-            'content' => $this->receiptService->pdfFromHtml($this->renderHtml($ddt, $receipt)),
+            'content' => $this->receiptService->pdfFromHtml(
+                $this->renderHtml($ddt, $receipt),
+                $ddt['ddt_number'] . ' · ' . $this->lang->tIn(ManualReceiptService::localeOf($receipt), 'ddt_doc.page', ['n' => '{PAGE_NUM}', 'total' => '{PAGE_COUNT}']),
+            ),
             'name' => $ddt['ddt_number'] . '.pdf',
         ];
     }
@@ -297,6 +345,8 @@ final class TransportDocumentService
         $lines = is_array($receipt['lines'] ?? null) ? array_values(array_filter($receipt['lines'], is_array(...))) : [];
         $rows = self::rows($lines);
         $senderAddress = $this->config->str('CONTACT_ADDRESS');
+        $company = trim((string) ($receipt['company'] ?? ''));
+        $contact = trim((string) ($receipt['customer_name'] ?? ''));
 
         $previous = $this->lang->locale();
         $this->lang->setLocale($locale);
@@ -310,21 +360,28 @@ final class TransportDocumentService
                 'kind' => $receipt['kind'] ?? TransportDocumentRepository::KIND_RECEIPT,
                 'reference' => (string) ($receipt['reference'] ?? $receipt['receipt_number'] ?? ''),
                 'rows' => $rows,
-                'empty_rows' => max(0, self::FORM_ROWS - count($rows)),
                 'total_items' => array_sum(array_column($rows, 'qty')),
                 'sender' => [
                     'name' => $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING'),
+                    'owner' => LegalPages::ownerName($this->config),
+                    'rea' => $this->config->str('LEGAL_REA'),
                     'phone' => $this->config->str('CONTACT_PHONE'),
                     'email' => $this->config->str('CONTACT_EMAIL'),
-                    'address' => $senderAddress,
+                    'address' => $this->config->str('LEGAL_REGISTERED_OFFICE', $senderAddress),
                     'vat' => LegalPages::stripVatLabel($this->config->str('CONTACT_VAT')),
                 ],
                 'recipient' => [
-                    'name' => implode(' — ', array_filter([(string) ($receipt['company'] ?? ''), (string) ($receipt['customer_name'] ?? '')])),
+                    'name' => $company !== '' ? $company : $contact,
+                    'contact' => $company !== '' && $contact !== $company ? $contact : '',
                     'address' => $recipientAddress,
                     'vat' => (string) ($receipt['vat_number'] ?? ''),
                     'phone' => (string) ($receipt['phone'] ?? ''),
                 ],
+                'reason' => $ddt['reason'] === 'other' ? (string) ($ddt['reason_other'] ?? '') : $this->lang->t('ddt_doc.reason_' . $ddt['reason']),
+                // senza vettore non resta una riga da compilare
+                'carrier' => $ddt['carrier'] ?? (in_array($ddt['transport_by'] ?? null, ['sender', 'recipient'], true) ? '—' : ''),
+                'departure_at' => self::departureAt($ddt),
+                'weight' => ($ddt['weight_kg'] ?? null) === null ? '' : self::formatWeight((string) $ddt['weight_kg'], $locale) . ' kg',
                 'departure_place' => $ddt['departure_place'] ?? $senderAddress,
                 'delivery_place' => $ddt['delivery_place'] ?? self::deliveryAddress($receipt, $this->lang),
             ]);
@@ -368,6 +425,22 @@ final class TransportDocumentService
         ], $lang);
 
         return $ship['source'] === 'recipient' ? implode(', ', array_filter([$ship['name'], $address])) : $address;
+    }
+
+    /** @param array<string, mixed> $ddt */
+    private static function departureAt(array $ddt): string
+    {
+        $date = $ddt['departure_date'] ?? null;
+
+        return $date === null ? '' : trim(date('d/m/Y', (int) strtotime((string) $date)) . '  ' . ($ddt['departure_time'] ?? ''));
+    }
+
+    /** "12.50" → "12,5" (o "12.5" in inglese) */
+    private static function formatWeight(string $weight, string $locale): string
+    {
+        $value = str_contains($weight, '.') ? rtrim(rtrim($weight, '0'), '.') : $weight;
+
+        return $locale === 'en' ? $value : str_replace('.', ',', $value);
     }
 
     private static function isDate(?string $value): bool
