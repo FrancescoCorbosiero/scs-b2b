@@ -179,7 +179,7 @@ final class TransportDocumentServiceTest extends TestCase
         $text = self::text($html);
 
         foreach ([
-            'DOCUMENTO DI TRASPORTO (D.D.T.)', $ddt['ddt_number'], 'Ditta individuale di Vanessa de Vincenzo', 'P.IVA / C.F. 00000000000',
+            'DOCUMENTO DI TRASPORTO (D.D.T.)', $ddt['ddt_number'], 'Ditta individuale di Vanessa Devincenzo', 'P.IVA 00000000000',
             'Destinatario Rossi Sneakers Via Roma 1, 20121 Milano P.IVA / C.F. IT01234567890 Referente Mario Rossi - Tel. 340123',
             'Causale del trasporto Conto estimatorio', 'Pro-forma ' . $receipt['receipt_number'], 'Porto Franco', '42 ×2, 43 ×1', 'Totale pezzi 6',
             'Vettore (ditta, sede, P.IVA) BRT', 'Luogo di partenza Via Paolo Ricci 12/a, 76121 Barletta (BT)',

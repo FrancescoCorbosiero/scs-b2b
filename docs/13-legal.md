@@ -76,8 +76,10 @@ richieste di profilo rifiutate 12 mesi; prova della newsletter 24 mesi dopo la
 revoca. Per fornitore della merce e manutenzione si indicano le categorie di
 destinatari (ammesso dall'art. 13 GDPR).
 
-Da completare: **partita IVA** (quella fornita ha 12 cifre, ne servono 11:
-controllare la visura o una fattura, poi `CONTACT_VAT`) e **REA** (`LEGAL_REA`).
+Partita IVA, titolare e REA sono quelli della visura camerale del 13/03/2026
+(docs/01). Da confermare: il civico della sede, 12 in visura e 12/a sul sito
+(`LEGAL_REGISTERED_OFFICE` se la sede legale va scritta diversa dal recapito).
+
 ## Cancellazione dei log
 
 `bin/prune-logs.php`, lanciato dal cron una volta al giorno, toglie dai file

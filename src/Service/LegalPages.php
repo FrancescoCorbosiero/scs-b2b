@@ -23,7 +23,7 @@ final class LegalPages
     public const PATHS = ['privacy' => '/privacy', 'cookie' => '/cookie', 'terms' => '/termini'];
 
     /** Titolare della ditta individuale, se il .env non dice altro. */
-    private const DEFAULT_OWNER = 'Vanessa de Vincenzo';
+    private const DEFAULT_OWNER = 'Vanessa Devincenzo';
 
     public function __construct(
         private readonly Config $config,

@@ -53,7 +53,7 @@
                 <div class="small">
                     {{ t('legal.owner_line', {owner: sender.owner}) }}<br>
                     {{ sender.address }}<br>
-                    {% if sender.vat %}{{ t('ddt_doc.vat') }} {{ sender.vat }}{% endif %}{% if sender.rea %} - REA {{ sender.rea }}{% endif %}<br>
+                    {% if sender.vat %}{{ t('ddt_doc.vat_sender') }} {{ sender.vat }}{% endif %}{% if sender.rea %} - REA {{ sender.rea }}{% endif %}<br>
                     {{ [sender.phone ? t('ddt_doc.phone') ~ ' ' ~ sender.phone : '', sender.email]|filter(v => v)|join(' - ') }}
                 </div>
             </td>

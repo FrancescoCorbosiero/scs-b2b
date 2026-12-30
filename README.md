@@ -126,7 +126,7 @@ SMTP senza dipendenze AWS nel codice. Setup una tantum nella console SES:
    verificati: l'email di riepilogo ai clienti fallirebbe (la richiesta
    d'ordine resta comunque salvata a DB, flag `email_customer_sent=0`).
 
-Poi nel `.env` (e `docker compose restart php cron`):
+Poi nel `.env` (e `docker compose up -d`):
 
 ```dotenv
 SMTP_HOST=email-smtp.eu-south-1.amazonaws.com
@@ -155,15 +155,28 @@ In testa ai DDT esce invece `public/logo-documenti.png`: lo stesso logo in nero 
 fondo trasparente, per la stampa su foglio bianco. Se il logo cambia, aggiornare
 anche questo.
 
+## Cambiare un valore del `.env`
+
+Per i dati non segreti (contatti, dati dell'impresa, opzioni) c'è uno script che
+mostra prima e dopo, chiede conferma e salva una copia del file:
+
+```bash
+bin/env-set.sh LEGAL_REA="BA-675892" CONTACT_OWNER_NAME="Vanessa Devincenzo"
+bin/deploy.sh   # o docker compose up -d: con `restart` i container tengono i valori vecchi
+```
+
+Password, token e hash si modificano a mano. `bin/env-set.sh --help` per le opzioni.
+Le copie `.env.backup-*` contengono i segreti: cancellarle quando non servono più.
+
 ## Rotazione password e token
 
 1. **Password catalogo/admin**: `php bin/hash-password.php "nuova-password"`,
    aggiornare `CATALOG_PASSWORD_HASH` / `ADMIN_PASSWORD_HASH` nel `.env`, poi
-   `docker compose restart php cron`. Le sessioni attive restano valide fino a
+   `docker compose up -d`. Le sessioni attive restano valide fino a
    scadenza (7 giorni di default): per invalidarle subito riavviare anche il
    container `php` dopo aver cambiato il nome cookie o attendere la scadenza.
 2. **Token feed**: aggiornare `FEED_BEARER_TOKEN` nel `.env` e
-   `docker compose restart php cron`. Il token non è mai committato né loggato.
+   `docker compose up -d`. Il token non è mai committato né loggato.
 
 ## Backup database
 

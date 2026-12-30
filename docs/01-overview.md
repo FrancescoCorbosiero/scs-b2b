@@ -52,7 +52,8 @@ non la grafica.
 - Telefono: +39 392 772 0691
 - WhatsApp: +39 329 772 0691 (link `https://wa.me/393297720691`)
 - Sede: Via Paolo Ricci 12/a, 76121 Barletta (BT)
-- P.IVA: 091460600729
+- P.IVA: 09146060729 · REA: BA-675892 · titolare: Vanessa Devincenzo
+  (visura camerale del 13/03/2026, che riporta la sede al civico 12, senza "/a")
 - Email amministrativa (riceve gli ordini, non mostrata pubblicamente):
   info@shoesclothingstore.com
 - Sito principale: https://shoesclothingstore.com/
