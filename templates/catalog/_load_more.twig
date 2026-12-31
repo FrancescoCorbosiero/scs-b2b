@@ -1,0 +1,24 @@
+{# «Carica altri» (JS) o paginazione classica. Catalogo e magazzino. #}
+{% if total_pages > 1 %}
+    {% set base = catalog_path ~ '?' ~ (query_string ? query_string ~ '&' : '') %}
+    {# con JS: un solo bottone che accoda la pagina successiva #}
+    <div data-loadmore-wrap class="mt-8 hidden justify-center">
+        <button type="button" data-loadmore data-next-url="{{ base }}page={{ page + 1 }}&fragment=1"
+                data-next-page="{{ page + 1 }}" data-total-pages="{{ total_pages }}"
+                data-label="{{ t('catalog.load_more')|e('html_attr') }}"
+                data-loading-label="{{ t('catalog.loading')|e('html_attr') }}"
+                class="inline-flex items-center gap-2 rounded-xl border border-neutral-300 bg-white px-6 py-3 text-sm font-semibold transition-all hover:border-neutral-900 hover:shadow-sm disabled:opacity-60">
+            {{ t('catalog.load_more') }}
+        </button>
+    </div>
+    {# senza JS: paginazione classica #}
+    <nav data-pagination class="mt-8 flex items-center justify-center gap-2 text-sm">
+        {% if page > 1 %}
+            <a href="{{ base }}page={{ page - 1 }}" class="rounded-xl border border-neutral-300 bg-white px-3 py-1.5 transition-colors hover:bg-neutral-50">← {{ t('catalog.prev') }}</a>
+        {% endif %}
+        <span class="px-2 text-neutral-500">{{ t('catalog.page_of', {page: page, total: total_pages}) }}</span>
+        {% if page < total_pages %}
+            <a href="{{ base }}page={{ page + 1 }}" class="rounded-xl border border-neutral-300 bg-white px-3 py-1.5 transition-colors hover:bg-neutral-50">{{ t('catalog.next') }} →</a>
+        {% endif %}
+    </nav>
+{% endif %}

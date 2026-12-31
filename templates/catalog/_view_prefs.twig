@@ -1,0 +1,25 @@
+{# Preferenze di sessione della griglia: taglie EU/US e densità (POST, form in _grid_forms.twig). Catalogo e magazzino. #}
+{# taglie EU/US e densità griglia: preferenze in sessione (POST) #}
+<div class="hidden items-center gap-1 rounded-xl border border-neutral-300 bg-white p-1 sm:flex">
+    {% for sys in ['eu', 'us'] %}
+        <button type="submit" form="size-system-form" name="size_system" value="{{ sys }}"
+                class="rounded-lg px-2.5 py-1 text-xs font-bold transition-colors {{ size_system == sys ? 'bg-neutral-900 text-white' : 'text-neutral-500 hover:bg-neutral-100' }}">
+            {{ t('catalog.size_' ~ sys) }}
+        </button>
+    {% endfor %}
+</div>
+<div class="hidden items-center gap-1 rounded-xl border border-neutral-300 bg-white p-1 md:flex">
+    {% for gs in ['lg', 'md', 'sm'] %}
+        <button type="submit" form="grid-size-form" name="grid_size" value="{{ gs }}"
+                title="{{ t('catalog.grid_' ~ gs) }}" aria-label="{{ t('catalog.grid_' ~ gs) }}"
+                class="rounded-lg p-1.5 transition-colors {{ grid_size == gs ? 'bg-neutral-900 text-white' : 'text-neutral-400 hover:bg-neutral-100' }}">
+            {% if gs == 'lg' %}
+                <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 16 16"><rect x="1" y="1" width="6.5" height="14" rx="1"/><rect x="8.5" y="1" width="6.5" height="14" rx="1"/></svg>
+            {% elseif gs == 'md' %}
+                <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 16 16"><rect x="1" y="1" width="6.5" height="6.5" rx="1"/><rect x="8.5" y="1" width="6.5" height="6.5" rx="1"/><rect x="1" y="8.5" width="6.5" height="6.5" rx="1"/><rect x="8.5" y="8.5" width="6.5" height="6.5" rx="1"/></svg>
+            {% else %}
+                <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 16 16"><rect x="1" y="1" width="4" height="4" rx="0.5"/><rect x="6" y="1" width="4" height="4" rx="0.5"/><rect x="11" y="1" width="4" height="4" rx="0.5"/><rect x="1" y="6" width="4" height="4" rx="0.5"/><rect x="6" y="6" width="4" height="4" rx="0.5"/><rect x="11" y="6" width="4" height="4" rx="0.5"/><rect x="1" y="11" width="4" height="4" rx="0.5"/><rect x="6" y="11" width="4" height="4" rx="0.5"/><rect x="11" y="11" width="4" height="4" rx="0.5"/></svg>
+            {% endif %}
+        </button>
+    {% endfor %}
+</div>

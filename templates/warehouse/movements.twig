@@ -1,0 +1,14 @@
+{% extends 'layout.twig' %}
+{% import 'components/_ui.twig' as ui %}
+
+{% block title %}{{ t('warehouse.movements') }} — {{ t('admin.title') }}{% endblock %}
+
+{% block content %}
+    {{ ui.page_header(t('warehouse.movements'), {count: total, subtitle: t('warehouse.movements_intro'), back: {href: '/admin/magazzino', label: t('warehouse.back')}}) }}
+    <form method="get" action="/admin/magazzino/movimenti" class="mb-4 flex max-w-md gap-2">
+        <input type="search" name="q" value="{{ q }}" placeholder="{{ t('warehouse.movements_search') }}" aria-label="{{ t('warehouse.movements_search') }}" class="ui-input min-w-0 grow">
+        {{ ui.button(t('proforma.search'), {type: 'submit'}) }}
+    </form>
+    <div class="ui-card overflow-x-auto">{% include 'warehouse/_movements_table.twig' %}</div>
+    {{ ui.pagination(page, total_pages, '/admin/magazzino/movimenti' ~ (q ? '?q=' ~ q|url_encode : '')) }}
+{% endblock %}

@@ -239,6 +239,189 @@
             };
         });
 
+        // ── Magazzino (/admin/magazzino) ─────────────────────────────────
+        // Modulo articolo: taglie come righe dinamiche e dati compilati dallo SKU.
+        window.Alpine.data('warehouseForm', function () {
+            return {
+                form: {},
+                lines: [],
+                loading: false,
+                failed: false,
+                message: '',
+                init: function () {
+                    var self = this;
+                    this.form = JSON.parse(this.$el.getAttribute('data-form'));
+                    this.lines = JSON.parse(this.$el.getAttribute('data-lines')).map(function (l) { return self.line(l); });
+                    if (!this.lines.length) this.lines.push(this.line());
+                    this.doneText = this.$el.getAttribute('data-done');
+                    this.errorText = this.$el.getAttribute('data-error');
+                },
+                line: function (l) {
+                    l = l || {};
+                    return {
+                        key: ++uid, size_eu: l.size_eu || '', size_us: l.size_us || '', barcode: l.barcode || '',
+                        qty: l.qty || '', cost: l.cost || '', price: l.price || '',
+                        size_was: l.size_was || '', qty_was: l.qty_was || ''
+                    };
+                },
+                get pairs() {
+                    return this.lines.reduce(function (sum, l) { return sum + (l.size_eu.trim() ? parseInt(l.qty, 10) || 0 : 0); }, 0);
+                },
+                add: function () {
+                    var last = this.lines[this.lines.length - 1] || {};
+                    this.lines.push(this.line({ cost: last.cost, price: last.price }));
+                    var root = this.$root;
+                    this.$nextTick(function () {
+                        var rows = root.querySelectorAll('[data-line]');
+                        rows[rows.length - 1].querySelector('input').focus();
+                    });
+                },
+                // quantità scritta su una riga senza costo né prezzo: valgono quelli della riga sopra
+                copyPrices: function (index) {
+                    var line = this.lines[index];
+                    if (!parseInt(line.qty, 10) || line.cost || line.price) return;
+                    for (var i = index - 1; i >= 0; i--) {
+                        if (!this.lines[i].cost && !this.lines[i].price) continue;
+                        line.cost = this.lines[i].cost;
+                        line.price = this.lines[i].price;
+                        return;
+                    }
+                },
+                remove: function (index) {
+                    this.lines.splice(index, 1);
+                    if (!this.lines.length) this.lines.push(this.line());
+                },
+                lookup: function () {
+                    var self = this;
+                    var sku = this.form.sku.trim();
+                    if (!sku || this.loading) return;
+                    this.loading = true;
+                    fetch('/admin/magazzino/prodotto?sku=' + encodeURIComponent(sku), {
+                        headers: { 'Accept': 'application/json' }, credentials: 'same-origin'
+                    })
+                        .then(function (res) { return res.json(); })
+                        .catch(function () { return { ok: false, error: self.errorText }; })
+                        .then(function (data) {
+                            self.loading = false;
+                            self.failed = !data.ok;
+                            self.message = data.ok ? self.doneText : data.error;
+                            if (!data.ok) return;
+                            ['sku', 'name', 'brand', 'image_url', 'size_category'].forEach(function (key) {
+                                self.form[key] = data.product[key] || self.form[key];
+                            });
+                            // si aggiungono le taglie mancanti: quelle già scritte restano
+                            var kept = self.lines.filter(function (l) { return l.size_eu.trim() || l.qty; });
+                            data.product.sizes.forEach(function (s) {
+                                var same = kept.filter(function (l) { return l.size_eu.trim() === s.size_eu; })[0];
+                                if (!same) kept.push(self.line(s));
+                                else {
+                                    same.size_us = same.size_us || s.size_us;
+                                    same.barcode = same.barcode || s.barcode;
+                                }
+                            });
+                            self.lines = kept.length ? kept : [self.line()];
+                        });
+                }
+            };
+        });
+
+        // Scheda rapida: ogni variazione parte subito, una alla volta e in ordine.
+        window.Alpine.data('warehouseSheet', function () {
+            return {
+                item: null,
+                highlighted: null,
+                queue: Promise.resolve(),
+                init: function () {
+                    this.errorText = this.$el.getAttribute('data-error');
+                    var barcode = (this.$el.getAttribute('data-barcode') || '').replace(/^0+/, '');
+                    var card = barcode && document.querySelector('[data-warehouse-card]');
+                    if (!card) return;
+                    var self = this;
+                    this.$nextTick(function () { self.show(card, barcode); });
+                },
+                show: function (card, barcode) {
+                    var item = JSON.parse(card.getAttribute('data-item'));
+                    item.sizes.forEach(function (s) { s.pending = 0; s.saved = s.quantity; });
+                    var match = barcode && item.sizes.filter(function (s) { return s.barcode.replace(/^0+/, '') === barcode; })[0];
+                    this.highlighted = match ? match.id : null;
+                    this.opener = card.querySelector('[data-warehouse-open]');
+                    this.changed = false;
+                    this.item = item;
+                    var self = this;
+                    setTimeout(function () { if (self.$refs.panel) self.$refs.panel.focus({ preventScroll: true }); }, 60);
+                },
+                get total() {
+                    return this.item ? this.item.sizes.reduce(function (sum, s) { return sum + s.quantity; }, 0) : 0;
+                },
+                step: function (size, delta) {
+                    if (size.quantity + delta < 0) return;
+                    size.quantity += delta;
+                    this.save(size, { delta: delta });
+                },
+                count: function (size, input) {
+                    var quantity = parseInt(input.value, 10);
+                    if (isNaN(quantity) || quantity < 0 || quantity > 100000) {
+                        input.value = size.quantity;
+                        return;
+                    }
+                    if (quantity === size.quantity) return;
+                    size.quantity = quantity;
+                    this.save(size, { quantity: quantity });
+                },
+                save: function (size, change) {
+                    var self = this;
+                    size.pending++;
+                    this.changed = true;
+                    this.queue = this.queue.then(function () {
+                        return fetch('/admin/magazzino/taglie/' + size.id, {
+                            method: 'POST',
+                            headers: { 'Accept': 'application/json' },
+                            credentials: 'same-origin',
+                            body: new URLSearchParams(Object.assign({ _csrf: csrfToken() }, change))
+                        })
+                            .then(function (res) { return res.json(); })
+                            .catch(function () { return { ok: false, error: self.errorText }; })
+                            .then(function (data) {
+                                size.pending--;
+                                if (!data.ok) toast(data.error || self.errorText, 'error');
+                                // il valore del server vale quando non ci sono altri tocchi in coda
+                                if (typeof data.quantity === 'number') size.saved = data.quantity;
+                                if (!size.pending) size.quantity = size.saved;
+                                Object.keys(data.stats || {}).forEach(function (key) {
+                                    var el = document.querySelector('[data-warehouse-stat="' + key + '"]');
+                                    if (el) el.textContent = /_value$/.test(key) ? formatEur(data.stats[key]) : data.stats[key];
+                                });
+                            });
+                    });
+                },
+                close: function () {
+                    if (!this.item) return;
+                    var id = this.item.id;
+                    var opener = this.opener;
+                    this.item = null;
+                    if (!this.changed) {
+                        if (opener) opener.focus({ preventScroll: true });
+                        return;
+                    }
+                    this.queue = this.queue.then(function () {
+                        return fetch('/admin/magazzino/' + id + '/scheda', { credentials: 'same-origin' })
+                            .then(function (res) { return res.ok ? res.text() : ''; })
+                            .then(function (html) {
+                                var card = document.querySelector('[data-warehouse-card="' + id + '"]');
+                                var holder = document.createElement('div');
+                                holder.innerHTML = html;
+                                if (!card || !holder.firstElementChild) return;
+                                var fresh = holder.firstElementChild;
+                                fresh.classList.remove('scs-reveal');
+                                card.replaceWith(fresh);
+                                fresh.querySelector('[data-warehouse-open]').focus({ preventScroll: true });
+                            })
+                            .catch(function () { /* la card si aggiorna al prossimo caricamento */ });
+                    });
+                }
+            };
+        });
+
         // ── Newsletter (/admin/newsletter): editor del testo ──────────────
         // Bottoni sopra la textarea che scrivono le stesse "regole" che il
         // server converte in HTML (**grassetto**, "# titolo", "- elenco", {nome}).
@@ -1108,6 +1291,14 @@
             var trigger = e.target.closest('[data-quickview]');
             if (!trigger) return;
             if (openQuickview(trigger.getAttribute('data-product') || '')) e.preventDefault();
+        });
+
+        // magazzino: la card apre carico/scarico; ctrl/cmd aprono la modifica in una scheda nuova
+        document.addEventListener('click', function (e) {
+            var link = e.target.closest('[data-warehouse-open]');
+            if (!link || !window.Alpine || e.ctrlKey || e.metaKey || e.shiftKey) return;
+            e.preventDefault();
+            window.dispatchEvent(new CustomEvent('warehouse-open', { detail: link.closest('[data-warehouse-card]') }));
         });
 
         document.addEventListener('submit', function (e) {

@@ -1,0 +1,44 @@
+{% extends 'layout.twig' %}
+{% import 'components/_ui.twig' as ui %}
+{% import 'components/_file_input.twig' as fi %}
+
+{% block title %}{{ t('warehouse.import_title') }} — {{ t('admin.title') }}{% endblock %}
+
+{% block content %}
+    {{ ui.page_header(t('warehouse.import_title'), {subtitle: t('warehouse.import_intro'), back: {href: '/admin/magazzino', label: t('warehouse.back')}}) }}
+    {% include 'admin/_form_errors.twig' with {errors: import_errors} %}
+
+    <div class="grid items-start gap-5 lg:grid-cols-2">
+        <form method="post" action="/admin/magazzino/importa" enctype="multipart/form-data" class="ui-card space-y-4 p-5">
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+            <div>
+                <label for="warehouse-file" class="mb-1 block text-xs font-medium text-ink-2">{{ t('custom.file_label', {mb: max_mb}) }}</label>
+                {{ fi.file('warehouse-file', 'file', '.json,.csv,application/json,text/csv') }}
+            </div>
+            <fieldset class="space-y-2 text-sm">
+                <legend class="mb-1 font-semibold">{{ t('warehouse.import_mode') }}</legend>
+                {% for mode in ['set', 'add'] %}
+                    <label class="flex items-start gap-2">
+                        <input type="radio" name="mode" value="{{ mode }}" {{ mode == 'set' ? 'checked' }} class="mt-0.5 border-neutral-300 text-ink focus:ring-accent">
+                        {{ t('warehouse.import_' ~ mode) }}
+                    </label>
+                {% endfor %}
+            </fieldset>
+            <p class="text-xs text-muted">{{ t('warehouse.import_keep') }}</p>
+            {{ ui.button(t('warehouse.import_button'), {type: 'submit', variant: 'primary'}) }}
+        </form>
+
+        <section class="ui-card space-y-3 p-5 text-sm">
+            <h2 class="font-semibold">{{ t('warehouse.csv_title') }}</h2>
+            <p class="text-muted">{{ t('warehouse.csv_hint') }}</p>
+            {{ ui.button(t('warehouse.csv_button'), {href: '/admin/magazzino/magazzino.csv'}) }}
+            <p class="pt-2 text-xs font-semibold">{{ t('warehouse.csv_columns') }}</p>
+            <ul class="flex flex-wrap gap-1.5">
+                {% for column in columns %}
+                    <li class="rounded-md border px-1.5 py-0.5 font-mono text-[11px] {{ column in required_columns ? 'border-ink bg-ink text-white' : 'border-line bg-neutral-50 text-ink-2' }}">{{ column }}</li>
+                {% endfor %}
+            </ul>
+            <p class="text-xs text-muted">{{ t('warehouse.csv_prices') }}</p>
+        </section>
+    </div>
+{% endblock %}

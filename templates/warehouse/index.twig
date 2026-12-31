@@ -1,0 +1,95 @@
+{% extends 'layout.twig' %}
+{% import 'components/_ui.twig' as ui %}
+
+{# Inventario di magazzino (docs/06 § /admin/magazzino): stessi filtri, griglia
+   e scheda rapida del catalogo, su dati propri. #}
+
+{% block title %}{{ t('warehouse.heading') }} — {{ t('admin.title') }}{% endblock %}
+
+{% block content %}
+    {% set actions %}
+        {{ ui.button(t('warehouse.movements'), {href: '/admin/magazzino/movimenti'}) }}
+        {{ ui.button(t('warehouse.import'), {href: '/admin/magazzino/importa'}) }}
+        {% if stats.products > 0 %}{{ ui.button(t('catalog.export'), {href: '/admin/magazzino/export.xlsx' ~ (query_string ? '?' ~ query_string)}) }}{% endif %}
+        {{ ui.button('+ ' ~ t('warehouse.add'), {href: '/admin/magazzino/nuovo', variant: 'primary'}) }}
+    {% endset %}
+    {{ ui.page_header(t('warehouse.heading'), {subtitle: t('warehouse.intro'), actions: actions}) }}
+
+    {% if stats.products == 0 %}
+        {{ ui.empty(t('warehouse.empty'), {action: {label: t('warehouse.add'), href: '/admin/magazzino/nuovo'}}) }}
+    {% else %}
+        <dl class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {% for k in [
+                {key: 'pairs', label: t('warehouse.kpi_pairs'), value: stats.pairs},
+                {key: 'models', label: t('warehouse.kpi_models'), value: stats.models},
+                {key: 'cost_value', label: t('warehouse.kpi_cost'), value: stats.cost_value|eur, note: stats.pairs_without_cost ? t('warehouse.kpi_missing_cost', {n: stats.pairs_without_cost})},
+                {key: 'price_value', label: t('warehouse.kpi_price'), value: stats.price_value|eur, note: stats.pairs_without_price ? t('warehouse.kpi_missing_price', {n: stats.pairs_without_price})},
+            ] %}
+                <div class="ui-card p-4">
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-muted">{{ k.label }}</dt>
+                    <dd class="scs-cond mt-1 text-[1.7rem] leading-tight text-ink" data-warehouse-stat="{{ k.key }}">{{ k.value }}</dd>
+                    {% if k.note ?? '' %}<dd class="text-xs text-muted">{{ k.note }}</dd>{% endif %}
+                </div>
+            {% endfor %}
+        </dl>
+
+        {% set brands_total = 0 %}
+        {% for b in brands %}{% set brands_total = brands_total + b.products %}{% endfor %}
+        {% set brand_prefix = catalog_path ~ '?' ~ (brand_base_qs ? brand_base_qs ~ '&' : '') %}
+        <form id="catalog-filters" method="get" action="{{ catalog_path }}" class="hidden">
+            {% if filters.brand %}<input type="hidden" name="brand" value="{{ filters.brand }}">{% endif %}
+        </form>
+
+        <div x-data="{ filtersOpen: false }" @keydown.escape.window="filtersOpen = false">
+            <div class="lg:flex lg:items-start lg:gap-6">
+                <div x-show="filtersOpen" x-cloak x-transition.opacity class="fixed inset-0 z-40 bg-neutral-900/50 lg:hidden" @click="filtersOpen = false"></div>
+                <aside class="fixed bottom-0 left-0 top-0 z-50 w-[85%] max-w-xs overflow-y-auto bg-neutral-50 shadow-2xl transition-transform duration-300
+                              lg:static lg:z-auto lg:w-60 lg:shrink-0 lg:overflow-visible lg:bg-transparent lg:shadow-none lg:transition-none"
+                       :class="filtersOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'">
+                    {% include 'catalog/_filters.twig' %}
+                </aside>
+
+                <div class="min-w-0 flex-1">
+                    <div class="mb-3 rounded-2xl border border-neutral-200 bg-neutral-100/95 px-4 py-3 xl:sticky xl:top-2 xl:z-30 xl:backdrop-blur">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" @click="filtersOpen = true" class="ui-btn ui-btn-secondary lg:hidden">
+                                {{ t('catalog.toggle_filters') }}
+                                {% if active_filters|length %}<span class="rounded-full bg-ink px-1.5 text-[10px] font-bold text-white">{{ active_filters|length }}</span>{% endif %}
+                            </button>
+                            <div class="order-first basis-full sm:order-none sm:min-w-[12rem] sm:flex-1 sm:basis-auto">
+                                <label for="f-q" class="sr-only">{{ t('warehouse.search_placeholder') }}</label>
+                                <input type="search" id="f-q" name="q" value="{{ filters.q }}" form="catalog-filters" placeholder="{{ t('warehouse.search_placeholder') }}"
+                                       data-debounce-submit data-search-input class="ui-input w-full">
+                            </div>
+                            <label for="f-sort" class="sr-only">{{ t('catalog.sort_label') }}</label>
+                            <select id="f-sort" name="ordina" form="catalog-filters" data-autosubmit data-default="recenti" class="ui-input min-w-0 flex-1 sm:flex-none">
+                                {% for s in sorts %}<option value="{{ s }}" {{ filters.sort == s ? 'selected' }}>{{ t('warehouse.sort_' ~ s) }}</option>{% endfor %}
+                            </select>
+                            {% include 'catalog/_view_prefs.twig' %}
+                            <noscript><button type="submit" form="catalog-filters" class="ui-btn ui-btn-secondary">{{ t('catalog.apply_filters') }}</button></noscript>
+                        </div>
+                        {% include 'catalog/_filter_chips.twig' %}
+                    </div>
+                    <p class="mb-3 text-sm text-muted">{{ total == 1 ? t('warehouse.count_one') : t('warehouse.count', {n: total}) }}</p>
+
+                    {% if items is empty %}
+                        {{ ui.empty(t('catalog.no_results'), {action: {label: t('catalog.reset_filters'), href: reset_url}}) }}
+                    {% else %}
+                        {# una colonna in meno del catalogo: qui c'è anche il menu admin #}
+                        {% set grid_classes = {
+                            'lg': 'grid grid-cols-1 sm:grid-cols-2 gap-5',
+                            'md': 'grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3',
+                            'sm': 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 2xl:grid-cols-4 gap-2.5',
+                        } %}
+                        <div data-catalog-grid class="{{ grid_classes[grid_size] ?? grid_classes['md'] }} transition-opacity duration-200">
+                            {% include 'warehouse/_cards.twig' %}
+                        </div>
+                        {% include 'catalog/_load_more.twig' %}
+                    {% endif %}
+                </div>
+            </div>
+            {% include 'catalog/_grid_forms.twig' %}
+        </div>
+        {% include 'warehouse/_sheet.twig' %}
+    {% endif %}
+{% endblock %}

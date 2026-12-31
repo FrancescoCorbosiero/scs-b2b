@@ -1,0 +1,122 @@
+{% extends 'layout.twig' %}
+{% import 'components/_ui.twig' as ui %}
+
+{% set page_title = t(product ? 'warehouse.edit_title' : 'warehouse.new_title') %}
+{% block title %}{{ page_title }} — {{ t('admin.title') }}{% endblock %}
+
+{% block content %}
+    {{ ui.page_header(page_title, {back: {href: '/admin/magazzino', label: t('warehouse.back')}}) }}
+    {% include 'admin/_form_errors.twig' %}
+
+    <form method="post" action="/admin/magazzino{{ product ? '/' ~ product.id }}" class="space-y-5"
+          x-data="warehouseForm" data-form="{{ form|json_encode }}" data-lines="{{ lines|json_encode }}"
+          data-done="{{ t('warehouse.lookup_done') }}" data-error="{{ t('warehouse.lookup_error') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        {% for size in known %}<input type="hidden" name="known[]" value="{{ size }}">{% endfor %}
+
+        <section class="ui-card p-5">
+            <h2 class="mb-4 font-semibold">{{ t('warehouse.form_product') }}</h2>
+            <div class="flex flex-col gap-5 md:flex-row">
+                <img :src="form.image_url || '/placeholder.svg'" alt="" data-fallback="/placeholder.svg"
+                     class="h-36 w-36 shrink-0 rounded-xl border border-line bg-neutral-50 object-contain p-2">
+                <div class="grid flex-1 gap-4 sm:grid-cols-2">
+                    <div class="sm:col-span-2">
+                        <label for="w-sku" class="mb-1 block text-xs font-medium text-ink-2">{{ t('warehouse.field_sku') }} *</label>
+                        <div class="flex gap-2">
+                            {# Invio nello SKU compila dal catalogo invece di salvare a metà #}
+                            <input id="w-sku" name="sku" x-model="form.sku" required maxlength="64" autocomplete="off" {{ product ? '' : 'autofocus' }}
+                                   @keydown.enter.prevent="lookup()" class="ui-input min-w-0 flex-1 font-mono uppercase">
+                            <button type="button" @click="lookup()" :disabled="loading || !form.sku.trim()" class="ui-btn ui-btn-secondary shrink-0">{{ t('warehouse.lookup') }}</button>
+                        </div>
+                        <p class="mt-1 text-xs" role="status" :class="failed ? 'text-danger' : (message ? 'text-ok' : 'text-muted')" x-text="message || {{ t('warehouse.lookup_hint')|json_encode|e('html_attr') }}">{{ t('warehouse.lookup_hint') }}</p>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label for="w-name" class="mb-1 block text-xs font-medium text-ink-2">{{ t('warehouse.field_name') }} *</label>
+                        <input id="w-name" name="name" x-model="form.name" required maxlength="255" class="ui-input w-full">
+                    </div>
+                    <div>
+                        <label for="w-brand" class="mb-1 block text-xs font-medium text-ink-2">{{ t('warehouse.field_brand') }}</label>
+                        <input id="w-brand" name="brand" x-model="form.brand" maxlength="128" list="w-brands" class="ui-input w-full">
+                        <datalist id="w-brands">{% for b in brands %}<option value="{{ b }}"></option>{% endfor %}</datalist>
+                    </div>
+                    <div>
+                        <label for="w-location" class="mb-1 block text-xs font-medium text-ink-2">{{ t('warehouse.field_location') }}</label>
+                        <input id="w-location" name="location" x-model="form.location" maxlength="64" placeholder="{{ t('warehouse.location_placeholder') }}" class="ui-input w-full">
+                    </div>
+                    <div>
+                        <label for="w-category" class="mb-1 block text-xs font-medium text-ink-2">{{ t('warehouse.field_category') }}</label>
+                        <select id="w-category" name="size_category" x-model="form.size_category" class="ui-input w-full">
+                            <option value="">{{ t('warehouse.category_auto') }}</option>
+                            {% for c in categories %}<option value="{{ c }}">{{ t('catalog.size_category_' ~ c) }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label for="w-image" class="mb-1 block text-xs font-medium text-ink-2">{{ t('warehouse.field_image') }}</label>
+                        <input id="w-image" type="url" name="image_url" x-model.lazy="form.image_url" maxlength="512" class="ui-input w-full" aria-describedby="w-image-hint">
+                        <p id="w-image-hint" class="mt-1 text-xs text-muted">{{ t('warehouse.image_hint') }}</p>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label for="w-notes" class="mb-1 block text-xs font-medium text-ink-2">{{ t('warehouse.field_notes') }}</label>
+                        <input id="w-notes" name="notes" x-model="form.notes" maxlength="500" class="ui-input w-full">
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="ui-card p-5">
+            <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                <h2 class="font-semibold">{{ t('warehouse.form_sizes') }}</h2>
+                <p class="text-sm"><span class="font-bold" x-text="pairs"></span> {{ t('warehouse.pairs') }}</p>
+            </div>
+            <p class="mb-4 text-xs text-muted">{{ t('warehouse.form_sizes_hint') }}</p>
+            {% set fields = [
+                {key: 'size_eu', label: t('warehouse.field_size_eu'), mode: 'text', max: 32},
+                {key: 'qty', label: t('warehouse.field_quantity'), mode: 'numeric', max: 6},
+                {key: 'cost', label: t('warehouse.field_cost'), mode: 'decimal', max: 12},
+                {key: 'price', label: t('warehouse.field_price'), mode: 'decimal', max: 12},
+                {key: 'size_us', label: t('warehouse.field_size_us'), mode: 'text', max: 32},
+                {key: 'barcode', label: t('warehouse.field_barcode'), mode: 'text', max: 32},
+            ] %}
+            <div class="hidden gap-2 pb-1 text-xs font-medium text-ink-2 lg:grid lg:grid-cols-[1fr_1fr_1fr_1fr_1fr_1.6fr_2.25rem]" aria-hidden="true">
+                {% for f in fields %}<span>{{ f.label }}</span>{% endfor %}
+            </div>
+            <div class="space-y-4 lg:space-y-2">
+                <template x-for="(line, i) in lines" :key="line.key">
+                    <div class="grid grid-cols-2 gap-2 border-b border-neutral-100 pb-4 lg:grid-cols-[1fr_1fr_1fr_1fr_1fr_1.6fr_2.25rem] lg:border-0 lg:pb-0" data-line>
+                        {% for f in fields %}
+                            <label class="block">
+                                <span class="mb-1 block text-xs text-ink-2 lg:sr-only">{{ f.label }}</span>
+                                <input :name="'lines[' + i + '][{{ f.key }}]'" x-model="line.{{ f.key }}" inputmode="{{ f.mode }}" maxlength="{{ f.max }}" autocomplete="off"
+                                       @keydown.enter.prevent="add()"{% if f.key == 'qty' %} @change="copyPrices(i)"{% endif %} class="ui-input w-full {{ f.key == 'qty' ? 'font-bold' }}">
+                            </label>
+                        {% endfor %}
+                        <input type="hidden" :name="'lines[' + i + '][size_was]'" :value="line.size_was">
+                        <input type="hidden" :name="'lines[' + i + '][qty_was]'" :value="line.qty_was">
+                        <button type="button" @click="remove(i)" :aria-label="'{{ t('warehouse.remove_size') }} ' + line.size_eu" title="{{ t('warehouse.remove_size') }}"
+                                class="col-span-2 flex h-9 items-center justify-center rounded-lg border border-line text-muted hover:border-danger hover:text-danger lg:col-span-1">
+                            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                            <span class="ml-1.5 text-xs font-semibold lg:hidden">{{ t('warehouse.remove_size') }}</span>
+                        </button>
+                    </div>
+                </template>
+            </div>
+            <button type="button" @click="add()" class="ui-btn ui-btn-secondary ui-btn-sm mt-3">+ {{ t('warehouse.add_size') }}</button>
+        </section>
+
+        <div class="flex flex-wrap gap-2">
+            {{ ui.button(t('warehouse.save'), {type: 'submit', variant: 'primary'}) }}
+            {% if not product %}{{ ui.button(t('warehouse.save_new'), {type: 'submit', name: 'next', value: 'new'}) }}{% endif %}
+        </div>
+    </form>
+
+    {% if product %}
+        <section class="mt-8">
+            <h2 class="mb-3 font-semibold">{{ t('warehouse.movements_last') }}</h2>
+            <div class="ui-card overflow-x-auto">{% include 'warehouse/_movements_table.twig' with {compact: true} %}</div>
+        </section>
+        <form method="post" action="/admin/magazzino/{{ product.id }}/elimina" class="mt-6" data-confirm="{{ t('warehouse.delete_confirm')|e('html_attr') }}">
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+            {{ ui.button(t('warehouse.delete'), {type: 'submit', variant: 'danger'}) }}
+        </form>
+    {% endif %}
+{% endblock %}

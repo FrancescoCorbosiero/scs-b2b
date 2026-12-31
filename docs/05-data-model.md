@@ -37,6 +37,16 @@ Schema indicativo: rifinire in fase di implementazione mantenendo nomi e semanti
   (docs/09). Sempre NULL per i prodotti propri
 - Unique: (`product_id`, `size_eu`)
 
+## `warehouse_products`, `warehouse_sizes`, `warehouse_movements` (magazzino, docs/06)
+- Inventario locale, senza legami con `products`. Migrazione 0031.
+- `warehouse_products`: `sku` unico, `name`, `brand`, `size_category`,
+  `image_url`, `location`, `notes`
+- `warehouse_sizes`: `product_id` FK (CASCADE), `size_eu`, `size_us`, `barcode`,
+  `quantity` INT con segno, `cost` e `price` DECIMAL NULL — **riservati** all'admin.
+  Unique (`product_id`, `size_eu`)
+- `warehouse_movements`: `product_id` FK (SET NULL), snapshot di `sku`, `name`,
+  `size_eu`, poi `delta`, `quantity_after`, `source` (quick/form/import/delete)
+
 ## `users` (account clienti — M9, docs/07)
 - `id` PK, `email` UNIQUE, `password_hash` NULL (NULL = invito non completato)
 - `name`, `company` NULL, `phone` NULL, `vat_number` NULL

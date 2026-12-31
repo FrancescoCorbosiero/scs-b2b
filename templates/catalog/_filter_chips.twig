@@ -1,0 +1,17 @@
+{# Filtri attivi come chip rimovibili. Catalogo e magazzino. #}
+{# ── Chip dei filtri attivi: ognuno si toglie da solo ── #}
+{% if active_filters|length %}
+    <div class="mt-2 flex flex-wrap items-center gap-1.5">
+        {% for chip in active_filters %}
+            <a href="{{ chip.remove_url }}"
+               class="scs-pop group inline-flex items-center gap-1.5 rounded-full border border-neutral-300 bg-white py-1 pl-2.5 pr-1.5 text-xs font-medium transition-all hover:border-neutral-900">
+                <span class="text-neutral-400">{{ chip.label }}:</span>
+                <span class="font-semibold">{{ chip.value }}</span>
+                <span class="rounded-full bg-neutral-100 p-0.5 text-neutral-400 transition-colors group-hover:bg-neutral-900 group-hover:text-white">
+                    <svg class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </span>
+            </a>
+        {% endfor %}
+        <a href="{{ reset_url }}" class="ml-1 text-xs font-semibold text-neutral-500 underline underline-offset-2 hover:text-neutral-900">{{ t('catalog.reset_filters') }}</a>
+    </div>
+{% endif %}

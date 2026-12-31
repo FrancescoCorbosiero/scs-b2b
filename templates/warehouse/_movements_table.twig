@@ -1,0 +1,28 @@
+{# Righe dei movimenti: registro completo e ultimi dell'articolo (compact) #}
+<table class="ui-table">
+    <thead><tr>
+        <th>{{ t('warehouse.col_date') }}</th>
+        {% if not (compact ?? false) %}<th>{{ t('warehouse.col_product') }}</th>{% endif %}
+        <th>{{ t('warehouse.col_size') }}</th>
+        <th class="text-right">{{ t('warehouse.col_delta') }}</th>
+        <th class="text-right">{{ t('warehouse.col_after') }}</th>
+        <th>{{ t('warehouse.col_source') }}</th>
+    </tr></thead>
+    <tbody>
+        {% for m in movements %}
+            <tr>
+                <td class="whitespace-nowrap">{{ m.created_at|date('d/m/Y H:i') }}</td>
+                {% if not (compact ?? false) %}
+                    <td>{% if m.product_id %}<a href="/admin/magazzino/{{ m.product_id }}" class="font-semibold underline decoration-neutral-300 hover:decoration-ink">{{ m.name }}</a>{% else %}<span class="font-semibold">{{ m.name }}</span>{% endif %}
+                        <span class="block font-mono text-xs text-muted">{{ m.sku }}</span></td>
+                {% endif %}
+                <td>{{ m.size_eu }}</td>
+                <td class="text-right font-bold {{ m.delta > 0 ? 'text-ok' : 'text-danger' }}">{{ m.delta > 0 ? '+' ~ m.delta : '−' ~ m.delta|abs }}</td>
+                <td class="text-right">{{ m.quantity_after }}</td>
+                <td class="whitespace-nowrap text-muted">{{ t('warehouse.source_' ~ m.source) }}</td>
+            </tr>
+        {% else %}
+            <tr><td colspan="6" class="py-8 text-center text-muted">{{ t('warehouse.movements_none') }}</td></tr>
+        {% endfor %}
+    </tbody>
+</table>

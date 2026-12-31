@@ -9,6 +9,7 @@ use App\Repository\AccountRequestRepository;
 use App\Repository\ProductRepository;
 use App\Repository\UserRepository;
 use App\Repository\VatRateRepository;
+use App\Service\CatalogFilters;
 use App\Support\Config;
 use App\Support\Images;
 use App\Support\Lang;
@@ -67,7 +68,7 @@ final class PublicCatalogTest extends TestCase
             new AccountRequestRepository($this->pdo),
             new Images($config),
         );
-        $this->controller = new CatalogController($view, new ProductRepository($this->pdo), $config, new XlsxWriter(), $lang, $session);
+        $this->controller = new CatalogController($view, new ProductRepository($this->pdo), $config, new XlsxWriter(), $lang, $session, new CatalogFilters($lang));
     }
 
     protected function tearDown(): void
