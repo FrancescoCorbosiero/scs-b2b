@@ -65,28 +65,30 @@ taglie del prodotto.
   è anche la regola valutata per prima, quindi un prezzo fisso batte sempre
   le regole di brand/nome/categoria.
 
-### Prezzo minimo delle taglie alternative
+### Prezzi minimi
 
-Richiesta del titolare (29/12/2026): le scarpe **GS** non scendono sotto
-**82 € netti**; PS, TD e TS seguono il prezzo normale. Dopo margine e arrotondamento:
+Dopo margine e arrotondamento il listino può avere un minimo, a regole
+(`price_floors`, gestite in `/admin/margini` § Prezzi minimi):
 
 ```
-prezzo_netto = max( prezzo_netto, minimo )     solo per le categorie scelte (gs)
+prezzo_netto = max( prezzo_netto, minimo più alto tra le regole che corrispondono )
 ```
 
-- Le categorie si scelgono con le caselle in `/admin/margini`: di partenza solo
-  `gs`; `ps` (che comprende TD, TS e toddler) si può aggiungere, gli adulti mai. `0` lo disattiva.
-- Vale **su qualunque regola**, prezzo fisso compreso. Chi è già sopra non cambia.
-- Sta in `settings` (`floor_price`, `floor_categories`); senza righe valgono i
-  valori di `SettingsRepository::FACTORY_PRICE_FLOOR`, quindi il minimo entra
-  in vigore al primo sync dopo il deploy. La migrazione 0028 toglie `ps` a chi avesse già
-  salvato la prima versione (GS + PS).
+- Una regola è un prezzo più una o più condizioni: marca (uguale), nome
+  (contiene), SKU (uguale, o inizio con `*` finale), categoria di taglia.
+  Dentro una regola valgono **tutte insieme**; tra regole diverse ne basta una.
+  Senza condizioni non si salva: varrebbe su tutto il catalogo.
+- **In vigore** (titolare, 31/12/2026; migrazione 0031): **82 € sulle New
+  Balance 9060 GS**, cioè marca = New Balance, nome contiene 9060, categoria GS.
+  Per "tutte le GS più tutte le 9060" servirebbero due regole.
+- Vale su qualunque margine, prezzo fisso compreso. Chi è già sopra non cambia.
 - Si applica al precalcolo: catalogo, carrello, export e API catalogo leggono
   il prezzo già alzato. I siti collegati ci sommano il loro margine
   (ignaziodalto: 82 + 3 = 85 €).
 - È un minimo sul **listino**, non sul totale di un ordine o di una pro-forma.
-- Riconosce i modelli da `SizeCategory` (docs/03): un modello da ragazzo senza
-  sigle, con size_mapper misto e taglie dalla 35,5 in su, resta "normale".
+- La categoria viene da `SizeCategory` (docs/03): un modello da ragazzo senza
+  sigle, con size_mapper misto e taglie dalla 35,5 in su, resta "normale". In
+  quel caso si usa la condizione sugli SKU.
 
 ## IVA alla richiesta d'ordine
 

@@ -52,7 +52,12 @@ final class MarginPreview
             }
         }
 
-        $minPrice = $this->resolver->minPrice((string) ($product['size_category'] ?? ''));
+        $minPrice = $this->resolver->minPrice(
+            (string) $product['brand'],
+            (string) $product['name'],
+            (string) $product['sku'],
+            (string) ($product['size_category'] ?? ''),
+        );
         $costs = $this->products->costBySkuSize([(string) $product['sku']])[(string) $product['sku']] ?? [];
         $sizes = [];
         foreach ($this->products->sizesForSku((string) $product['sku']) as $size) {
@@ -67,7 +72,7 @@ final class MarginPreview
                 'cost' => $cost,
                 'price' => number_format((float) $size['price'], 2, '.', ''),
                 'preview' => $preview,
-                // il minimo delle taglie alternative ha alzato il prezzo della regola
+                // un prezzo minimo ha alzato il prezzo della regola
                 'floored' => $preview !== $plain,
             ];
         }

@@ -7,6 +7,7 @@ namespace App\Tests\Unit;
 use App\Adapter\GoldenSneakersAdapter;
 use App\Repository\MarginRuleRepository;
 use App\Repository\ProductRepository;
+use App\Repository\PriceFloorRepository;
 use App\Repository\SettingsRepository;
 use App\Repository\SyncLogRepository;
 use App\Service\CustomProductService;
@@ -65,7 +66,7 @@ final class CustomProductServiceTest extends TestCase
             $this->products,
             new SyncLogRepository($this->pdo),
             new PricingService('whole'),
-            new MarginResolver(new MarginRuleRepository($this->pdo), new SettingsRepository($this->pdo)),
+            new MarginResolver(new MarginRuleRepository($this->pdo), new SettingsRepository($this->pdo), new PriceFloorRepository($this->pdo)),
             $config,
             new NullLogger(),
             new SyncAlertMailer(new SyncLogRepository($this->pdo), new SmtpMailer($config), $config, new NullLogger()),

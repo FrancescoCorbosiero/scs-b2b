@@ -107,7 +107,7 @@ final class PricingServiceTest extends TestCase
         self::assertSame('1.00', $service->netPrice('2', 'percent', -50.0));
     }
 
-    /** Minimo delle taglie alternative: chi è sotto sale, chi è sopra resta. */
+    /** Prezzo minimo: chi è sotto sale, chi è sopra resta. */
     public function testMinPriceRaisesOnlyLowerPrices(): void
     {
         $service = new PricingService('whole');

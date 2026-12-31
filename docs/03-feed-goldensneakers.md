@@ -93,7 +93,7 @@ school) o da bambino (PS, pre-school). La si deduce a sync in
    sovrappone all'adulto, quindi senza sigle il prodotto resta "normale".
 
 Alimenta il filtro del catalogo (docs/06) le regole margine per categoria
-e il prezzo minimo delle taglie alternative (docs/04). Se il fornitore aggiungesse un campo dedicato, diventerebbe la
+e i prezzi minimi (docs/04). Se il fornitore aggiungesse un campo dedicato, diventerebbe la
 fonte di verità al posto dell'euristica.
 
 ## Strategia di sync (`bin/sync-feed.php`)
