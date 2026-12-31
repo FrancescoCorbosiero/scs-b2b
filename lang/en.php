@@ -9,7 +9,7 @@ declare(strict_types=1);
  */
 return [
     // General
-    'app.title' => 'B2B Catalog — SHOES & CLOTHING RESELLING',
+    'app.title' => 'Sneaker catalog — SHOES & CLOTHING DISTRIBUTION (B2B)',
     'app.skip_to_content' => 'Skip to content',
     'nav.catalog' => 'Catalog',
     'nav.cart' => 'Cart',
@@ -499,7 +499,7 @@ return [
     'meta.signup_description' => 'Request your reseller profile: send your company details and get the credentials to access the B2B catalog.',
 
     // Home
-    'home.meta_title' => 'B2B sneaker catalog for resellers — SHOES & CLOTHING RESELLING',
+    'home.meta_title' => 'Sneaker catalog for resellers — SHOES & CLOTHING DISTRIBUTION (B2B)',
     'home.badge' => 'Catalog reserved for resellers',
     'home.hero_title' => 'Wholesale sneakers,',
     'home.hero_title_accent' => 'real stock and net prices.',

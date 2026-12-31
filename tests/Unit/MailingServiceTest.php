@@ -40,7 +40,7 @@ final class MailingServiceTest extends TestCase
         $templates = dirname(__DIR__, 2);
         $config = new Config([
             'ROOT_PATH' => $this->root, 'APP_ENV' => 'testing', 'MAIL_TRANSPORT' => 'file',
-            'APP_URL' => 'https://b2b.example.test', 'CONTACT_COMPANY_NAME' => 'SHOES & CLOTHING RESELLING',
+            'APP_URL' => 'https://b2b.example.test', 'CONTACT_COMPANY_NAME' => 'SHOES & CLOTHING DISTRIBUTION (B2B)',
         ]);
         $lang = new Lang($templates);
         $twig = new Environment(new FilesystemLoader($templates . '/templates'), ['autoescape' => 'html']);

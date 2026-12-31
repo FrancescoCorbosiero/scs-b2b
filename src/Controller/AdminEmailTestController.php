@@ -35,7 +35,7 @@ final class AdminEmailTestController
                 'host' => $this->config->str('SMTP_HOST'),
                 'port' => $this->config->int('SMTP_PORT', 587),
                 'from' => $this->config->str('MAIL_FROM_ADDRESS', 'noreply@shoesclothingstore.com'),
-                'from_name' => $this->config->str('MAIL_FROM_NAME', 'SHOES & CLOTHING RESELLING'),
+                'from_name' => $this->config->str('MAIL_FROM_NAME', $this->config->companyName()),
                 'to_file' => $this->config->str('MAIL_TRANSPORT') === 'file' && !$this->config->isProduction(),
             ],
         ]);

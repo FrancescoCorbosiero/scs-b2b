@@ -58,9 +58,9 @@ final class View
             'images' => $this->images->all(),
             'app_url' => rtrim($this->config->str('APP_URL', 'https://b2b.shoesclothingstore.com'), '/'),
             'main_site_url' => $this->config->str('MAIN_SITE_URL', 'https://shoesclothingstore.com/'),
-            'company_name' => $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING'),
+            'company_name' => $this->config->companyName(),
             'contact' => [
-                'company' => $this->config->str('CONTACT_COMPANY_NAME'),
+                'company' => $this->config->companyName(),
                 'owner' => $this->config->str('CONTACT_OWNER_NAME'),
                 'email' => $this->config->str('CONTACT_EMAIL'),
                 'phone' => $this->config->str('CONTACT_PHONE'),

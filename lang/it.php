@@ -9,7 +9,7 @@ declare(strict_types=1);
  */
 return [
     // Generale
-    'app.title' => 'Catalogo B2B — SHOES & CLOTHING RESELLING',
+    'app.title' => 'Catalogo sneakers — SHOES & CLOTHING DISTRIBUTION (B2B)',
     'app.skip_to_content' => 'Vai al contenuto',
     'nav.catalog' => 'Catalogo',
     'nav.cart' => 'Carrello',
@@ -1234,7 +1234,7 @@ return [
     'meta.signup_description' => 'Richiedi l\'attivazione del profilo rivenditore: invia i dati della tua azienda e ricevi le credenziali per accedere al catalogo B2B.',
 
     // Home
-    'home.meta_title' => 'Catalogo sneakers B2B per rivenditori — SHOES & CLOTHING RESELLING',
+    'home.meta_title' => 'Catalogo sneakers per rivenditori — SHOES & CLOTHING DISTRIBUTION (B2B)',
     'home.badge' => 'Catalogo riservato ai rivenditori',
     'home.hero_title' => 'Sneakers all\'ingrosso,',
     'home.hero_title_accent' => 'stock reale e prezzi netti.',

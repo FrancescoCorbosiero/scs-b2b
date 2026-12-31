@@ -74,7 +74,7 @@ final class AccountMailer
     public function sendAccountRequestAck(array $request): void
     {
         $locale = is_string($request['locale'] ?? null) && $request['locale'] !== '' ? (string) $request['locale'] : 'it';
-        $company = $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING');
+        $company = $this->config->companyName();
 
         $previousLocale = $this->lang->locale();
         $this->lang->setLocale($locale);
@@ -108,14 +108,14 @@ final class AccountMailer
                 'user' => $user,
                 'link' => $link,
                 'ttl_hours' => $ttlHours,
-                'company_name' => $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING'),
+                'company_name' => $this->config->companyName(),
                 'contact_email' => $this->config->str('CONTACT_EMAIL'),
             ]);
         } finally {
             $this->lang->setLocale($previousLocale);
         }
         $subject = $this->lang->tIn($locale, $subjectKey, [
-            'company' => $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING'),
+            'company' => $this->config->companyName(),
         ]);
 
         $email = $user['email'] ?? '';

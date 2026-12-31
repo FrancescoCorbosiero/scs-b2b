@@ -99,7 +99,7 @@ final class LegalPages
 
         return [
             ':site' => (string) preg_replace('~^https?://~', '', rtrim($this->config->str('APP_URL', 'https://b2b.shoesclothingstore.com'), '/')),
-            ':company' => $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING'),
+            ':company' => $this->config->companyName(),
             ':owner' => $this->lang->t('legal.owner', ['name' => $this->config->str('LEGAL_OWNER_NAME', self::DEFAULT_OWNER)]),
             ':registered_office' => $this->config->str('LEGAL_REGISTERED_OFFICE', $this->config->str('CONTACT_ADDRESS', 'Via Paolo Ricci 12/a, 76121 Barletta (BT)')),
             ':vat_part' => $vat !== '' ? $this->lang->t('legal.vat_part', ['vat' => $vat]) : '',

@@ -158,7 +158,7 @@ final class ReceiptService
                 'taxable' => sprintf('%d.%02d', intdiv($taxableCents, 100), $taxableCents % 100),
                 'vat_rate_label' => self::rateLabel((float) ($order['vat_rate'] ?? 0)),
                 'company' => [
-                    'name' => $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING'),
+                    'name' => $this->config->companyName(),
                     'owner' => $this->config->str('CONTACT_OWNER_NAME'),
                     'address' => $this->config->str('CONTACT_ADDRESS'),
                     'vat' => $this->config->str('CONTACT_VAT'),
