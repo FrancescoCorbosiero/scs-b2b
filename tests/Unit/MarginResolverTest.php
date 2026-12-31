@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit;
 
 use App\Repository\MarginRuleRepository;
+use App\Repository\PriceFloorRepository;
 use App\Repository\SettingsRepository;
 use App\Service\MarginResolver;
 use App\Tests\Support\TestDb;
@@ -30,7 +31,7 @@ final class MarginResolverTest extends TestCase
 
     private function resolver(): MarginResolver
     {
-        return new MarginResolver($this->rules, $this->settings);
+        return new MarginResolver($this->rules, $this->settings, new PriceFloorRepository($this->pdo));
     }
 
     public function testOwnerScenario(): void

@@ -7,6 +7,7 @@ namespace App\Tests\Unit;
 use App\Adapter\GoldenSneakersAdapter;
 use App\Repository\MarginRuleRepository;
 use App\Repository\ProductRepository;
+use App\Repository\PriceFloorRepository;
 use App\Repository\SettingsRepository;
 use App\Repository\SyncLogRepository;
 use App\Service\FeedSyncService;
@@ -28,8 +29,6 @@ final class FeedSyncServiceTest extends TestCase
     protected function setUp(): void
     {
         $this->pdo = TestDb::create();
-        // i test sui margini usano anche un GS: il minimo ha i suoi test in fondo
-        (new SettingsRepository($this->pdo))->savePriceFloor(0, []);
         $this->workDir = sys_get_temp_dir() . '/sync-test-' . bin2hex(random_bytes(4));
         mkdir($this->workDir, 0777, true);
     }
@@ -56,7 +55,7 @@ final class FeedSyncServiceTest extends TestCase
             new ProductRepository($this->pdo),
             new SyncLogRepository($this->pdo),
             new PricingService($rounding),
-            new MarginResolver(new MarginRuleRepository($this->pdo), new SettingsRepository($this->pdo)),
+            new MarginResolver(new MarginRuleRepository($this->pdo), new SettingsRepository($this->pdo), new PriceFloorRepository($this->pdo)),
             $config,
             new NullLogger(),
             new SyncAlertMailer(new SyncLogRepository($this->pdo), new SmtpMailer($config), $config, new NullLogger()),
@@ -391,41 +390,28 @@ final class FeedSyncServiceTest extends TestCase
         self::assertNotSame('129.90', $this->firstPriceOf('NK1001'));
     }
 
-    // ── Prezzo minimo delle taglie alternative ───────────────────────
+    // ── Prezzi minimi ────────────────────────────────────────────────
 
-    /** Senza nulla di salvato vale il minimo di fabbrica: 82 € sui soli GS. */
-    public function testSyncAppliesFactoryPriceFloorToGsOnly(): void
+    public function testPriceFloorAppliesOnSyncAndReprice(): void
     {
-        $this->pdo->exec("DELETE FROM settings WHERE setting_key LIKE 'floor_%'");
-        $settings = new SettingsRepository($this->pdo);
-        $resolver = new MarginResolver(new MarginRuleRepository($this->pdo), $settings);
-        self::assertSame('82.00', $resolver->minPrice('gs'));
-        self::assertNull($resolver->minPrice('ps'), 'PS, TD e TS seguono il prezzo normale');
-        self::assertNull($resolver->minPrice('adult'));
+        $floors = new PriceFloorRepository($this->pdo);
+        $id = $floors->insert(82, 'adidas', 'gazelle', '', 'gs');
 
         $this->serviceFor($this->realFixture())->run();
-
         self::assertSame('82.00', $this->firstPriceOf('JS3801'));
         $min = $this->pdo->query("SELECT min_price FROM products WHERE sku = 'JS3801'")?->fetchColumn();
         self::assertSame('82.00', number_format((float) $min, 2, '.', ''));
-        // adulto sotto gli 82: 38 + 30% = 49, invariato
+        // adulti sotto gli 82: invariati
         self::assertSame('49.00', $this->firstPriceOf('PM5001'));
-    }
+        self::assertSame('75.00', $this->firstPriceOf('AD2001'));
 
-    public function testRepriceFollowsTheSavedPriceFloor(): void
-    {
-        $settings = new SettingsRepository($this->pdo);
-        $this->serviceFor($this->realFixture())->run();
+        $floors->setActive($id, false);
+        $this->serviceFor($this->realFixture())->run(repriceOnly: true);
         self::assertSame('61.00', $this->firstPriceOf('JS3801'));
 
-        $settings->savePriceFloor(82, ['gs', 'ps']);
+        $floors->setActive($id, true);
         $this->serviceFor($this->realFixture())->run(repriceOnly: true);
         self::assertSame('82.00', $this->firstPriceOf('JS3801'));
-
-        // solo PS: il GS torna al prezzo della sua regola
-        $settings->savePriceFloor(82, ['ps']);
-        $this->serviceFor($this->realFixture())->run(repriceOnly: true);
-        self::assertSame('61.00', $this->firstPriceOf('JS3801'));
     }
 
     private function categoryOf(string $sku): string
