@@ -255,6 +255,92 @@ final class WarehouseService
         ];
     }
 
+    /**
+     * Prodotto del catalogo per la finestra «Aggiungi al magazzino»: i dati di
+     * lookup() più ciò che di quello SKU è già in magazzino.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function catalogItem(string $sku): ?array
+    {
+        $product = $this->lookup($sku);
+        if ($product === null) {
+            return null;
+        }
+        $id = $this->warehouse->findIdBySku($product['sku']);
+        $owned = $id !== null ? array_column($this->warehouse->sizesFor([$id])[$id] ?? [], 'quantity', 'size_eu') : [];
+        foreach ($product['sizes'] as $i => $size) {
+            $product['sizes'][$i]['owned'] = $owned[$size['size_eu']] ?? 0;
+        }
+
+        return $product + ['pairs' => array_sum($owned)];
+    }
+
+    /**
+     * Carica in magazzino un prodotto del catalogo live: crea l'articolo se
+     * manca, poi somma le quantità. Costo e prezzo, se scritti, valgono per le
+     * taglie caricate; vuoti lasciano quelli che ci sono.
+     *
+     * @param array<string, mixed> $body sku, lines[][size_eu, qty], cost, price
+     * @return array{id: int|null, added: int, error: string|null}
+     */
+    public function addFromCatalog(array $body): array
+    {
+        $fail = fn (string $key, array $args = []): array => ['id' => null, 'added' => 0, 'error' => $this->lang->t($key, $args)];
+        $product = $this->lookup(is_string($body['sku'] ?? null) ? $body['sku'] : '');
+        if ($product === null) {
+            return $fail('warehouse.add_not_found');
+        }
+        $cost = self::price($body['cost'] ?? '');
+        $price = self::price($body['price'] ?? '');
+        if ($cost === false || $price === false) {
+            return $fail('warehouse.add_error_price');
+        }
+        $catalog = array_column($product['sizes'], null, 'size_eu');
+        $lines = [];
+        foreach (is_array($body['lines'] ?? null) ? $body['lines'] : [] as $raw) {
+            $size = is_array($raw) && is_string($raw['size_eu'] ?? null) ? $raw['size_eu'] : '';
+            $qty = is_array($raw) ? self::quantity($raw['qty'] ?? '') : null;
+            if (!isset($catalog[$size]) || $qty === null) {
+                return $fail('warehouse.error_quantity', ['size' => $size]);
+            }
+            if ($qty > 0) {
+                $lines[$size] = $qty;
+            }
+        }
+        if ($lines === []) {
+            return $fail('warehouse.error_no_sizes');
+        }
+
+        try {
+            $id = $this->warehouse->transaction(function () use ($product, $catalog, $lines, $cost, $price): int {
+                $id = $this->warehouse->findIdBySku($product['sku']) ?? $this->warehouse->saveProduct(null, [
+                    'sku' => $product['sku'], 'name' => $product['name'], 'brand' => $product['brand'],
+                    'size_category' => $product['size_category'], 'image_url' => $product['image_url'] ?: null,
+                    'location' => '', 'notes' => '',
+                ]);
+                $current = array_column($this->warehouse->sizesFor([$id])[$id] ?? [], null, 'size_eu');
+                foreach ($lines as $sizeEu => $qty) {
+                    $sizeEu = (string) $sizeEu;
+                    $old = $current[$sizeEu] ?? $catalog[$sizeEu];
+                    $sizeId = $this->warehouse->saveSize($id, $current[$sizeEu]['id'] ?? null, $sizeEu, [
+                        'size_us' => $old['size_us'], 'barcode' => $old['barcode'],
+                        'cost' => $cost ?? $old['cost'] ?? null, 'price' => $price ?? $old['price'] ?? null,
+                    ]);
+                    if ($this->changeQuantity($sizeId, static fn (int $now): int => $now + $qty, 'quick') === null) {
+                        throw new \DomainException($this->lang->t('warehouse.error_quantity', ['size' => $sizeEu]));
+                    }
+                }
+
+                return $id;
+            });
+        } catch (\DomainException $e) {
+            return ['id' => null, 'added' => 0, 'error' => $e->getMessage()];
+        }
+
+        return ['id' => $id, 'added' => array_sum($lines), 'error' => null];
+    }
+
     // ── Import da file ───────────────────────────────────────────────
 
     /**

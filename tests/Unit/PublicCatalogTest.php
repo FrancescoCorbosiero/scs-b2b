@@ -183,4 +183,13 @@ final class PublicCatalogTest extends TestCase
         self::assertStringContainsString('name="sezione" value="sede"', $own, 'i filtri restano nella sezione');
         self::assertNoPrice($own);
     }
+
+    public function testWarehouseShortcutIsOnlyForTheAdmin(): void
+    {
+        self::assertStringNotContainsString('data-warehouse-add', (string) $this->showcase()->getBody());
+        self::assertStringNotContainsString('data-warehouse-add', (string) $this->reserved()->getBody());
+
+        $_SESSION = ['auth_admin' => true];
+        self::assertStringContainsString('data-warehouse-add="', (string) $this->showcase()->getBody());
+    }
 }

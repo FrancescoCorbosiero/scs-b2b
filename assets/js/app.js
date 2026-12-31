@@ -325,6 +325,96 @@
             };
         });
 
+        function showWarehouseStats(stats) {
+            Object.keys(stats || {}).forEach(function (key) {
+                var el = document.querySelector('[data-warehouse-stat="' + key + '"]');
+                if (el) el.textContent = /_value$/.test(key) ? formatEur(stats[key]) : stats[key];
+            });
+        }
+
+        // Ridisegna la card di un articolo, se è in pagina.
+        function refreshWarehouseCard(id, focus) {
+            if (!document.querySelector('[data-warehouse-card="' + id + '"]')) return Promise.resolve();
+            return fetch('/admin/magazzino/' + id + '/scheda', { credentials: 'same-origin' })
+                .then(function (res) { return res.ok ? res.text() : ''; })
+                .then(function (html) {
+                    var card = document.querySelector('[data-warehouse-card="' + id + '"]');
+                    var holder = document.createElement('div');
+                    holder.innerHTML = html;
+                    var fresh = holder.firstElementChild;
+                    if (!card || !fresh) return;
+                    fresh.classList.remove('scs-reveal');
+                    card.replaceWith(fresh);
+                    if (focus) fresh.querySelector('[data-warehouse-open]').focus({ preventScroll: true });
+                })
+                .catch(function () { /* la card si aggiorna al prossimo caricamento */ });
+        }
+
+        // «Aggiungi al magazzino» da un prodotto del catalogo live: si scelgono
+        // le quantità come nel catalogo e si carica tutto in una volta.
+        window.Alpine.data('warehouseAdd', function () {
+            return {
+                item: null,
+                cost: '',
+                price: '',
+                saving: false,
+                loading: false,
+                open: function (detail) {
+                    var self = this;
+                    if (this.loading) return;
+                    this.loading = true;
+                    this.opener = detail.opener;
+                    var errorText = this.$root.getAttribute('data-error');
+                    fetch('/admin/magazzino/catalogo/prodotto?sku=' + encodeURIComponent(detail.sku), {
+                        headers: { 'Accept': 'application/json' }, credentials: 'same-origin'
+                    })
+                        .then(function (res) { return res.json(); })
+                        .catch(function () { return { ok: false, error: errorText }; })
+                        .then(function (data) {
+                            self.loading = false;
+                            if (!data.ok) return toast(data.error, 'error');
+                            data.product.sizes.forEach(function (s) { s.qty = 0; });
+                            self.cost = self.price = '';
+                            self.item = data.product;
+                            setTimeout(function () { self.$refs.panel.focus({ preventScroll: true }); }, 60);
+                        });
+                },
+                get count() {
+                    return this.item ? this.item.sizes.reduce(function (sum, s) { return sum + s.qty; }, 0) : 0;
+                },
+                save: function () {
+                    var self = this;
+                    if (this.saving || !this.count) return;
+                    this.saving = true;
+                    var item = this.item;
+                    var body = new URLSearchParams({ _csrf: csrfToken(), sku: item.sku, cost: this.cost, price: this.price });
+                    item.sizes.filter(function (s) { return s.qty > 0; }).forEach(function (s, i) {
+                        body.append('lines[' + i + '][size_eu]', s.size_eu);
+                        body.append('lines[' + i + '][qty]', s.qty);
+                    });
+                    fetch('/admin/magazzino/catalogo', {
+                        method: 'POST', headers: { 'Accept': 'application/json' }, credentials: 'same-origin', body: body
+                    })
+                        .then(function (res) { return res.json(); })
+                        .catch(function () { return { ok: false, error: self.$root.getAttribute('data-error') }; })
+                        .then(function (data) {
+                            self.saving = false;
+                            if (!data.ok) return toast(data.error, 'error');
+                            self.item = null;
+                            toast(data.message);
+                            showWarehouseStats(data.stats);
+                            document.querySelectorAll('[data-warehouse-owned]').forEach(function (badge) {
+                                if (badge.getAttribute('data-warehouse-owned') !== item.sku) return;
+                                badge.textContent = badge.getAttribute('data-label').replace(':n', data.pairs);
+                                badge.classList.remove('hidden');
+                            });
+                            refreshWarehouseCard(data.product_id, false);
+                            if (self.opener && self.opener.isConnected) self.opener.focus({ preventScroll: true });
+                        });
+                }
+            };
+        });
+
         // Scheda rapida: ogni variazione parte subito, una alla volta e in ordine.
         window.Alpine.data('warehouseSheet', function () {
             return {
@@ -387,11 +477,16 @@
                                 // il valore del server vale quando non ci sono altri tocchi in coda
                                 if (typeof data.quantity === 'number') size.saved = data.quantity;
                                 if (!size.pending) size.quantity = size.saved;
-                                Object.keys(data.stats || {}).forEach(function (key) {
-                                    var el = document.querySelector('[data-warehouse-stat="' + key + '"]');
-                                    if (el) el.textContent = /_value$/.test(key) ? formatEur(data.stats[key]) : data.stats[key];
-                                });
+                                showWarehouseStats(data.stats);
                             });
+                    });
+                },
+                // altre taglie dello stesso SKU, prese dal catalogo live
+                more: function () {
+                    var sku = this.item.sku;
+                    this.close();
+                    this.queue.then(function () {
+                        window.dispatchEvent(new CustomEvent('warehouse-add', { detail: { sku: sku } }));
                     });
                 },
                 close: function () {
@@ -404,19 +499,7 @@
                         return;
                     }
                     this.queue = this.queue.then(function () {
-                        return fetch('/admin/magazzino/' + id + '/scheda', { credentials: 'same-origin' })
-                            .then(function (res) { return res.ok ? res.text() : ''; })
-                            .then(function (html) {
-                                var card = document.querySelector('[data-warehouse-card="' + id + '"]');
-                                var holder = document.createElement('div');
-                                holder.innerHTML = html;
-                                if (!card || !holder.firstElementChild) return;
-                                var fresh = holder.firstElementChild;
-                                fresh.classList.remove('scs-reveal');
-                                card.replaceWith(fresh);
-                                fresh.querySelector('[data-warehouse-open]').focus({ preventScroll: true });
-                            })
-                            .catch(function () { /* la card si aggiorna al prossimo caricamento */ });
+                        return refreshWarehouseCard(id, true);
                     });
                 }
             };
@@ -1291,6 +1374,14 @@
             var trigger = e.target.closest('[data-quickview]');
             if (!trigger) return;
             if (openQuickview(trigger.getAttribute('data-product') || '')) e.preventDefault();
+        });
+
+        document.addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-warehouse-add]');
+            if (!btn) return;
+            var sku = btn.getAttribute('data-warehouse-add');
+            window.dispatchEvent(new CustomEvent('scs-quickview-close'));
+            window.dispatchEvent(new CustomEvent('warehouse-add', { detail: { sku: sku, opener: btn } }));
         });
 
         // magazzino: la card apre carico/scarico; ctrl/cmd aprono la modifica in una scheda nuova

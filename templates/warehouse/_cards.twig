@@ -12,7 +12,7 @@
     {% set sold_out = item.total_quantity <= 0 %}
     {% set level = item.total_quantity >= availability_high_min ? 'alta' : (item.total_quantity <= availability_low_max ? 'bassa' : 'media') %}
     <article data-warehouse-card="{{ item.id }}"
-             data-item="{{ {id: item.id, sku: item.sku, name: item.name, brand: item.brand, location: item.location, notes: item.notes, image: item.image_url ?: '/placeholder.svg', sizes: sizes}|json_encode|e('html_attr') }}"
+             data-item="{{ {id: item.id, sku: item.sku, name: item.name, brand: item.brand, location: item.location, notes: item.notes, image: item.image_url ?: '/placeholder.svg', sizes: sizes, in_catalog: in_catalog[item.sku] is defined}|json_encode|e('html_attr') }}"
              class="scs-reveal group relative flex flex-col overflow-hidden rounded-xl border border-line transition-all duration-200
                     hover:border-ink hover:shadow-[0_6px_20px_-12px_rgba(20,20,20,.35)] {{ sold_out ? 'bg-neutral-50' : 'bg-white' }}">
         {# senza JS apre la modifica, con JS la scheda rapida #}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Repository\ProductRepository;
 use App\Repository\WarehouseRepository;
 use App\Service\CatalogFilters;
 use App\Service\CustomProductService;
@@ -41,6 +42,7 @@ final class AdminWarehouseController
         private readonly Lang $lang,
         private readonly Config $config,
         private readonly WarehouseRepository $warehouse,
+        private readonly ProductRepository $products,
         private readonly WarehouseService $service,
         private readonly CatalogFilters $filters,
         private readonly XlsxWriter $xlsx,
@@ -113,14 +115,80 @@ final class AdminWarehouseController
             ? (int) $body[$key]
             : null;
         $result = $this->service->adjust((int) $args['id'], $int('delta'), $int('quantity'));
-        $stats = $this->warehouse->stats();
 
-        return Http::json($response, $result + ['stats' => [
-            'models' => (string) $stats['models'],
-            'pairs' => (string) $stats['pairs'],
-            'cost_value' => $stats['cost_value'],
-            'price_value' => $stats['price_value'],
-        ]], $result['ok'] ? 200 : ($result['quantity'] === null ? 404 : 409));
+        return Http::json($response, $result + ['stats' => $this->liveStats()], $result['ok'] ? 200 : ($result['quantity'] === null ? 404 : 409));
+    }
+
+    // ── Dal catalogo live ────────────────────────────────────────────
+
+    /** Catalogo live da cui scegliere cosa caricare in magazzino (senza prezzi). */
+    public function catalog(Request $request, Response $response): Response
+    {
+        $query = $request->getQueryParams();
+        $path = self::PATH . '/catalogo';
+        // come in vetrina: niente filtri né ordinamenti per prezzo
+        $filters = $this->filters->parse($query, showcase: true);
+        $page = max(1, (int) ($query['page'] ?? 1));
+        $perPage = max(1, $this->config->int('PRODUCTS_PER_PAGE', 24));
+        $highMin = $this->config->int('AVAILABILITY_HIGH_MIN', 60);
+        $lowMax = $this->config->int('AVAILABILITY_LOW_MAX', 20);
+        $result = $this->products->search($filters, $page, $perPage, $highMin, $lowMax);
+        $totalPages = max(1, (int) ceil($result['total'] / $perPage));
+        $data = [
+            'items' => array_map(static fn (array $i): array => array_diff_key($i, ['price_from' => null]), $result['items']),
+            'pairs_by_sku' => $this->warehouse->pairsBySku(array_map(static fn (array $i): string => (string) $i['sku'], $result['items'])),
+        ];
+        if (($query['fragment'] ?? '') === '1') {
+            return $this->view->render($response, 'warehouse/_pick_cards.twig', $data);
+        }
+
+        return $this->view->render($response, 'warehouse/catalog.twig', $data + [
+            'warehouse' => true,
+            'showcase' => true,
+            'catalog_path' => $path,
+            'reset_url' => $path,
+            'total' => $result['total'],
+            'page' => min($page, $totalPages),
+            'total_pages' => $totalPages,
+            'filters' => $filters,
+            'brands' => $this->products->activeBrandsWithCounts(),
+            'size_facets' => $this->products->activeSizesWithCounts(),
+            'size_category_facets' => $this->products->activeSizeCategoryCounts(),
+            'sorts' => array_values(array_diff(CatalogFilters::SORTS, CatalogFilters::PRICE_SORTS)),
+            'availability_high_min' => $highMin,
+            'availability_low_max' => $lowMax,
+            'active_filters' => $this->filters->chips($query, $filters, $path),
+            'query_string' => $this->filters->queryString($query, ['page']),
+            'brand_base_qs' => $this->filters->queryString($query, ['page', 'brand']),
+        ]);
+    }
+
+    /** Taglie di un prodotto live per la finestra «Aggiungi al magazzino» (JSON, mai prezzi). */
+    public function catalogItem(Request $request, Response $response): Response
+    {
+        $sku = $request->getQueryParams()['sku'] ?? '';
+        $item = is_string($sku) ? $this->service->catalogItem($sku) : null;
+
+        return $item === null
+            ? Http::json($response, ['ok' => false, 'error' => $this->lang->t('warehouse.add_not_found')], 404)
+            : Http::json($response, ['ok' => true, 'product' => $item]);
+    }
+
+    public function addFromCatalog(Request $request, Response $response): Response
+    {
+        $result = $this->service->addFromCatalog((array) ($request->getParsedBody() ?? []));
+        if ($result['id'] === null) {
+            return Http::json($response, ['ok' => false, 'error' => $result['error']], 422);
+        }
+        $product = $this->warehouse->find($result['id']);
+
+        return Http::json($response, [
+            'ok' => true,
+            'product_id' => $result['id'],
+            'pairs' => (int) ($product['total_quantity'] ?? 0),
+            'message' => $this->lang->t($result['added'] === 1 ? 'warehouse.add_done_one' : 'warehouse.add_done', ['n' => $result['added']]),
+            'stats' => $this->liveStats(),
+        ]);
     }
 
     // ── Modulo articolo ──────────────────────────────────────────────
@@ -297,6 +365,15 @@ final class AdminWarehouseController
 
     // ── Interni ──────────────────────────────────────────────────────
 
+    /** @return array<string, string> riepilogo da aggiornare a pagina aperta */
+    private function liveStats(): array
+    {
+        return array_map(strval(...), array_intersect_key(
+            $this->warehouse->stats(),
+            array_flip(['models', 'pairs', 'cost_value', 'price_value']),
+        ));
+    }
+
     /**
      * @param list<array<string, mixed>> $items
      * @return array<string, mixed>
@@ -305,6 +382,8 @@ final class AdminWarehouseController
     {
         return [
             'items' => $items,
+            // articoli ancora nel catalogo: se ne possono aggiungere altre taglie
+            'in_catalog' => $this->products->sourcesBySku(array_map(static fn (array $i): string => (string) $i['sku'], $items)),
             'sizes_by_product' => $this->warehouse->sizesFor(array_map(static fn (array $i): int => (int) $i['id'], $items)),
             'catalog_path' => self::PATH,
             'availability_high_min' => self::HIGH_MIN,

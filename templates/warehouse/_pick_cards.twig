@@ -1,0 +1,21 @@
+{# Prodotti del catalogo live da caricare in magazzino: tutta la card apre la finestra. #}
+{% for item in items %}
+    {% set pairs = pairs_by_sku[item.sku|upper] ?? null %}
+    <button type="button" data-warehouse-add="{{ item.sku }}"
+            class="scs-reveal group flex flex-col overflow-hidden rounded-xl border border-line bg-white text-left transition-all hover:border-ink hover:shadow-[0_6px_20px_-12px_rgba(20,20,20,.35)] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+        <span class="relative block aspect-[5/4] w-full overflow-hidden bg-neutral-50">
+            <img src="{{ item.image_url ?: '/placeholder.svg' }}" alt="" loading="lazy" data-fallback="/placeholder.svg"
+                 class="absolute inset-0 h-full w-full object-contain p-3 transition-transform duration-300 group-hover:scale-105">
+            <span data-warehouse-owned="{{ item.sku|upper }}" data-label="{{ t('warehouse.pick_owned') }}"
+                  class="ui-badge ui-badge-ok absolute left-2 top-2 {{ pairs is null ? 'hidden' }}">{{ t('warehouse.pick_owned', {n: pairs ?? 0}) }}</span>
+        </span>
+        <span class="flex w-full flex-1 flex-col gap-1.5 p-3 sm:p-3.5">
+            <span class="flex w-full items-center gap-1.5 text-[11px]">
+                <span class="truncate font-bold uppercase tracking-wide text-muted">{{ item.brand }}</span>
+                <span class="ml-auto shrink-0 font-mono text-muted">{{ item.sku }}</span>
+            </span>
+            <span class="scs-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-snug text-ink">{{ item.name }}</span>
+            <span class="ui-btn ui-btn-primary ui-btn-sm mt-auto w-full">+ {{ t('warehouse.add_button') }}</span>
+        </span>
+    </button>
+{% endfor %}

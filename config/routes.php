@@ -163,6 +163,10 @@ return static function (App $app): void {
         $group->post('/magazzino', [AdminWarehouseController::class, 'create']);
         $group->get('/magazzino/nuovo', [AdminWarehouseController::class, 'createForm']);
         $group->get('/magazzino/prodotto', [AdminWarehouseController::class, 'lookup']);
+        // dal catalogo live al magazzino: elenco, finestra delle taglie, carico
+        $group->get('/magazzino/catalogo', [AdminWarehouseController::class, 'catalog']);
+        $group->get('/magazzino/catalogo/prodotto', [AdminWarehouseController::class, 'catalogItem']);
+        $group->post('/magazzino/catalogo', [AdminWarehouseController::class, 'addFromCatalog']);
         $group->get('/magazzino/movimenti', [AdminWarehouseController::class, 'movements']);
         $group->get('/magazzino/importa', [AdminWarehouseController::class, 'importForm']);
         $group->post('/magazzino/importa', [AdminWarehouseController::class, 'import']);

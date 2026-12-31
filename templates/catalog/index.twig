@@ -214,5 +214,6 @@
     </div>
 
     {% include 'catalog/_quickview.twig' %}
+    {% if is_admin_authed %}{% include 'warehouse/_add_sheet.twig' %}{% endif %}
 
 {% endblock %}
