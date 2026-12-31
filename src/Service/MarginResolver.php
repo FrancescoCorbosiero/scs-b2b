@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service;
 
 use App\Repository\MarginRuleRepository;
+use App\Repository\PriceFloorRepository;
 use App\Repository\SettingsRepository;
 
 /**
@@ -24,12 +25,13 @@ final class MarginResolver
     /** @var array{margin_type: string, margin_value: float, rule_id: int|null}|null */
     private ?array $default = null;
 
-    /** @var array{price: string, categories: list<string>}|null */
-    private ?array $floor = null;
+    /** @var list<array{id: int, min_price: string, brand: string, name_contains: string, skus: string, size_category: string, is_active: bool}>|null */
+    private ?array $floors = null;
 
     public function __construct(
         private readonly MarginRuleRepository $ruleRepo,
         private readonly SettingsRepository $settings,
+        private readonly PriceFloorRepository $floorRepo,
     ) {
     }
 
@@ -83,16 +85,23 @@ final class MarginResolver
     }
 
     /**
-     * Prezzo minimo di listino per la categoria di taglia (docs/04), o null.
-     * È indipendente dalla regola che ha dato il margine: vale su tutte.
+     * Prezzo minimo di listino del prodotto (docs/04), o null: il più alto tra
+     * le regole di PriceFloorRepository che corrispondono. È indipendente
+     * dalla regola che ha dato il margine: vale su tutte.
      */
-    public function minPrice(string $sizeCategory): ?string
+    public function minPrice(string $brand, string $name, string $sku, string $sizeCategory): ?string
     {
-        $this->floor ??= $this->settings->priceFloor();
+        $this->floors ??= $this->floorRepo->active();
 
-        return (float) $this->floor['price'] > 0 && in_array($sizeCategory, $this->floor['categories'], true)
-            ? $this->floor['price']
-            : null;
+        $min = null;
+        foreach ($this->floors as $floor) {
+            if (($min === null || (float) $floor['min_price'] > (float) $min)
+                && PriceFloorRepository::matches($floor, $brand, $name, $sku, $sizeCategory)) {
+                $min = $floor['min_price'];
+            }
+        }
+
+        return $min;
     }
 
     /** Da richiamare dopo un salvataggio regole nello stesso processo (es. reprice post-save). */
@@ -100,6 +109,6 @@ final class MarginResolver
     {
         $this->rules = null;
         $this->default = null;
-        $this->floor = null;
+        $this->floors = null;
     }
 }

@@ -6,6 +6,7 @@ namespace App\Tests\Unit;
 
 use App\Repository\MarginRuleRepository;
 use App\Repository\ProductRepository;
+use App\Repository\PriceFloorRepository;
 use App\Repository\SettingsRepository;
 use App\Service\MarginPreview;
 use App\Service\MarginResolver;
@@ -31,7 +32,7 @@ final class MarginPreviewTest extends TestCase
             ['size_eu' => '43', 'size_us' => '9.5', 'barcode' => '2', 'quantity' => 2, 'offer_price' => '110.00', 'price' => '143.00'],
         ]);
         $ruleId = $rules->insert(10, 'brand', 'Nike', 'fixed', 5.0);
-        $preview = new MarginPreview($products, $rules, new MarginResolver($rules, $settings), new PricingService('none'));
+        $preview = new MarginPreview($products, $rules, new MarginResolver($rules, $settings, new PriceFloorRepository($pdo)), new PricingService('none'));
 
         $result = $preview->forSku(' NK1001 ');
 
@@ -51,7 +52,7 @@ final class MarginPreviewTest extends TestCase
         $pdo = TestDb::create();
         $rules = new MarginRuleRepository($pdo);
         $preview = new MarginPreview(new ProductRepository($pdo), $rules,
-            new MarginResolver($rules, new SettingsRepository($pdo)), new PricingService('whole'));
+            new MarginResolver($rules, new SettingsRepository($pdo), new PriceFloorRepository($pdo)), new PricingService('whole'));
 
         self::assertNull($preview->forSku('NOPE'));
     }

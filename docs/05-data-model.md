@@ -155,10 +155,14 @@ Schema indicativo: rifinire in fase di implementazione mantenendo nomi e semanti
 - `is_active` TINYINT, `created_at`, `updated_at`
 - Indice: (`is_active`, `priority`)
 
+## `price_floors` (prezzi minimi da /admin/margini — docs/04)
+- `id` PK, `min_price` DECIMAL(10,2) netto
+- `brand`, `name_contains`, `skus`, `size_category`: condizioni, in AND; vuota = non filtra
+- `is_active` TINYINT, `created_at`, `updated_at`
+
 ## `settings` (chiave/valore)
 - `setting_key` VARCHAR(64) PK, `setting_value` VARCHAR(255), `updated_at`
-- Oggi: `default_margin_type`, `default_margin_value` (margine di fallback),
-  `floor_price`, `floor_categories` (prezzo minimo per categoria di taglia, docs/04; assenti = 82 € sui soli GS)
+- Oggi: `default_margin_type`, `default_margin_value` (margine di fallback)
 
 ## `vat_rates` (aliquote per paese — docs/04)
 - `country_code` CHAR(2) PK, `vat_rate` DECIMAL(5,2)

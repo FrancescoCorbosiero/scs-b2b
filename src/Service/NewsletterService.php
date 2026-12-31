@@ -386,7 +386,7 @@ final class NewsletterService
         $template = $isInvite ? NewsletterTemplates::CUSTOM : NewsletterTemplates::normalize((string) ($campaign['template'] ?? ''));
         $view = 'emails/newsletter.twig';
         $extra = [];
-        $company = $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING');
+        $company = $this->config->companyName();
         $base = $this->appUrl();
         $unsubscribeUrl = $base . '/newsletter/disiscrivi/' . ($token ?? 'anteprima');
         $subscribeUrl = $base . '/newsletter/iscriviti/' . ($token ?? 'anteprima');
@@ -663,7 +663,7 @@ final class NewsletterService
         }
         $id = $this->newsletters->insertCampaign([
             'subject_it' => $this->lang->tIn('it', 'newsletter_email.invite_subject', [
-                'company' => $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING'),
+                'company' => $this->config->companyName(),
             ]),
             'body_it' => '-',
         ], NewsletterRepository::KIND_INVITE);

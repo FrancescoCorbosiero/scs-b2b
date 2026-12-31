@@ -16,6 +16,7 @@ declare(strict_types=1);
 
 use App\Adapter\GoldenSneakersAdapter;
 use App\Repository\MarginRuleRepository;
+use App\Repository\PriceFloorRepository;
 use App\Repository\ProductRepository;
 use App\Repository\SettingsRepository;
 use App\Repository\SyncLogRepository;
@@ -49,7 +50,7 @@ $service = new FeedSyncService(
     new ProductRepository($pdo),
     $syncLogs,
     PricingService::fromConfig($config),
-    new MarginResolver(new MarginRuleRepository($pdo), new SettingsRepository($pdo)),
+    new MarginResolver(new MarginRuleRepository($pdo), new SettingsRepository($pdo), new PriceFloorRepository($pdo)),
     $config,
     $logger,
     new SyncAlertMailer($syncLogs, new SmtpMailer($config), $config, $logger),

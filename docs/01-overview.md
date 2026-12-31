@@ -3,7 +3,7 @@
 ## Cos'è
 
 `b2b.shoesclothingstore.com` è un catalogo B2B di sneakers in sola lettura per i clienti
-di SHOES & CLOTHING RESELLING. È il sito secondario del principale
+di SHOES & CLOTHING DISTRIBUTION (B2B). È il sito secondario del principale
 https://shoesclothingstore.com/ (WordPress + WooCommerce), che resta invariato.
 
 Riferimento funzionale: portali wholesale tipo GoldenSneakers — grid prodotti con SKU,
@@ -47,7 +47,10 @@ non la grafica.
 
 ## Recapiti aziendali (usare questi valori come default in config)
 
-- Ragione sociale: SHOES & CLOTHING RESELLING OFFICIAL STORE
+- Nome commerciale: SHOES & CLOTHING DISTRIBUTION (B2B)
+  (fino al 31/12/2026 "SHOES & CLOTHING RESELLING OFFICIAL STORE")
+- Denominazione legale (visura): DEVINCENZO VANESSA, impresa individuale; sui
+  documenti compare come "Ditta individuale di …" accanto al nome commerciale
 - Email pubblica: shoes.clothing_reselling@yahoo.com
 - Telefono: +39 392 772 0691
 - WhatsApp: +39 329 772 0691 (link `https://wa.me/393297720691`)

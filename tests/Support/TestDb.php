@@ -295,6 +295,18 @@ final class TestDb
             updated_at TEXT NOT NULL
         )');
 
+        $pdo->exec('CREATE TABLE price_floors (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            min_price NUMERIC NOT NULL,
+            brand TEXT NOT NULL DEFAULT "",
+            name_contains TEXT NOT NULL DEFAULT "",
+            skus TEXT NOT NULL DEFAULT "",
+            size_category TEXT NOT NULL DEFAULT "",
+            is_active INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )');
+
         $pdo->exec('CREATE TABLE settings (
             setting_key TEXT PRIMARY KEY,
             setting_value TEXT NOT NULL,

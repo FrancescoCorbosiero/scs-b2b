@@ -212,6 +212,70 @@
                     {{ t('margins.add_rule') }}
                 </button>
             </form>
+
+            {# ── Prezzi minimi ── #}
+            <section class="bg-white rounded-xl border border-neutral-200 p-5 space-y-4 text-sm" id="minimi" aria-labelledby="floors-title">
+                <div>
+                    <h2 id="floors-title" class="font-bold">{{ t('margins.floor_title') }}</h2>
+                    <p class="mt-1 text-xs text-neutral-500">{{ t('margins.floor_hint') }}</p>
+                </div>
+                <ul class="divide-y divide-neutral-100 border-y border-neutral-100">
+                    {% for floor in price_floors %}
+                        {% set count = floor_counts[floor.id] %}
+                        <li class="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
+                            <span class="scs-cond text-lg whitespace-nowrap {{ floor.is_active ? '' : 'opacity-50' }}">{{ floor.min_price|eur }}</span>
+                            <span class="flex min-w-0 basis-full flex-wrap items-center gap-1.5 sm:basis-0 sm:flex-1 {{ floor.is_active ? '' : 'opacity-50' }}">
+                                {% if floor.brand %}<span class="ui-badge ui-badge-info">{{ t('margins.match_brand') }}: {{ floor.brand }}</span>{% endif %}
+                                {% if floor.name_contains %}<span class="ui-badge ui-badge-info">{{ t('margins.match_name') }}: {{ floor.name_contains }}</span>{% endif %}
+                                {% if floor.skus %}<span class="ui-badge ui-badge-info break-all">{{ t('margins.match_sku') }}: {{ floor.skus }}</span>{% endif %}
+                                {% if floor.size_category %}<span class="ui-badge ui-badge-info">{{ t('margins.category_' ~ floor.size_category) }}</span>{% endif %}
+                            </span>
+                            <span class="text-xs whitespace-nowrap {{ count == 0 ? 'font-semibold text-warn' : 'text-neutral-500' }}">{{ t('margins.floor_count', {n: count}) }}</span>
+                            <form method="post" action="/admin/margini/minimi/{{ floor.id }}/attiva">
+                                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                                <input type="hidden" name="active" value="{{ floor.is_active ? '0' : '1' }}">
+                                <button type="submit" class="text-xs font-semibold underline {{ floor.is_active ? 'text-emerald-600' : 'text-neutral-400' }}">{{ floor.is_active ? t('margins.status_active') : t('margins.status_inactive') }}</button>
+                            </form>
+                            <form method="post" action="/admin/margini/minimi/{{ floor.id }}/elimina" data-confirm="{{ t('margins.floor_delete_confirm')|e('html_attr') }}">
+                                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                                <button type="submit" class="text-xs font-semibold text-red-600 underline">{{ t('margins.delete') }}</button>
+                            </form>
+                        </li>
+                    {% else %}
+                        <li class="py-4 text-center text-neutral-400">{{ t('margins.floor_none') }}</li>
+                    {% endfor %}
+                </ul>
+                <form method="post" action="/admin/margini/minimi" class="space-y-3">
+                    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                    <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                        <div>
+                            <label for="f-brand" class="block font-medium mb-1">{{ t('margins.match_brand') }}</label>
+                            <input type="text" id="f-brand" name="brand" maxlength="128" list="brands-list" class="w-full rounded-lg border-neutral-300">
+                        </div>
+                        <div>
+                            <label for="f-name" class="block font-medium mb-1">{{ t('margins.match_name') }}</label>
+                            <input type="text" id="f-name" name="name_contains" maxlength="255" class="w-full rounded-lg border-neutral-300">
+                        </div>
+                        <div>
+                            <label for="f-skus" class="block font-medium mb-1">{{ t('margins.match_sku') }}</label>
+                            <input type="text" id="f-skus" name="skus" maxlength="255" class="w-full rounded-lg border-neutral-300">
+                        </div>
+                        <div>
+                            <label for="f-category" class="block font-medium mb-1">{{ t('margins.match_size_category') }}</label>
+                            <select id="f-category" name="size_category" class="w-full rounded-lg border-neutral-300">
+                                <option value="">{{ t('margins.floor_any_category') }}</option>
+                                {% for category in size_categories %}<option value="{{ category }}">{{ t('margins.category_' ~ category) }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label for="f-price" class="block font-medium mb-1">{{ t('margins.floor_price') }}</label>
+                            <input type="number" id="f-price" name="min_price" required step="0.01" min="0.01" max="10000" class="w-full rounded-lg border-neutral-300">
+                        </div>
+                    </div>
+                    <p class="text-xs text-neutral-400">{{ t('margins.floor_form_hint') }}</p>
+                    <button type="submit" class="rounded-lg bg-neutral-900 text-white px-5 py-2 font-semibold hover:bg-neutral-700">{{ t('margins.floor_add') }}</button>
+                </form>
+            </section>
         </div>
 
         <aside class="space-y-5">
@@ -238,33 +302,6 @@
                     <input type="number" name="margin_value" value="{{ default_margin_value }}" data-default="{{ factory_margin.value }}"
                            required step="0.01" min="-100" max="10000"
                            class="w-20 shrink-0 rounded-lg border-neutral-300">
-                    <button type="submit" class="shrink-0 rounded-lg bg-neutral-900 text-white px-4 font-semibold hover:bg-neutral-700">{{ t('margins.save') }}</button>
-                </div>
-            </form>
-
-            {# ── Prezzo minimo delle taglie alternative ── #}
-            <form method="post" action="/admin/margini/minimo" class="bg-white rounded-xl border border-neutral-200 p-5 space-y-3 text-sm" id="minimo"
-                  data-reset-group>
-                <div class="flex flex-wrap items-center gap-2">
-                    <h2 class="font-bold">{{ t('margins.floor_title') }}</h2>
-                </div>
-                <p class="text-xs text-neutral-500">{{ t('margins.floor_hint') }}</p>
-                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-                <fieldset class="space-y-1.5">
-                    <legend class="sr-only">{{ t('margins.floor_categories') }}</legend>
-                    {% for category, count in floor_counts %}
-                        <label class="flex items-center gap-2">
-                            <input type="checkbox" name="floor_categories[]" value="{{ category }}" {{ category in price_floor.categories ? 'checked' }}
-                                   class="rounded border-neutral-300">
-                            <span class="min-w-0 flex-1">{{ t('margins.floor_category_' ~ category) }}</span>
-                            <span class="text-xs text-neutral-400">{{ t('margins.floor_count', {n: count}) }}</span>
-                        </label>
-                    {% endfor %}
-                </fieldset>
-                <div class="flex gap-2">
-                    <input type="number" name="floor_price" value="{{ price_floor.price }}" data-default="{{ factory_floor.price }}"
-                           required step="0.01" min="0" max="10000" aria-label="{{ t('margins.floor_price') }}"
-                           class="min-w-0 flex-1 rounded-lg border-neutral-300">
                     <button type="submit" class="shrink-0 rounded-lg bg-neutral-900 text-white px-4 font-semibold hover:bg-neutral-700">{{ t('margins.save') }}</button>
                 </div>
             </form>

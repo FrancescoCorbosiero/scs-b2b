@@ -46,7 +46,7 @@ final class PricingService
      * Prezzo netto come stringa decimale a 2 cifre, pronta per DECIMAL(10,2).
      * Un margine negativo non può portare il prezzo sotto zero (clamp a 0).
      *
-     * Con $minPrice (taglie alternative, MarginResolver::minPrice) chi sta
+     * Con $minPrice (MarginResolver::minPrice) chi sta
      * sotto sale a quella cifra esatta, prezzi fissi compresi; chi è già sopra
      * non cambia.
      */

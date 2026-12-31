@@ -226,7 +226,7 @@ final class FeedSyncService
                 array_column($product['sizes'], 'size_eu'),
             );
             $margin = $this->margins->resolve($product['brand'], $product['name'], $sku, $category);
-            $minPrice = $this->margins->minPrice($category);
+            $minPrice = $this->margins->minPrice($product['brand'], $product['name'], $sku, $category);
             $sizes = [];
             $totalQuantity = 0;
             $min = null;
@@ -291,22 +291,25 @@ final class FeedSyncService
 
             $this->pdo->beginTransaction();
             $marginByProduct = [];
+            $minByProduct = [];
             foreach ($rows as $size) {
                 $productId = $size['product_id'];
                 // il margine dipende solo da brand/nome/SKU/categoria: si risolve una volta per prodotto
+                $category = $categories[$productId] ?? SizeCategory::ADULT;
                 $margin = $marginByProduct[$productId] ??= $this->margins->resolve(
                     $size['brand'],
                     $size['name'],
                     $size['sku'],
-                    $categories[$productId] ?? SizeCategory::ADULT,
+                    $category,
                 );
+                $minByProduct[$productId] ??= [$this->margins->minPrice($size['brand'], $size['name'], $size['sku'], $category)];
                 $this->products->updateSizePrice(
                     $size['id'],
                     $this->pricing->netPrice(
                         $size['offer_price'],
                         $margin['margin_type'],
                         $margin['margin_value'],
-                        $this->margins->minPrice($categories[$productId] ?? SizeCategory::ADULT),
+                        $minByProduct[$productId][0],
                     ),
                 );
                 $counters['rows_read']++;

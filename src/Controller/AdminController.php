@@ -7,6 +7,7 @@ namespace App\Controller;
 use App\Repository\DropshipOrderRepository;
 use App\Repository\MarginRuleRepository;
 use App\Repository\OrderRequestRepository;
+use App\Repository\PriceFloorRepository;
 use App\Repository\ProductRepository;
 use App\Repository\SettingsRepository;
 use App\Repository\SyncLogRepository;
@@ -51,6 +52,7 @@ final class AdminController
         private readonly DropshipOrderService $dropship,
         private readonly MarginRuleRepository $marginRules,
         private readonly SettingsRepository $settings,
+        private readonly PriceFloorRepository $priceFloors,
         private readonly VatRateRepository $vatRates,
         private readonly ReceiptService $receipts,
         private readonly OrderService $orderService,
@@ -373,6 +375,7 @@ final class AdminController
             $rule['matching_products'] = $this->marginRules->matchingProductsCount($rule['match_type'], $rule['match_value']);
             $rules[] = $rule;
         }
+        $floors = $this->priceFloors->all();
         $query = $request->getQueryParams();
         $previewSku = mb_substr(trim(is_string($query['anteprima'] ?? null) ? $query['anteprima'] : ''), 0, 64);
         $preview = $previewSku !== '' ? $this->marginPreview->forSku($previewSku) : null;
@@ -386,12 +389,8 @@ final class AdminController
             'default_margin_value' => $this->settings->get('default_margin_value', '30'),
             // valori "di fabbrica": alimentano i bottoni Ripristina lato client
             'factory_margin' => SettingsRepository::FACTORY_DEFAULT_MARGIN,
-            'price_floor' => $this->settings->priceFloor(),
-            'factory_floor' => SettingsRepository::FACTORY_PRICE_FLOOR,
-            'floor_counts' => [
-                SizeCategory::GS => $this->marginRules->matchingProductsCount('size_category', SizeCategory::GS),
-                SizeCategory::PS => $this->marginRules->matchingProductsCount('size_category', SizeCategory::PS),
-            ],
+            'price_floors' => $floors,
+            'floor_counts' => $this->priceFloors->matchingCounts($floors),
             'standard_vat_rates' => VatRateRepository::STANDARD_RATES,
             'vat_rates' => $this->vatRates->all(),
             'brands' => $this->products->activeBrands(),
@@ -481,22 +480,55 @@ final class AdminController
         return $this->repriceAndRedirect($response);
     }
 
-    /** Prezzo minimo di listino delle taglie alternative (0 = nessun minimo). */
-    public function priceFloorSave(Request $request, Response $response): Response
+    /** Nuovo prezzo minimo di listino: le condizioni compilate valgono tutte insieme. */
+    public function priceFloorCreate(Request $request, Response $response): Response
     {
         $body = (array) ($request->getParsedBody() ?? []);
-        $price = $body['floor_price'] ?? null;
-        $posted = is_array($body['floor_categories'] ?? null) ? $body['floor_categories'] : [];
-        if (!is_numeric($price) || (float) $price < 0 || (float) $price > 10000) {
+        $text = static fn (string $key): string => is_string($body[$key] ?? null) ? trim($body[$key]) : '';
+        $price = $body['min_price'] ?? null;
+        $category = $text('size_category');
+        $skus = $text('skus');
+
+        if (!is_numeric($price) || (float) $price <= 0 || (float) $price > 10000
+            || mb_strlen($text('brand')) > 128 || mb_strlen($text('name_contains')) > 255 || mb_strlen($skus) > 255
+            || ($category !== '' && !in_array($category, SizeCategory::ALL, true))) {
             $this->session->flash('error', $this->lang->t('margins.error_invalid'));
 
-            return Http::redirect($response, '/admin/margini');
+            return Http::redirect($response, '/admin/margini#minimi');
+        }
+        // senza condizioni varrebbe su tutto il catalogo
+        if ($text('brand') === '' && $text('name_contains') === '' && $category === ''
+            && trim($skus, "*, \t") === '') {
+            $this->session->flash('error', $this->lang->t('margins.floor_error_empty'));
+
+            return Http::redirect($response, '/admin/margini#minimi');
         }
 
-        // mai sugli adulti: è un minimo per le sole taglie alternative
-        $categories = array_values(array_intersect([SizeCategory::GS, SizeCategory::PS], $posted));
-        $this->settings->savePriceFloor((float) $price, $categories);
+        $this->priceFloors->insert((float) $price, $text('brand'), $text('name_contains'), $skus, $category);
         $this->session->flash('success', $this->lang->t('margins.floor_saved'));
+
+        return $this->repriceAndRedirect($response);
+    }
+
+    /** @param array<string, string> $args */
+    public function priceFloorToggle(Request $request, Response $response, array $args): Response
+    {
+        $body = (array) ($request->getParsedBody() ?? []);
+        if (!$this->priceFloors->setActive((int) ($args['id'] ?? 0), ($body['active'] ?? '') === '1')) {
+            return Http::redirect($response, '/admin/margini#minimi');
+        }
+        $this->session->flash('success', $this->lang->t('margins.floor_saved'));
+
+        return $this->repriceAndRedirect($response);
+    }
+
+    /** @param array<string, string> $args */
+    public function priceFloorDelete(Request $request, Response $response, array $args): Response
+    {
+        if (!$this->priceFloors->delete((int) ($args['id'] ?? 0))) {
+            return Http::redirect($response, '/admin/margini#minimi');
+        }
+        $this->session->flash('success', $this->lang->t('margins.floor_deleted'));
 
         return $this->repriceAndRedirect($response);
     }

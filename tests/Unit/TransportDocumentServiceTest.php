@@ -46,7 +46,7 @@ final class TransportDocumentServiceTest extends TestCase
             Config::class => new Config([
                 'ROOT_PATH' => dirname(__DIR__, 2),
                 'APP_ENV' => 'testing',
-                'CONTACT_COMPANY_NAME' => 'Shoes & Clothing Reselling',
+                'CONTACT_COMPANY_NAME' => 'SHOES & CLOTHING DISTRIBUTION (B2B)',
                 'CONTACT_ADDRESS' => 'Via Paolo Ricci 12/a, 76121 Barletta (BT)',
                 'CONTACT_VAT' => 'P.IVA 00000000000',
             ]),

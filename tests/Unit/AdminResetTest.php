@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit;
 
 use App\Repository\MarginRuleRepository;
+use App\Repository\PriceFloorRepository;
 use App\Repository\SettingsRepository;
 use App\Repository\VatRateRepository;
 use App\Service\MarginResolver;
@@ -41,7 +42,7 @@ final class AdminResetTest extends TestCase
         self::assertSame([], $this->rules->all());
 
         // senza regole vale il margine di default (seed di test: 30%)
-        $margin = (new MarginResolver($this->rules, $this->settings))->resolve('Nike', 'Nike Dunk Low', 'JS3801');
+        $margin = (new MarginResolver($this->rules, $this->settings, new PriceFloorRepository($this->pdo)))->resolve('Nike', 'Nike Dunk Low', 'JS3801');
         self::assertSame(30.0, $margin['margin_value']);
         self::assertNull($margin['rule_id']);
     }
@@ -69,7 +70,7 @@ final class AdminResetTest extends TestCase
     public function testStartingRulesAreValidForTheResolver(): void
     {
         $this->rules->restoreStartingRules();
-        $margin = (new MarginResolver($this->rules, $this->settings))->resolve('Nike', 'Nike Dunk Low', 'NK1001');
+        $margin = (new MarginResolver($this->rules, $this->settings, new PriceFloorRepository($this->pdo)))->resolve('Nike', 'Nike Dunk Low', 'NK1001');
 
         self::assertSame(['fixed', 3.0], [$margin['margin_type'], $margin['margin_value']]);
     }
@@ -106,7 +107,7 @@ final class AdminResetTest extends TestCase
         $this->settings->set('default_margin_type', SettingsRepository::FACTORY_DEFAULT_MARGIN['type']);
         $this->settings->set('default_margin_value', SettingsRepository::FACTORY_DEFAULT_MARGIN['value']);
 
-        $margin = (new MarginResolver($this->rules, $this->settings))->defaultMargin();
+        $margin = (new MarginResolver($this->rules, $this->settings, new PriceFloorRepository($this->pdo)))->defaultMargin();
         self::assertSame(['percent', 5.0], [$margin['margin_type'], $margin['margin_value']]);
     }
 

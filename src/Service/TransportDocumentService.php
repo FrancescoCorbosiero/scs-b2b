@@ -366,7 +366,7 @@ final class TransportDocumentService
                 'logo' => self::logo($this->config->rootPath()),
                 'total_items' => array_sum(array_column($rows, 'qty')),
                 'sender' => [
-                    'name' => $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING'),
+                    'name' => $this->config->companyName(),
                     'owner' => LegalPages::ownerName($this->config),
                     'rea' => $this->config->str('LEGAL_REA'),
                     'phone' => $this->config->str('CONTACT_PHONE'),
