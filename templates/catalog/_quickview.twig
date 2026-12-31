@@ -35,6 +35,9 @@
                                 </template>
                             </div>
                             <h2 class="mt-1 text-lg font-bold leading-snug" x-text="qv.name"></h2>
+                            {% if is_admin_authed %}
+                                <button type="button" :data-warehouse-add="qv.sku" class="ui-btn ui-btn-secondary ui-btn-sm float-right ml-2">+ {{ t('warehouse.add_button') }}</button>
+                            {% endif %}
                             <p class="mt-0.5 text-xs text-neutral-500">
                                 {{ t('catalog.total_availability', {n: ''}) }}<span x-text="qv.total"></span>
                             </p>

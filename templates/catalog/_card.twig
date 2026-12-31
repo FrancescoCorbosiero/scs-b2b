@@ -145,5 +145,9 @@
             </form>
             {% endif %}
         </div>
+        {# scorciatoia dell'admin: nessun cliente la riceve #}
+        {% if is_admin_authed %}
+            <button type="button" data-warehouse-add="{{ item.sku }}" class="ui-btn ui-btn-secondary ui-btn-sm mt-1 w-full">+ {{ t('warehouse.add_button') }}</button>
+        {% endif %}
     </div>
 </article>

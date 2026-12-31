@@ -226,6 +226,24 @@ final class WarehouseRepository
         return $stmt->fetch() ?: null;
     }
 
+    /**
+     * Paia già in magazzino per una pagina di prodotti del catalogo.
+     *
+     * @param list<string> $skus
+     * @return array<string, int> SKU maiuscolo => paia (assente = mai inserito)
+     */
+    public function pairsBySku(array $skus): array
+    {
+        if ($skus === []) {
+            return [];
+        }
+        $stmt = $this->pdo->prepare('SELECT p.sku, COALESCE(a.total_quantity, 0) AS pairs ' . self::FROM
+            . ' WHERE p.sku IN (' . implode(',', array_fill(0, count($skus), '?')) . ')');
+        $stmt->execute(array_map(mb_strtoupper(...), $skus));
+
+        return array_map(intval(...), array_column($stmt->fetchAll(), 'pairs', 'sku'));
+    }
+
     public function findIdBySku(string $sku): ?int
     {
         $stmt = $this->pdo->prepare('SELECT id FROM warehouse_products WHERE sku = ?');

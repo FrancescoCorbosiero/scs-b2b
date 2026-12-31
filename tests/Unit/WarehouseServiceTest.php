@@ -238,4 +238,28 @@ final class WarehouseServiceTest extends TestCase
         self::assertSame($before, $this->warehouse->sizesFor([$id]));
         self::assertSame(2, $this->warehouse->movements('', $id, 1, 50)['total'], 'niente movimenti se nulla cambia');
     }
+
+    public function testAddsFromTheLiveCatalogSummingToWhatIsThere(): void
+    {
+        $this->catalogProduct();
+        $add = fn (string $qty, string $cost = '', string $size = '41'): array => $this->service->addFromCatalog([
+            'sku' => 'HQ1234', 'cost' => $cost, 'lines' => [['size_eu' => $size, 'qty' => $qty]],
+        ]);
+        self::assertNotNull($add('0')['error']);
+        self::assertNotNull($add('1', '', '99')['error'], 'taglia non del modello');
+        self::assertNotNull($add('1', 'abc')['error']);
+        self::assertSame(0, $this->warehouse->stats()['products']);
+        self::assertNotNull($this->service->addFromCatalog(['sku' => 'NIENTE'])['error']);
+
+        $id = (int) $add('2', '50,00')['id'];
+        self::assertSame($id, $add('1')['id']);
+        $size = $this->warehouse->sizesFor([$id])[$id][0];
+        self::assertSame([3, '50.00', null, '4066'], [$size['quantity'], $size['cost'], $size['price'], $size['barcode']]);
+        self::assertSame(['HQ1234' => 3], $this->warehouse->pairsBySku(['hq1234', 'X']));
+
+        $item = $this->service->catalogItem('HQ1234');
+        self::assertSame([3, 3], [$item['pairs'], $item['sizes'][0]['owned']]);
+        self::assertStringNotContainsString('61.37', (string) json_encode($item));
+        self::assertSame(9, (int) $this->pdo->query('SELECT quantity FROM product_sizes')->fetchColumn(), 'il catalogo non cambia');
+    }
 }

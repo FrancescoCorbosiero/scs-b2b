@@ -520,6 +520,13 @@ Minimale, server-rendered (sempre in italiano):
     ordinamenti, taglie EU/US, densità, "Carica altri", export Excel. La
     ricerca copre anche **barcode** e **posizione**; un barcode letto con lo
     scanner apre la scheda dell'articolo con la taglia evidenziata.
+  - **Dal catalogo live** (12/2026): `/admin/magazzino/catalogo` mostra il
+    catalogo con ricerca e filtri, senza prezzi; ogni prodotto apre la finestra
+    delle taglie, si scelgono le quantità e si caricano in una volta (si
+    **sommano**), con costo e prezzo facoltativi. La stessa finestra si apre da
+    «Aggiungi al magazzino» su `/catalogo` e `/vetrina`, bottone presente
+    nell'HTML solo con la sessione admin, e da «Aggiungi altre taglie» nella
+    scheda rapida. Il catalogo si legge soltanto.
   - **Scheda rapida**: carico/scarico (+/−) o quantità contata a mano, salvati
     a ogni tocco; mai sotto zero.
   - Articolo: SKU (unico in magazzino), nome, brand, posizione, foto, note e

@@ -11,12 +11,13 @@
         {{ ui.button(t('warehouse.movements'), {href: '/admin/magazzino/movimenti'}) }}
         {{ ui.button(t('warehouse.import'), {href: '/admin/magazzino/importa'}) }}
         {% if stats.products > 0 %}{{ ui.button(t('catalog.export'), {href: '/admin/magazzino/export.xlsx' ~ (query_string ? '?' ~ query_string)}) }}{% endif %}
-        {{ ui.button('+ ' ~ t('warehouse.add'), {href: '/admin/magazzino/nuovo', variant: 'primary'}) }}
+        {{ ui.button(t('warehouse.add'), {href: '/admin/magazzino/nuovo'}) }}
+        {{ ui.button('+ ' ~ t('warehouse.pick'), {href: '/admin/magazzino/catalogo', variant: 'primary'}) }}
     {% endset %}
     {{ ui.page_header(t('warehouse.heading'), {subtitle: t('warehouse.intro'), actions: actions}) }}
 
     {% if stats.products == 0 %}
-        {{ ui.empty(t('warehouse.empty'), {action: {label: t('warehouse.add'), href: '/admin/magazzino/nuovo'}}) }}
+        {{ ui.empty(t('warehouse.empty'), {action: {label: t('warehouse.pick'), href: '/admin/magazzino/catalogo'}}) }}
     {% else %}
         <dl class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
             {% for k in [
@@ -91,5 +92,6 @@
             {% include 'catalog/_grid_forms.twig' %}
         </div>
         {% include 'warehouse/_sheet.twig' %}
+        {% include 'warehouse/_add_sheet.twig' %}
     {% endif %}
 {% endblock %}

@@ -46,7 +46,10 @@
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 bg-neutral-50 p-4 sm:px-5">
                         <p class="text-xs text-muted">{{ t('warehouse.sheet_hint') }}</p>
-                        <a :href="'/admin/magazzino/' + item.id" class="ui-btn ui-btn-secondary">{{ t('warehouse.sheet_edit') }}</a>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" x-show="item.in_catalog" @click="more()" class="ui-btn ui-btn-primary">+ {{ t('warehouse.sheet_more') }}</button>
+                            <a :href="'/admin/magazzino/' + item.id" class="ui-btn ui-btn-secondary">{{ t('warehouse.sheet_edit') }}</a>
+                        </div>
                     </div>
                 </div>
             </template>
