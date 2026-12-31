@@ -54,7 +54,7 @@ final class ManualReceiptServiceTest extends TestCase
         // SMTP volutamente NON configurato: l'invio deve fallire in modo esplicito
         $config = new Config([
             'ROOT_PATH' => $root,
-            'BANK_ACCOUNT_HOLDER' => 'SHOES & CLOTHING RESELLING',
+            'BANK_ACCOUNT_HOLDER' => 'SHOES & CLOTHING DISTRIBUTION (B2B)',
             'BANK_NAME' => 'Banca di Prova',
             'BANK_IBAN' => self::IBAN,
         ]);
@@ -368,8 +368,8 @@ final class ManualReceiptServiceTest extends TestCase
         $this->lang->setLocale('en');
         $html = $this->twig->render('emails/customer_proforma.twig', [
             'doc' => $receipt,
-            'bank' => ['holder' => 'SHOES & CLOTHING RESELLING', 'name' => '', 'iban' => self::IBAN, 'bic' => ''],
-            'company_name' => 'SHOES & CLOTHING RESELLING', 'company_owner' => '', 'contact_email' => 'info@example.com',
+            'bank' => ['holder' => 'SHOES & CLOTHING DISTRIBUTION (B2B)', 'name' => '', 'iban' => self::IBAN, 'bic' => ''],
+            'company_name' => 'SHOES & CLOTHING DISTRIBUTION (B2B)', 'company_owner' => '', 'contact_email' => 'info@example.com',
             'contact_phone' => '+39 392 772 0691', 'contact_whatsapp' => '',
         ]);
         $text = self::text($html);

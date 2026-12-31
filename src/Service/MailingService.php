@@ -336,7 +336,7 @@ final class MailingService
                 'promo' => $promo,
                 'is_customer' => $isCustomer,
                 'preheader' => mb_strimwidth(SmtpMailer::plainText(str_replace('<', ' <', $bodyHtml)), 0, 140, '…'),
-                'company_name' => $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING'),
+                'company_name' => $this->config->companyName(),
                 'app_url' => $this->appUrl(),
                 'logo_url' => $this->appUrl() . '/logo.png',
                 'unsubscribe_url' => $unsubscribeUrl,

@@ -10,6 +10,8 @@ namespace App\Support;
  */
 final class Config
 {
+    public const DEFAULT_COMPANY_NAME = 'SHOES & CLOTHING DISTRIBUTION (B2B)';
+
     /** @param array<string, string> $values */
     public function __construct(private readonly array $values)
     {
@@ -71,6 +73,15 @@ final class Config
     public function isProduction(): bool
     {
         return $this->str('APP_ENV', 'production') === 'production';
+    }
+
+    /**
+     * Nome commerciale mostrato su sito, email e documenti. Non è la
+     * denominazione legale: quella è il titolare (CONTACT_OWNER_NAME).
+     */
+    public function companyName(): string
+    {
+        return $this->str('CONTACT_COMPANY_NAME', self::DEFAULT_COMPANY_NAME);
     }
 
     /**

@@ -60,7 +60,7 @@ final class NewsletterServiceTest extends TestCase
             'ROOT_PATH' => $this->root,
             'APP_ENV' => 'testing',
             'APP_URL' => 'https://b2b.example.test',
-            'CONTACT_COMPANY_NAME' => 'SHOES & CLOTHING RESELLING',
+            'CONTACT_COMPANY_NAME' => 'SHOES & CLOTHING DISTRIBUTION (B2B)',
         ]);
         $lang = new Lang($templatesRoot);
         $twig = new Environment(new FilesystemLoader($templatesRoot . '/templates'), ['autoescape' => 'html', 'strict_variables' => false]);

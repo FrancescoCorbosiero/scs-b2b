@@ -110,7 +110,7 @@ final class SmtpMailer
         $mailer->CharSet = PHPMailer::CHARSET_UTF8;
         $mailer->setFrom(
             $this->config->str('MAIL_FROM_ADDRESS', 'noreply@shoesclothingstore.com'),
-            $this->config->str('MAIL_FROM_NAME', 'SHOES & CLOTHING RESELLING'),
+            $this->config->str('MAIL_FROM_NAME', $this->config->companyName()),
         );
         $recipients = self::recipients($to);
         if ($recipients === []) {

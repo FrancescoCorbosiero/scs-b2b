@@ -95,7 +95,7 @@ final class OrderMailer
                 // link alle condizioni accettate (docs/13)
                 'terms_url' => rtrim($this->config->str('APP_URL', 'https://b2b.shoesclothingstore.com'), '/') . LegalPages::PATHS['terms'],
                 'bank' => $this->config->bankDetails(),
-                'company_name' => $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING'),
+                'company_name' => $this->config->companyName(),
                 'company_owner' => $this->config->str('CONTACT_OWNER_NAME'),
                 'contact_email' => $this->config->str('CONTACT_EMAIL'),
                 'contact_phone' => $this->config->str('CONTACT_PHONE'),
@@ -106,7 +106,7 @@ final class OrderMailer
         }
         $subject = $this->lang->tIn($locale, $isUpdate ? 'email.updated_subject' : 'email.customer_subject', [
             'id' => (int) ($order['id'] ?? 0),
-            'company' => $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING'),
+            'company' => $this->config->companyName(),
         ]);
 
         $email = $order['email'] ?? '';
@@ -132,7 +132,7 @@ final class OrderMailer
             $html = $this->twig->render('emails/customer_confirmed.twig', [
                 'order' => $order,
                 'ddt_number' => $ddtNumber,
-                'company_name' => $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING'),
+                'company_name' => $this->config->companyName(),
                 'company_owner' => $this->config->str('CONTACT_OWNER_NAME'),
                 'contact_email' => $this->config->str('CONTACT_EMAIL'),
                 'contact_phone' => $this->config->str('CONTACT_PHONE'),
@@ -143,7 +143,7 @@ final class OrderMailer
         }
         $subject = $this->lang->tIn($locale, 'email.confirmed_subject', [
             'id' => (int) ($order['id'] ?? 0),
-            'company' => $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING'),
+            'company' => $this->config->companyName(),
         ]);
 
         // ricevuta pro-forma in allegato: se la generazione fallisce l'email parte comunque
@@ -186,7 +186,7 @@ final class OrderMailer
                 'doc' => self::stripCosts($receipt),
                 'ddt_number' => $ddtNumber,
                 'bank' => $this->config->bankDetails(),
-                'company_name' => $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING'),
+                'company_name' => $this->config->companyName(),
                 'company_owner' => $this->config->str('CONTACT_OWNER_NAME'),
                 'contact_email' => $this->config->str('CONTACT_EMAIL'),
                 'contact_phone' => $this->config->str('CONTACT_PHONE'),
@@ -197,7 +197,7 @@ final class OrderMailer
         }
         $subject = $this->lang->tIn($locale, 'email.proforma_subject', [
             'number' => (string) ($receipt['receipt_number'] ?? ''),
-            'company' => $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING'),
+            'company' => $this->config->companyName(),
         ]);
 
         $this->send((string) ($receipt['email'] ?? ''), $subject, $html, null, $attachments);
@@ -214,7 +214,7 @@ final class OrderMailer
     public function sendTransportDocumentEmail(array $ddt, array $source, array $pdf): void
     {
         $locale = is_string($source['locale'] ?? null) && $source['locale'] !== '' ? $source['locale'] : 'it';
-        $company = $this->config->str('CONTACT_COMPANY_NAME', 'SHOES & CLOTHING RESELLING');
+        $company = $this->config->companyName();
 
         $previousLocale = $this->lang->locale();
         $this->lang->setLocale($locale);
