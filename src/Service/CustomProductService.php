@@ -137,10 +137,14 @@ final class CustomProductService
      * Le chiavi sono il numero di riga da citare negli errori (CSV: la riga
      * del foglio, intestazione = 1; JSON: la posizione, da 1).
      *
+     * Usata anche dall'import del magazzino, con le sue colonne.
+     *
+     * @param list<string> $required colonne obbligatorie nel CSV
+     * @param list<string> $columns colonne da leggere dal CSV
      * @return array<int, array<mixed>>
      * @throws FeedException file illeggibile
      */
-    public function parse(string $content, string $fileName): array
+    public function parse(string $content, string $fileName, array $required = self::REQUIRED_COLUMNS, array $columns = self::COLUMNS): array
     {
         $content = $this->toUtf8($content);
         $extension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
@@ -149,7 +153,7 @@ final class CustomProductService
 
         return $extension === 'json' || ($extension !== 'csv' && $looksJson)
             ? $this->parseJson($content)
-            : $this->parseCsv($content);
+            : $this->parseCsv($content, $required, $columns);
     }
 
     /**
@@ -222,10 +226,12 @@ final class CustomProductService
     }
 
     /**
+     * @param list<string> $required
+     * @param list<string> $known
      * @return array<int, array<mixed>>
      * @throws FeedException
      */
-    private function parseCsv(string $content): array
+    private function parseCsv(string $content, array $required, array $known): array
     {
         $firstLine = strtok($content, "\r\n");
         if ($firstLine === false || trim($firstLine) === '') {
@@ -248,11 +254,11 @@ final class CustomProductService
             fclose($handle);
             throw new FeedException($this->lang->t('custom.error_csv'));
         }
-        $columns = array_map(
+        $header = array_map(
             static fn ($name): string => str_replace([' ', '-'], '_', mb_strtolower(trim((string) $name))),
             $header,
         );
-        $missing = array_values(array_diff(self::REQUIRED_COLUMNS, $columns));
+        $missing = array_values(array_diff($required, $header));
         if ($missing !== []) {
             fclose($handle);
             throw new FeedException($this->lang->t('custom.error_csv_columns', ['columns' => implode(', ', $missing)]));
@@ -266,8 +272,8 @@ final class CustomProductService
                 continue; // riga vuota
             }
             $row = [];
-            foreach ($columns as $index => $column) {
-                if (in_array($column, self::COLUMNS, true)) {
+            foreach ($header as $index => $column) {
+                if (in_array($column, $known, true)) {
                     $row[$column] = trim((string) ($values[$index] ?? ''));
                 }
             }

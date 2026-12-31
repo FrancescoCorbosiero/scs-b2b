@@ -13,6 +13,7 @@ use App\Controller\AdminNewsletterController;
 use App\Controller\AdminProformaController;
 use App\Controller\AdminTransportDocumentController;
 use App\Controller\AdminUserController;
+use App\Controller\AdminWarehouseController;
 use App\Controller\CartController;
 use App\Controller\CatalogApiController;
 use App\Controller\CatalogController;
@@ -156,6 +157,22 @@ return static function (App $app): void {
         $group->post('/prodotti-propri/{id:[0-9]+}/elimina', [AdminCustomProductController::class, 'delete']);
         $group->get('/prodotti-propri/modello.csv', [AdminCustomProductController::class, 'templateCsv']);
         $group->get('/prodotti-propri/modello.json', [AdminCustomProductController::class, 'templateJson']);
+
+        // magazzino: inventario locale, indipendente dal catalogo (docs/06)
+        $group->get('/magazzino', [AdminWarehouseController::class, 'index']);
+        $group->post('/magazzino', [AdminWarehouseController::class, 'create']);
+        $group->get('/magazzino/nuovo', [AdminWarehouseController::class, 'createForm']);
+        $group->get('/magazzino/prodotto', [AdminWarehouseController::class, 'lookup']);
+        $group->get('/magazzino/movimenti', [AdminWarehouseController::class, 'movements']);
+        $group->get('/magazzino/importa', [AdminWarehouseController::class, 'importForm']);
+        $group->post('/magazzino/importa', [AdminWarehouseController::class, 'import']);
+        $group->get('/magazzino/export.xlsx', [AdminWarehouseController::class, 'export']);
+        $group->get('/magazzino/magazzino.csv', [AdminWarehouseController::class, 'csv']);
+        $group->post('/magazzino/taglie/{id:[0-9]+}', [AdminWarehouseController::class, 'adjust']);
+        $group->get('/magazzino/{id:[0-9]+}/scheda', [AdminWarehouseController::class, 'card']);
+        $group->get('/magazzino/{id:[0-9]+}', [AdminWarehouseController::class, 'editForm']);
+        $group->post('/magazzino/{id:[0-9]+}', [AdminWarehouseController::class, 'update']);
+        $group->post('/magazzino/{id:[0-9]+}/elimina', [AdminWarehouseController::class, 'delete']);
 
         // richieste di profilo dal sito pubblico: approva (crea account +
         // invito) o rifiuta

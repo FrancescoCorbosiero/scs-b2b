@@ -51,6 +51,42 @@ final class TestDb
             UNIQUE (product_id, size_eu)
         )');
 
+        // magazzino: inventario locale, indipendente da products (docs/06)
+        $pdo->exec('CREATE TABLE warehouse_products (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            sku TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            brand TEXT NOT NULL DEFAULT "",
+            size_category TEXT NOT NULL DEFAULT "adult",
+            image_url TEXT NULL,
+            location TEXT NOT NULL DEFAULT "",
+            notes TEXT NOT NULL DEFAULT "",
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )');
+        $pdo->exec('CREATE TABLE warehouse_sizes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            product_id INTEGER NOT NULL REFERENCES warehouse_products (id) ON DELETE CASCADE,
+            size_eu TEXT NOT NULL,
+            size_us TEXT NOT NULL DEFAULT "",
+            barcode TEXT NOT NULL DEFAULT "",
+            quantity INTEGER NOT NULL DEFAULT 0,
+            cost NUMERIC NULL,
+            price NUMERIC NULL,
+            UNIQUE (product_id, size_eu)
+        )');
+        $pdo->exec('CREATE TABLE warehouse_movements (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            product_id INTEGER NULL REFERENCES warehouse_products (id) ON DELETE SET NULL,
+            sku TEXT NOT NULL,
+            name TEXT NOT NULL,
+            size_eu TEXT NOT NULL,
+            delta INTEGER NOT NULL,
+            quantity_after INTEGER NOT NULL,
+            source TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )');
+
         // la tiene bin/migrate.php
         $pdo->exec('CREATE TABLE migrations (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

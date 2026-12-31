@@ -1,0 +1,56 @@
+{# Scheda rapida del magazzino: carico e scarico taglia per taglia. Ogni tocco
+   si salva subito (warehouseSheet in app.js); alla chiusura la card si aggiorna. #}
+<div x-data="warehouseSheet" x-cloak
+     data-error="{{ t('warehouse.sheet_error') }}"
+     data-barcode="{{ open_barcode }}"
+     @warehouse-open.window="show($event.detail)"
+     @keydown.escape.window="close()"
+     x-effect="document.documentElement.classList.toggle('overflow-hidden', !!item)">
+    <div x-show="item" x-transition.opacity.duration.150ms class="fixed inset-0 z-50 bg-neutral-900/60 backdrop-blur-sm" @click="close()"></div>
+    <div x-show="item" class="pointer-events-none fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+        <div x-show="item" x-transition x-ref="panel" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="warehouse-sheet-title"
+             class="pointer-events-auto flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl outline-none sm:rounded-2xl">
+            <template x-if="item">
+                <div class="flex max-h-[92vh] flex-col">
+                    <div class="flex items-start gap-4 border-b border-neutral-100 p-4 sm:p-5">
+                        <img :src="item.image" alt="" data-fallback="/placeholder.svg" class="h-20 w-20 shrink-0 rounded-xl bg-neutral-50 object-contain p-1 sm:h-24 sm:w-24">
+                        <div class="min-w-0 flex-1">
+                            <p class="text-xs text-muted"><span class="font-mono font-semibold text-ink-2" x-text="item.sku"></span> <span x-text="item.brand"></span></p>
+                            <h2 id="warehouse-sheet-title" class="mt-1 text-lg font-bold leading-snug" x-text="item.name"></h2>
+                            <p class="mt-1 text-sm"><span class="font-bold" x-text="total"></span> {{ t('warehouse.pairs') }}<span class="text-muted" x-show="item.location" x-text="' · ' + item.location"></span></p>
+                            <p class="mt-1 text-xs text-muted" x-show="item.notes" x-text="item.notes"></p>
+                        </div>
+                        <button type="button" @click="close()" aria-label="{{ t('payment.modal_close') }}" class="rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-ink">
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                    <div class="scs-thin-scroll grid flex-1 grid-cols-2 content-start gap-2 overflow-y-auto p-4 sm:grid-cols-3 sm:p-5">
+                        <template x-for="s in item.sizes" :key="s.id">
+                            <div class="rounded-xl border p-2.5" :data-size="s.size_eu"
+                                 :class="s.id === highlighted ? 'border-accent bg-amber-50 ring-2 ring-accent' : (s.quantity > 0 ? 'border-line' : 'border-line bg-neutral-50')">
+                                <div class="flex items-baseline justify-between gap-2">
+                                    <span class="font-bold" x-text="'{{ size_system }}' === 'us' && s.size_us ? s.size_us + ' US' : s.size_eu"></span>
+                                    <span class="text-xs font-semibold text-ink-2" x-show="s.price !== null" x-text="window.scsFormatEur(s.price)"></span>
+                                </div>
+                                <p class="text-[11px] text-muted" x-show="s.cost !== null" x-text="'{{ t('warehouse.cost_short') }} ' + window.scsFormatEur(s.cost)"></p>
+                                <div class="mt-2 flex items-center gap-1">
+                                    <button type="button" @click="step(s, -1)" :disabled="s.quantity === 0" :aria-label="'{{ t('warehouse.unload') }} ' + s.size_eu"
+                                            class="h-9 w-9 shrink-0 rounded-lg border border-line text-lg leading-none hover:border-ink disabled:opacity-40">−</button>
+                                    <input type="number" min="0" inputmode="numeric" :value="s.quantity" @change="count(s, $el)" :aria-label="'{{ t('warehouse.field_quantity') }} ' + s.size_eu"
+                                           class="h-9 w-full min-w-0 rounded-lg border-line p-0 text-center font-semibold focus:border-accent focus:ring-accent">
+                                    <button type="button" @click="step(s, 1)" :aria-label="'{{ t('warehouse.load') }} ' + s.size_eu"
+                                            class="h-9 w-9 shrink-0 rounded-lg border border-line text-lg leading-none hover:border-ink">+</button>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 bg-neutral-50 p-4 sm:px-5">
+                        <p class="text-xs text-muted">{{ t('warehouse.sheet_hint') }}</p>
+                        <a :href="'/admin/magazzino/' + item.id" class="ui-btn ui-btn-secondary">{{ t('warehouse.sheet_edit') }}</a>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </div>
+</div>
+<div data-toasts class="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4"></div>

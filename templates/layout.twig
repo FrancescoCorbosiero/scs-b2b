@@ -30,7 +30,7 @@
 {% set public_catalog_link = is_catalog_authed ? '/catalogo' : '/vetrina' %}
 
 {% if in_admin and is_admin_authed %}
-    {# Voci raggruppate (Vendite / Clienti / Catalogo / Sistema); una voce è
+    {# Voci raggruppate (Vendite / Clienti / Catalogo / Magazzino / Sistema); una voce è
        attiva sul suo percorso o sui sotto-percorsi ("/x/…", non "/x-y"). #}
     {% set pending_badge = (account_requests_pending ?? 0) > 0 ? account_requests_pending : 0 %}
     {% set admin_nav = [
@@ -51,6 +51,9 @@
             {href: '/admin/margini', label: t('admin.margins')},
             {href: '/admin/prodotti-propri', label: t('custom.title')},
             {href: '/admin/recommended', label: t('admin.recommended')},
+        ]},
+        {group: 'Magazzino', items: [
+            {href: '/admin/magazzino', label: t('warehouse.title')},
         ]},
         {group: 'Sistema', items: [
             {href: '/admin/sync', label: t('admin.sync')},

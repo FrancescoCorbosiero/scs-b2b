@@ -511,6 +511,31 @@ Minimale, server-rendered (sempre in italiano):
     SKU del feed che appartenga a un prodotto proprio; l'import non tocca
     mai i prodotti del feed; nessun `size_id` del fornitore (l'`id` del file
     è ignorato), quindi mai ordinati a GoldenSneakers.
+- **/admin/magazzino — Inventario di magazzino** (12/2026, richiesta del
+  titolare): le sneakers fisicamente in sede. Sezione **indipendente** e solo
+  admin: tabelle `warehouse_*`, mai lette da catalogo, vetrina, carrello,
+  ordini o API dei siti collegati (docs/10). Diversa dai prodotti propri, che
+  invece si vendono dal catalogo; lo stesso SKU può stare in entrambi.
+  - Stessa esperienza del catalogo: filtri (`CatalogFilters`, `_filters.twig`),
+    ordinamenti, taglie EU/US, densità, "Carica altri", export Excel. La
+    ricerca copre anche **barcode** e **posizione**; un barcode letto con lo
+    scanner apre la scheda dell'articolo con la taglia evidenziata.
+  - **Scheda rapida**: carico/scarico (+/−) o quantità contata a mano, salvati
+    a ogni tocco; mai sotto zero.
+  - Articolo: SKU (unico in magazzino), nome, brand, posizione, foto, note e
+    per taglia quantità, barcode, costo e prezzo di vendita facoltativi. "Compila
+    dal catalogo" riempie i dati descrittivi da uno SKU del catalogo, mai i prezzi.
+    Una quantità non toccata nel modulo non si riscrive (non annulla un carico
+    fatto intanto altrove).
+  - Riepilogo: paia, modelli, valore di acquisto e di vendita; i paia senza
+    costo o prezzo si contano a parte.
+  - **Movimenti**: ogni variazione con data, rimanenza e origine; restano
+    anche dopo l'eliminazione dell'articolo.
+  - **Import** CSV/JSON tutto o niente, colonne dei prodotti propri più
+    `sale_price` e `location` (`offer_price` = costo; obbligatorie solo `sku`,
+    `size_eu`, `available_quantity`): le quantità sostituiscono o si sommano. Il
+    CSV scaricato si può correggere e ricaricare.
+  - Le richieste d'ordine e le pro-forma **non** scalano il magazzino.
 - Ultimi sync (`sync_logs`) + pulsante "Sincronizza ora" (esegue il sync in
   foreground con feedback, o accoda al container cron).
 - Toggle "Recommended" per SKU (ricerca per SKU → flag on/off).
